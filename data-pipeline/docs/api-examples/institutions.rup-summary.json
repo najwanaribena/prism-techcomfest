@@ -1,0 +1,54 @@
+{
+  "data": {
+    "packages": 43,
+    "pagu": 685025088457,
+    "by_jenis_metode": [
+      {
+        "jenis_pengadaan": "Pekerjaan Konstruksi",
+        "metode": "Tender",
+        "packages": 4,
+        "pagu": 475421945000
+      },
+      {
+        "jenis_pengadaan": "Pekerjaan Konstruksi",
+        "metode": "E-Purchasing",
+        "packages": 11,
+        "pagu": 191509996457
+      },
+      {
+        "jenis_pengadaan": "Jasa Lainnya",
+        "metode": "E-Purchasing",
+        "packages": 22,
+        "pagu": 11393147000
+      },
+      {
+        "jenis_pengadaan": "Jasa Konsultansi",
+        "metode": "Penunjukan Langsung",
+        "packages": 6,
+        "pagu": 6700000000
+      }
+    ]
+  },
+  "coverage": [
+    {
+      "tahun_anggaran": 2026,
+      "packages_stored": 5000,
+      "collecting_since": "2026-12-17T12:52:57.441Z",
+      "last_success_at": "2026-12-17T14:07:01.701Z",
+      "source_total": 3720803
+    },
+    {
+      "tahun_anggaran": 2027,
+      "packages_stored": 5000,
+      "collecting_since": "2026-12-17T12:53:06.939Z",
+      "last_success_at": "2026-12-17T14:07:02.554Z",
+      "source_total": 73654
+    }
+  ],
+  "notes": [
+    "Source: SiRUP (sirup.inaproc.id, LKPP), public \"Cari Paket\" data. Only paket penyedia, not swakelola.",
+    "Pagu is a plan (budget ceiling), not spending, HPS or contract value.",
+    "Collected incrementally since our collection started (new packages checked hourly); older packages of a year are not all present. See coverage.",
+    "Changes to a package after we first saw it are only visible in the on-demand detail."
+  ]
+}

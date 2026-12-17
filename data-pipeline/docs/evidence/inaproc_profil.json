@@ -1,0 +1,27 @@
+{
+ "url": "https://data.inaproc.id/profil-pengadaan",
+ "finalTitle": "",
+ "text": "Akses Ditolak! Kami Mengamankan Situs Ini.\n\nSistem keamanan otomatis kami mendeteksi aktivitas yang tidak biasa dari permintaan Anda dan memblokirnya untuk melindungi situs dan data Anda. Ini adalah langkah pencegahan demi keamanan semua pengguna.\n\nRay IDa6b53010bbbdd894\nClient IP2404:c0:a301:5714:8066:de7d:20a6:1f4\nURLhttps://data.inaproc.id/profil-pengadaan\nTimestamp17 Desember 2026 17:19:08 GMT+7",
+ "cookieNames": [
+  ".inaproc.id:__cf_bm"
+ ],
+ "api": [
+  {
+   "url": "https://data.inaproc.id/cdn-cgi/rum?",
+   "method": "POST",
+   "type": "XHR",
+   "postData": "{\"startTime\":1797502748208,\"pageloadId\":\"bae1ba97-2c61-44bb-b592-abd7d71a5699\",\"eventType\":1,\"nt\":\"navigate\",\"location\":\"https://data.inaproc.id/profil-pengadaan\",\"versions\":{\"fl\":\"2024.11.0\",\"js\":\"2026.10.1\",\"timings\":2},\"bi\":{\"be\":\"Blink\",\"bev\":\"158\",\"bv\":\"158\"},\"memory\":{\"totalJSHeapSize\":2130904,\"usedJSHeapSize\":1069092,\"jsHeapSizeLimit\":4395630592},\"firstPaint\":216,\"firstContentfulPaint\":216,\"timingsV2\":{\"nextHopProtocol\":\"h2\",\"domainLookupStart\":4,\"domainLookupEnd\":25,\"connectStart\":25,\"co",
+   "status": 204,
+   "mime": "text/plain",
+   "body": ""
+  }
+ ],
+ "allRequests": [
+  "403 Document GET https://data.inaproc.id/profil-pengadaan",
+  "200 Script GET https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092",
+  "200 Image GET data:image/webp;base64,UklGRmYeAABXRUJQVlA4TFoeAAAvxwAQEFUHgrZtk5Q/621/IUTEBDBVk8RnZFYek6SiJR3+AnaZHQdU6nar/1/uyNkWNmTd9x1GDTODmFkDYmbN1atLgstXzMwsLTMzMzMzMzML310z/c+ZBkxz3swtcAPcwDSwGJopnQZMcxyxXQDmCw1waIYJ1YCxgalBjhwxRNzAFuDIDbAd8cSGF",
+  "200 Image GET data:image/webp;base64,UklGRn4xAABXRUJQVlA4WAoAAAAcAAAA6AEA/wMAVlA4TIcvAAAv6MH/EGpR27YNY/1/eXqZImICZMozVbQtxSp1rJqLrQbKKet5//+dI8nhs7g7aQ13h8Ni8V/1L1bXzTR4ltEC8wD6Kdzj2Gc+0Gx3FVmsmvl/Zf9iqnij3k16S2Y6njXTwLnG1qLlNRiUbJ93LVsyM+hJPgEzealBQ",
+  "204 XHR POST https://data.inaproc.id/cdn-cgi/rum?",
+  "403 Other GET https://data.inaproc.id/favicon.ico"
+ ]
+}

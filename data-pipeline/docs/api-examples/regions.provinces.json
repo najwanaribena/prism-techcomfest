@@ -1,0 +1,789 @@
+{
+  "data": [
+    {
+      "province": "Aceh",
+      "province_key": "aceh",
+      "institution": {
+        "code": "D1",
+        "name": "Pemerintah Daerah Provinsi Aceh"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 4829854244557,
+        "realization_value": 1964259264427.64,
+        "realization_ratio": 0.40669120950000925,
+        "pdn_realization_value": 1836671953298.44,
+        "pdn_share": 0.9350455851527434
+      },
+      "rup_by_location": {
+        "packages": 365,
+        "pagu": 73073370982
+      }
+    },
+    {
+      "province": "Bali",
+      "province_key": "bali",
+      "institution": {
+        "code": "D25",
+        "name": "Pemerintah Daerah Provinsi Bali"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 2576514955791,
+        "realization_value": 1400920929907,
+        "realization_ratio": 0.5437270708474936,
+        "pdn_realization_value": 1147026718772.4,
+        "pdn_share": 0.8187662089169766
+      },
+      "rup_by_location": {
+        "packages": 121,
+        "pagu": 72112421785
+      }
+    },
+    {
+      "province": "Banten",
+      "province_key": "banten",
+      "institution": {
+        "code": "D43",
+        "name": "Pemerintah Daerah Provinsi Banten"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 5492394446966,
+        "realization_value": 2623026987057.45,
+        "realization_ratio": 0.4775744008164619,
+        "pdn_realization_value": 2344910220129.68,
+        "pdn_share": 0.8939710615635849
+      },
+      "rup_by_location": {
+        "packages": 182,
+        "pagu": 81370311557
+      }
+    },
+    {
+      "province": "Bengkulu",
+      "province_key": "bengkulu",
+      "institution": {
+        "code": "D52",
+        "name": "Pemerintah Daerah Provinsi Bengkulu"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1356745397815,
+        "realization_value": 959110989158.08,
+        "realization_ratio": 0.7069203925089417,
+        "pdn_realization_value": 953613361529.08,
+        "pdn_share": 0.9942679964142358
+      },
+      "rup_by_location": {
+        "packages": 145,
+        "pagu": 3758700556
+      }
+    },
+    {
+      "province": "DI Yogyakarta",
+      "province_key": "diyogyakarta",
+      "institution": {
+        "code": "D63",
+        "name": "Pemerintah Daerah Provinsi D. I. Yogyakarta"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1395224575409,
+        "realization_value": 967215136785.53,
+        "realization_ratio": 0.6932325833652965,
+        "pdn_realization_value": 853007575214.53,
+        "pdn_share": 0.8819212425163644
+      },
+      "rup_by_location": {
+        "packages": 246,
+        "pagu": 34673493506
+      }
+    },
+    {
+      "province": "DKI Jakarta",
+      "province_key": "dkijakarta",
+      "institution": {
+        "code": "D69",
+        "name": "Pemerintah Daerah Provinsi DKI Jakarta"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 45740348691240,
+        "realization_value": 32697300128670.88,
+        "realization_ratio": 0.7148458869298678,
+        "pdn_realization_value": 26807984958246.84,
+        "pdn_share": 0.8198837473660417
+      },
+      "rup_by_location": {
+        "packages": 1028,
+        "pagu": 860761758804
+      }
+    },
+    {
+      "province": "Gorontalo",
+      "province_key": "gorontalo",
+      "institution": {
+        "code": "D76",
+        "name": "Pemerintah Daerah Provinsi Gorontalo"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 546605239625,
+        "realization_value": 202785145527.79,
+        "realization_ratio": 0.3709901238175311,
+        "pdn_realization_value": 187620312626.09,
+        "pdn_share": 0.9252172398415554
+      },
+      "rup_by_location": {
+        "packages": 10,
+        "pagu": 30503508583
+      }
+    },
+    {
+      "province": "Jambi",
+      "province_key": "jambi",
+      "institution": {
+        "code": "D83",
+        "name": "Pemerintah Daerah Provinsi Jambi"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1294154406576,
+        "realization_value": 678494455474.2,
+        "realization_ratio": 0.5242762780287724,
+        "pdn_realization_value": 609800240556.87,
+        "pdn_share": 0.8987549354853319
+      },
+      "rup_by_location": {
+        "packages": 62,
+        "pagu": 4065874819
+      }
+    },
+    {
+      "province": "Jawa Barat",
+      "province_key": "jawabarat",
+      "institution": {
+        "code": "D95",
+        "name": "Pemerintah Daerah Provinsi Jawa Barat"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 12777334345538,
+        "realization_value": 8963633340609.4,
+        "realization_ratio": 0.7015260850350691,
+        "pdn_realization_value": 6881554081883.85,
+        "pdn_share": 0.7677192741371103
+      },
+      "rup_by_location": {
+        "packages": 729,
+        "pagu": 451559133140
+      }
+    },
+    {
+      "province": "Jawa Tengah",
+      "province_key": "jawatengah",
+      "institution": {
+        "code": "D122",
+        "name": "Pemerintah Daerah Provinsi Jawa Tengah"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 8475210923400,
+        "realization_value": 6226669183847.55,
+        "realization_ratio": 0.7346919433775693,
+        "pdn_realization_value": 3352001122365.27,
+        "pdn_share": 0.5383297270811519
+      },
+      "rup_by_location": {
+        "packages": 863,
+        "pagu": 102894621731
+      }
+    },
+    {
+      "province": "Jawa Timur",
+      "province_key": "jawatimur",
+      "institution": {
+        "code": "D158",
+        "name": "Pemerintah Daerah Provinsi Jawa Timur"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 17032242027355,
+        "realization_value": 6160913459669.31,
+        "realization_ratio": 0.36172063840887425,
+        "pdn_realization_value": 5153606255600.39,
+        "pdn_share": 0.8365003484202507
+      },
+      "rup_by_location": {
+        "packages": 1685,
+        "pagu": 609732979380
+      }
+    },
+    {
+      "province": "Kalimantan Barat",
+      "province_key": "kalimantanbarat",
+      "institution": {
+        "code": "D197",
+        "name": "Pemerintah Daerah Provinsi Kalimantan Barat"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 3059249277853,
+        "realization_value": 1431761817478.83,
+        "realization_ratio": 0.46801083777117025,
+        "pdn_realization_value": 1323120716349.59,
+        "pdn_share": 0.9241206883694212
+      },
+      "rup_by_location": {
+        "packages": 81,
+        "pagu": 7036496403
+      }
+    },
+    {
+      "province": "Kalimantan Selatan",
+      "province_key": "kalimantanselatan",
+      "institution": {
+        "code": "D212",
+        "name": "Pemerintah Daerah Provinsi Kalimantan Selatan"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 7096518358709,
+        "realization_value": 4340835024066.05,
+        "realization_ratio": 0.6116851679442051,
+        "pdn_realization_value": 4047327337459.71,
+        "pdn_share": 0.9323845101278666
+      },
+      "rup_by_location": {
+        "packages": 604,
+        "pagu": 95545039276
+      }
+    },
+    {
+      "province": "Kalimantan Tengah",
+      "province_key": "kalimantantengah",
+      "institution": {
+        "code": "D226",
+        "name": "Pemerintah Daerah Provinsi Kalimantan Tengah"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 5554143968089,
+        "realization_value": 3977465563181.02,
+        "realization_ratio": 0.7161257587187709,
+        "pdn_realization_value": 3835803521106.52,
+        "pdn_share": 0.964383841965635
+      },
+      "rup_by_location": {
+        "packages": 230,
+        "pagu": 49298723305
+      }
+    },
+    {
+      "province": "Kalimantan Timur",
+      "province_key": "kalimantantimur",
+      "institution": {
+        "code": "D241",
+        "name": "Pemerintah Daerah Provinsi Kalimantan Timur"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 10350995472766,
+        "realization_value": 6350581513179.82,
+        "realization_ratio": 0.6135237456038433,
+        "pdn_realization_value": 5855581301218.07,
+        "pdn_share": 0.9220543487341372
+      },
+      "rup_by_location": {
+        "packages": 155,
+        "pagu": 15096925458
+      }
+    },
+    {
+      "province": "Kalimantan Utara",
+      "province_key": "kalimantanutara",
+      "institution": {
+        "code": "D533",
+        "name": "Pemerintah Daerah Provinsi Kalimantan Utara"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1006021748414,
+        "realization_value": 631036266164.84,
+        "realization_ratio": 0.6272590698557688,
+        "pdn_realization_value": 588257108082.81,
+        "pdn_share": 0.932208083154994
+      },
+      "rup_by_location": {
+        "packages": 131,
+        "pagu": 4464216995
+      }
+    },
+    {
+      "province": "Kep. Bangka Belitung",
+      "province_key": "kepulauanbangkabelitung",
+      "institution": {
+        "code": "D35",
+        "name": "Pemerintah Daerah Provinsi Kepulauan Bangka Belitung"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 726532957236,
+        "realization_value": 301352820847.48,
+        "realization_ratio": 0.4147820382353163,
+        "pdn_realization_value": 267979751614.76,
+        "pdn_share": 0.8892558259820946
+      },
+      "rup_by_location": {
+        "packages": 70,
+        "pagu": 7810586829
+      }
+    },
+    {
+      "province": "Kepulauan Riau",
+      "province_key": "kepulauanriau",
+      "institution": {
+        "code": "D256",
+        "name": "Pemerintah Daerah Provinsi Kepulauan Riau"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1085894033488,
+        "realization_value": 629063850766.83,
+        "realization_ratio": 0.5793050070882276,
+        "pdn_realization_value": 581907650802.8,
+        "pdn_share": 0.9250374983293883
+      },
+      "rup_by_location": {
+        "packages": 113,
+        "pagu": 22444012186
+      }
+    },
+    {
+      "province": "Lampung",
+      "province_key": "lampung",
+      "institution": {
+        "code": "D264",
+        "name": "Pemerintah Daerah Provinsi Lampung"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 2806952569578,
+        "realization_value": 1324522413223.16,
+        "realization_ratio": 0.4718720321741275,
+        "pdn_realization_value": 1250955808050.26,
+        "pdn_share": 0.9444580141200637
+      },
+      "rup_by_location": {
+        "packages": 270,
+        "pagu": 29662916869
+      }
+    },
+    {
+      "province": "Maluku",
+      "province_key": "maluku",
+      "institution": {
+        "code": "D279",
+        "name": "Pemerintah Daerah Provinsi Maluku"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1514617715742,
+        "realization_value": 441730395787.02,
+        "realization_ratio": 0.29164480990546154,
+        "pdn_realization_value": 374352195119.27,
+        "pdn_share": 0.8474675926529712
+      },
+      "rup_by_location": {
+        "packages": 69,
+        "pagu": 11624588569
+      }
+    },
+    {
+      "province": "Maluku Utara",
+      "province_key": "malukuutara",
+      "institution": {
+        "code": "D291",
+        "name": "Pemerintah Daerah Provinsi Maluku Utara"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1601038932357,
+        "realization_value": 837373098615.29,
+        "realization_ratio": 0.5230185735599416,
+        "pdn_realization_value": 754586317305.29,
+        "pdn_share": 0.9011351314642193
+      },
+      "rup_by_location": {
+        "packages": 11,
+        "pagu": 648359000
+      }
+    },
+    {
+      "province": "Nusa Tenggara Barat",
+      "province_key": "nusatenggarabarat",
+      "institution": {
+        "code": "D301",
+        "name": "Pemerintah Daerah Provinsi Nusa Tenggara Barat"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 3160514481268,
+        "realization_value": 1266480718130.34,
+        "realization_ratio": 0.4007197959815161,
+        "pdn_realization_value": 1094021544551.54,
+        "pdn_share": 0.8638280306127397
+      },
+      "rup_by_location": {
+        "packages": 182,
+        "pagu": 31676755592
+      }
+    },
+    {
+      "province": "Nusa Tenggara Timur",
+      "province_key": "nusatenggaratimur",
+      "institution": {
+        "code": "D312",
+        "name": "Pemerintah Daerah Provinsi Nusa Tenggara Timur"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1327042378761,
+        "realization_value": 345255006444.62,
+        "realization_ratio": 0.2601687873502345,
+        "pdn_realization_value": 327456034252.62,
+        "pdn_share": 0.9484468816968336
+      },
+      "rup_by_location": {
+        "packages": 107,
+        "pagu": 10154460336
+      }
+    },
+    {
+      "province": "Papua",
+      "province_key": "papua",
+      "institution": {
+        "code": "D334",
+        "name": "Pemerintah Daerah Provinsi Papua"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1910886485745,
+        "realization_value": 543865419903.24,
+        "realization_ratio": 0.2846141955372103,
+        "pdn_realization_value": 528181930741.94,
+        "pdn_share": 0.9711629226875828
+      },
+      "rup_by_location": {
+        "packages": 16,
+        "pagu": 657290000
+      }
+    },
+    {
+      "province": "Papua Barat",
+      "province_key": "papuabarat",
+      "institution": {
+        "code": "D364",
+        "name": "Pemerintah Daerah Provinsi Papua Barat"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1190172177917,
+        "realization_value": 399215943085.31,
+        "realization_ratio": 0.3354270503819074,
+        "pdn_realization_value": 394577153866.31,
+        "pdn_share": 0.988380250590321
+      },
+      "rup_by_location": {
+        "packages": 2,
+        "pagu": 500000000
+      }
+    },
+    {
+      "province": "Papua Barat Daya",
+      "province_key": "papuabaratdaya",
+      "institution": {
+        "code": "D1004",
+        "name": "Provinsi Papua Barat Daya"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 734446674606,
+        "realization_value": 343626023126.63,
+        "realization_ratio": 0.4678706228889538,
+        "pdn_realization_value": 336408350237.63,
+        "pdn_share": 0.9789955579518487
+      },
+      "rup_by_location": {
+        "packages": 5,
+        "pagu": 10623772000
+      }
+    },
+    {
+      "province": "Papua Pegunungan",
+      "province_key": "papuapegunungan",
+      "institution": {
+        "code": "D1005",
+        "name": "Provinsi Papua Pegunungan"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1072616041035,
+        "realization_value": 297417002186.17,
+        "realization_ratio": 0.2772818891457033,
+        "pdn_realization_value": 284402943111.17,
+        "pdn_share": 0.9562430561153535
+      },
+      "rup_by_location": {
+        "packages": 12,
+        "pagu": 2148048000
+      }
+    },
+    {
+      "province": "Papua Selatan",
+      "province_key": "papuaselatan",
+      "institution": {
+        "code": "D1003",
+        "name": "Provinsi Papua Selatan"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1296211268589,
+        "realization_value": 360916202634.42,
+        "realization_ratio": 0.2784393342200287,
+        "pdn_realization_value": 346855525380.42,
+        "pdn_share": 0.9610417123105931
+      },
+      "rup_by_location": {
+        "packages": 3,
+        "pagu": 247734045000
+      }
+    },
+    {
+      "province": "Papua Tengah",
+      "province_key": "papuatengah",
+      "institution": {
+        "code": "D1002",
+        "name": "Provinsi Papua Tengah"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1896530884936,
+        "realization_value": 490115209106.35,
+        "realization_ratio": 0.2584272225668971,
+        "pdn_realization_value": 454809487151.35,
+        "pdn_share": 0.9279644432594235
+      },
+      "rup_by_location": {
+        "packages": 5,
+        "pagu": 681821017
+      }
+    },
+    {
+      "province": "Riau",
+      "province_key": "riau",
+      "institution": {
+        "code": "D376",
+        "name": "Pemerintah Daerah Provinsi Riau"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 3158633541651,
+        "realization_value": 887868966070.53,
+        "realization_ratio": 0.28109274291010217,
+        "pdn_realization_value": 828147656482.03,
+        "pdn_share": 0.9327363475121667
+      },
+      "rup_by_location": {
+        "packages": 154,
+        "pagu": 13843231539
+      }
+    },
+    {
+      "province": "Sulawesi Barat",
+      "province_key": "sulawesibarat",
+      "institution": {
+        "code": "D389",
+        "name": "Pemerintah Daerah Provinsi Sulawesi Barat"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 805264564742,
+        "realization_value": 324906894344.54,
+        "realization_ratio": 0.4034784449364631,
+        "pdn_realization_value": 300982816070.29,
+        "pdn_share": 0.9263663569758533
+      },
+      "rup_by_location": {
+        "packages": 20,
+        "pagu": 2054591000
+      }
+    },
+    {
+      "province": "Sulawesi Selatan",
+      "province_key": "sulawesiselatan",
+      "institution": {
+        "code": "D395",
+        "name": "Pemerintah Daerah Provinsi Sulawesi Selatan"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 3097921767030,
+        "realization_value": 3176600718220.8,
+        "realization_ratio": 1.0253973331502912,
+        "pdn_realization_value": 3081832615625.43,
+        "pdn_share": 0.9701668195024369
+      },
+      "rup_by_location": {
+        "packages": 892,
+        "pagu": 465683091744
+      }
+    },
+    {
+      "province": "Sulawesi Tengah",
+      "province_key": "sulawesitengah",
+      "institution": {
+        "code": "D421",
+        "name": "Pemerintah Daerah Provinsi Sulawesi Tengah"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 2133839506176,
+        "realization_value": 1273264872015.34,
+        "realization_ratio": 0.5967013303156646,
+        "pdn_realization_value": 1178432401899.04,
+        "pdn_share": 0.9255202336916765
+      },
+      "rup_by_location": {
+        "packages": 60,
+        "pagu": 91298615060
+      }
+    },
+    {
+      "province": "Sulawesi Tenggara",
+      "province_key": "sulawesitenggara",
+      "institution": {
+        "code": "D433",
+        "name": "Pemerintah Daerah Provinsi Sulawesi Tenggara"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 1752785875217,
+        "realization_value": 791632880772.22,
+        "realization_ratio": 0.45164266323986296,
+        "pdn_realization_value": 752426755301.3,
+        "pdn_share": 0.9504743594876008
+      },
+      "rup_by_location": {
+        "packages": 131,
+        "pagu": 44791926088
+      }
+    },
+    {
+      "province": "Sulawesi Utara",
+      "province_key": "sulawesiutara",
+      "institution": {
+        "code": "D446",
+        "name": "Pemerintah Daerah Provinsi Sulawesi Utara"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 693938101589,
+        "realization_value": 461069755105.64,
+        "realization_ratio": 0.6644249019471172,
+        "pdn_realization_value": 404261080648.47,
+        "pdn_share": 0.8767894145558213
+      },
+      "rup_by_location": {
+        "packages": 184,
+        "pagu": 9937123674
+      }
+    },
+    {
+      "province": "Sumatera Barat",
+      "province_key": "sumaterabarat",
+      "institution": {
+        "code": "D462",
+        "name": "Pemerintah Daerah Provinsi Sumatera Barat"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 2669262106273,
+        "realization_value": 945976660636.43,
+        "realization_ratio": 0.35439631739921756,
+        "pdn_realization_value": 911156590758.43,
+        "pdn_share": 0.963191407011486
+      },
+      "rup_by_location": {
+        "packages": 455,
+        "pagu": 37983073192
+      }
+    },
+    {
+      "province": "Sumatera Selatan",
+      "province_key": "sumateraselatan",
+      "institution": {
+        "code": "D482",
+        "name": "Pemerintah Daerah Provinsi Sumatera Selatan"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 2830506956959,
+        "realization_value": 1910057406381,
+        "realization_ratio": 0.6748110622674818,
+        "pdn_realization_value": 1812647274159.5,
+        "pdn_share": 0.949001463570635
+      },
+      "rup_by_location": {
+        "packages": 292,
+        "pagu": 152194590199
+      }
+    },
+    {
+      "province": "Sumatera Utara",
+      "province_key": "sumaterautara",
+      "institution": {
+        "code": "D498",
+        "name": "Pemerintah Daerah Provinsi Sumatera Utara"
+      },
+      "provincial_government": {
+        "year": 2025,
+        "rup_value": 5699549693460,
+        "realization_value": 1377660226457.98,
+        "realization_ratio": 0.24171387224481763,
+        "pdn_realization_value": 1325077831162.98,
+        "pdn_share": 0.9618321017873969
+      },
+      "rup_by_location": {
+        "packages": 286,
+        "pagu": 200454640267
+      }
+    }
+  ],
+  "lkpp": {
+    "year": 2025,
+    "fetched_at": "2026-12-17T12:25:19.412Z"
+  },
+  "coverage": [
+    {
+      "tahun_anggaran": 2026,
+      "packages_stored": 5000,
+      "collecting_since": "2026-12-17T12:52:57.441Z",
+      "last_success_at": "2026-12-17T15:07:01.639Z",
+      "source_total": 3720803
+    },
+    {
+      "tahun_anggaran": 2027,
+      "packages_stored": 5000,
+      "collecting_since": "2026-12-17T12:53:06.939Z",
+      "last_success_at": "2026-12-17T15:07:02.495Z",
+      "source_total": 73654
+    }
+  ],
+  "notes": [
+    "provincial_government: LKPP Satu Data yearly figures of the provincial government (Pemprov) itself, not of all K/L/PD in the region.",
+    "rup_by_location: SiRUP packages whose single location is in the province, from any buyer (central or local), over the packages collected so far (see coverage). Packages with several locations are not counted.",
+    "Province names from LKPP and SiRUP are joined by a fixed normalisation (prefix \"Pemerintah Daerah Provinsi\", \"Kep.\" = \"Kepulauan\", dots and spaces ignored)."
+  ]
+}

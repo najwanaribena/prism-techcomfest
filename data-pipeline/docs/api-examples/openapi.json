@@ -1,0 +1,4618 @@
+{
+  "openapi": "3.1.0",
+  "security": [
+    {
+      "ApiKey": []
+    }
+  ],
+  "info": {
+    "title": "PRISM Data API — Public Resource Intelligence & Spending Monitor",
+    "version": "0.1.0",
+    "description": "Read-only API over Indonesian public procurement data (LKPP, SiRUP, OCDS/ICW, INAPROC). Every record carries provenance (source, ingestion run, fetch time). Planning values (pagu), award values, realisation values and catalogue prices are different things and are labelled as such."
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Required only when the server is started with API_KEYS."
+      }
+    },
+    "schemas": {
+      "IndicatorDefinition": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "award_near_hps",
+              "top_supplier_share"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "method",
+          "inputs",
+          "limitations"
+        ]
+      },
+      "IndicatorValue": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "award_near_hps",
+              "top_supplier_share"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Ratio 0-1"
+          },
+          "numerator": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "denominator": {
+            "type": "integer",
+            "description": "Observations behind the value"
+          },
+          "peer_median": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "peer_p90": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "percentile": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Share of peers with a lower value (0-1)"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "review",
+              "typical",
+              "insufficient_data"
+            ],
+            "description": "review = perlu ditinjau (top 10% of peers and above their median); typical = within the usual range; insufficient_data = too few observations"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "value",
+          "numerator",
+          "denominator",
+          "peer_median",
+          "peer_p90",
+          "percentile",
+          "status"
+        ]
+      },
+      "PageMeta": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Total rows matching the filters"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "offset"
+        ]
+      },
+      "InstitutionKind": {
+        "type": "string",
+        "enum": [
+          "kementerian",
+          "lembaga",
+          "provinsi",
+          "kabupaten",
+          "kota",
+          "lainnya"
+        ]
+      },
+      "Institution": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "D142",
+            "description": "LKPP K/L/PD code (same as SiRUP idKldi and OCDS buyer.id)"
+          },
+          "name": {
+            "type": "string",
+            "example": "Pemerintah Daerah Kabupaten Tegal"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstitutionKind"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "code_prefix": {
+            "type": "string",
+            "example": "D"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "kind",
+          "code_prefix",
+          "provenance"
+        ]
+      },
+      "SourceRef": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "example": "lkpp_portal"
+          },
+          "ingestion_run_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fetched_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When our pipeline fetched the data (ISO 8601)"
+          }
+        },
+        "required": [
+          "source_id",
+          "ingestion_run_id",
+          "fetched_at"
+        ]
+      },
+      "InstitutionRankingRow": {
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstitutionKind"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "rup_value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "realization_value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "realization_ratio": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pdn_value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pdn_share": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rank",
+          "code",
+          "name",
+          "kind",
+          "rup_value",
+          "realization_value",
+          "realization_ratio",
+          "pdn_value",
+          "pdn_share"
+        ]
+      },
+      "InstitutionDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Institution"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "aliases": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/InstitutionAlias"
+                }
+              },
+              "aggregates": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/InstitutionAggregate"
+                }
+              }
+            },
+            "required": [
+              "aliases",
+              "aggregates"
+            ]
+          }
+        ]
+      },
+      "InstitutionAlias": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "rule",
+              "manual",
+              "unmatched"
+            ]
+          },
+          "evidence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source_id",
+          "alias",
+          "method",
+          "evidence"
+        ]
+      },
+      "InstitutionAggregate": {
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "example": "nilai-perencanaan-dan-realisasi-pbj-tahun-2025"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "metric": {
+            "type": "string",
+            "example": "rup_value_idr"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Rupiah. null = not available in the source"
+          },
+          "name_in_source": {
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "required": [
+          "dataset",
+          "year",
+          "metric",
+          "value",
+          "name_in_source",
+          "provenance"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Source": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "is_official": {
+            "type": "boolean"
+          },
+          "homepage_url": {
+            "type": "string"
+          },
+          "license": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "license_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "access_method": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_success_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last successful ingestion run for this source"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "publisher",
+          "is_official",
+          "homepage_url",
+          "license",
+          "license_url",
+          "access_method",
+          "notes",
+          "last_success_at"
+        ]
+      },
+      "IngestionRun": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "job": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "skipped"
+            ]
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows_read": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rows_upserted": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rows_rejected": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "artifact_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artifact_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source_id",
+          "job",
+          "status",
+          "started_at",
+          "finished_at",
+          "rows_read",
+          "rows_upserted",
+          "rows_rejected",
+          "artifact_url",
+          "artifact_sha256",
+          "message"
+        ]
+      },
+      "OcdsTender": {
+        "type": "object",
+        "properties": {
+          "ocid": {
+            "type": "string",
+            "example": "ocds-20h3g7-10000065"
+          },
+          "tender_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "release_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date_quality": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "implausible",
+              "missing"
+            ]
+          },
+          "main_category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "goods",
+              "works",
+              "services",
+              null
+            ]
+          },
+          "item_classification": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Jenis pengadaan as written by the source"
+          },
+          "buyer": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Raw buyer.id (LKPP K/L/PD code); null when the source left it empty"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unit_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Satuan kerja (raw)"
+              },
+              "institution_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Set when buyer.id exists in our institution master"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "unit_name",
+              "institution_code"
+            ]
+          },
+          "procuring_entity_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "LPSE that ran the tender (not the buyer)"
+          },
+          "tender_min_value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "tender.minValue, probably HPS (unconfirmed)"
+          },
+          "award_value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "awards.value: selection result, not contract value"
+          },
+          "award_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suppliers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "example": "298064-1"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "kode_rup": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "required": [
+          "ocid",
+          "tender_id",
+          "title",
+          "release_date",
+          "date_quality",
+          "main_category",
+          "item_classification",
+          "buyer",
+          "procuring_entity_name",
+          "tender_min_value",
+          "award_value",
+          "award_date",
+          "suppliers",
+          "kode_rup",
+          "provenance"
+        ]
+      },
+      "OcdsTenderDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OcdsTender"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status_details": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "date_published": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "buyer_classification": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "plan": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "ocid": {
+                    "type": "string"
+                  },
+                  "budget_amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Pagu from the planning record (plan, not spending)"
+                  },
+                  "budget_source": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "budget_year": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "ocid",
+                  "budget_amount",
+                  "budget_source",
+                  "budget_year"
+                ],
+                "description": "Matching OCDS planning record, linked by kode RUP"
+              },
+              "links": {
+                "type": "object",
+                "properties": {
+                  "sirup": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "SiRUP package page for the kode RUP"
+                  }
+                },
+                "required": [
+                  "sirup"
+                ]
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "status",
+              "status_details",
+              "date_published",
+              "buyer_classification",
+              "plan",
+              "links",
+              "notes"
+            ]
+          }
+        ]
+      },
+      "OcdsSupplier": {
+        "type": "object",
+        "properties": {
+          "supplier_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Most frequent spelling in the source"
+          },
+          "name_variants": {
+            "type": "integer"
+          },
+          "awards": {
+            "type": "integer"
+          },
+          "award_value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "buyers": {
+            "type": "integer"
+          },
+          "first_year": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "last_year": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "supplier_id",
+          "name",
+          "name_variants",
+          "awards",
+          "award_value",
+          "buyers",
+          "first_year",
+          "last_year"
+        ]
+      },
+      "Overview": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "tenders": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "enum": [
+                      "ocds_icw"
+                    ]
+                  },
+                  "tenders": {
+                    "type": "integer",
+                    "description": "Tender processes with a plausible date"
+                  },
+                  "tenders_with_institution": {
+                    "type": "integer",
+                    "description": "Of which the buyer (K/L/PD) is known"
+                  },
+                  "award_value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Rupiah, sum of award values (selection results)"
+                  },
+                  "suppliers": {
+                    "type": "integer"
+                  },
+                  "institutions": {
+                    "type": "integer",
+                    "description": "K/L/PD in our master list with at least one tender"
+                  },
+                  "years": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "to": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to"
+                    ]
+                  },
+                  "by_year": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "year": {
+                          "type": "integer"
+                        },
+                        "tenders": {
+                          "type": "integer"
+                        },
+                        "award_value": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Rupiah, sum of award values"
+                        }
+                      },
+                      "required": [
+                        "year",
+                        "tenders",
+                        "award_value"
+                      ]
+                    },
+                    "description": "Covered years only (≥ 10000 tenders)"
+                  },
+                  "last_success_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "tenders",
+                  "tenders_with_institution",
+                  "award_value",
+                  "suppliers",
+                  "institutions",
+                  "years",
+                  "by_year",
+                  "last_success_at"
+                ]
+              },
+              "plans": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "enum": [
+                      "sirup"
+                    ]
+                  },
+                  "packages_stored": {
+                    "type": "integer"
+                  },
+                  "coverage": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tahun_anggaran": {
+                          "type": "integer"
+                        },
+                        "packages_stored": {
+                          "type": "integer"
+                        },
+                        "collecting_since": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_success_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_total": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "description": "Packages SiRUP reported for the year at the last run"
+                        }
+                      },
+                      "required": [
+                        "tahun_anggaran",
+                        "packages_stored",
+                        "collecting_since",
+                        "last_success_at",
+                        "source_total"
+                      ]
+                    }
+                  },
+                  "last_checked_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Last successful hourly check of SiRUP"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "packages_stored",
+                  "coverage",
+                  "last_checked_at"
+                ]
+              },
+              "realization": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "enum": [
+                      "lkpp_portal"
+                    ]
+                  },
+                  "year": {
+                    "type": "integer"
+                  },
+                  "institutions_in_source": {
+                    "type": "integer"
+                  },
+                  "institutions_linked": {
+                    "type": "integer",
+                    "description": "Names linked to a K/L/PD code"
+                  },
+                  "rup_value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Rupiah, national sum of planned procurement (RUP)"
+                  },
+                  "realization_value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Rupiah, national sum of realization"
+                  },
+                  "realization_ratio": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "realization_value / rup_value"
+                  },
+                  "pdn_realization_value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Rupiah, realization on domestic products"
+                  },
+                  "pdn_share": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "pdn_realization_value / realization_value"
+                  },
+                  "fetched_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "year",
+                  "institutions_in_source",
+                  "institutions_linked",
+                  "rup_value",
+                  "realization_value",
+                  "realization_ratio",
+                  "pdn_realization_value",
+                  "pdn_share",
+                  "fetched_at"
+                ]
+              },
+              "institutions": {
+                "type": "object",
+                "properties": {
+                  "total": {
+                    "type": "integer"
+                  },
+                  "by_kind": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "count": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "count"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "total",
+                  "by_kind"
+                ]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "license": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "last_success_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "license",
+                    "last_success_at"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "tenders",
+              "plans",
+              "realization",
+              "institutions",
+              "sources"
+            ]
+          },
+          "generated_at": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "data",
+          "generated_at",
+          "notes"
+        ]
+      },
+      "RupPackage": {
+        "type": "object",
+        "properties": {
+          "kode_rup": {
+            "type": "string"
+          },
+          "tahun_anggaran": {
+            "type": "integer"
+          },
+          "nama_paket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pagu": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Rupiah, plan"
+          },
+          "institution": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "idKldi = LKPP K/L/PD code"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "known": {
+                "type": "boolean",
+                "description": "Code exists in our institution master"
+              }
+            },
+            "required": [
+              "code",
+              "name",
+              "known"
+            ]
+          },
+          "satker": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "lokasi": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Raw location text"
+          },
+          "lokasi_provinsi": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lokasi_kabkota": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jenis_pengadaan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sumber_dana": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pemilihan_month": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Planned selection month (YYYY-MM-01)"
+          },
+          "is_pdn": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "is_umk": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "required": [
+          "kode_rup",
+          "tahun_anggaran",
+          "nama_paket",
+          "pagu",
+          "institution",
+          "satker",
+          "lokasi",
+          "lokasi_provinsi",
+          "lokasi_kabkota",
+          "jenis_pengadaan",
+          "metode",
+          "sumber_dana",
+          "pemilihan_month",
+          "is_pdn",
+          "is_umk",
+          "provenance"
+        ]
+      },
+      "RupDetail": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "nama_paket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kldi_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "satker_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tahun_anggaran": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lokasi": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provinsi": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kabupaten_kota": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "provinsi",
+                "kabupaten_kota",
+                "detail"
+              ]
+            }
+          },
+          "volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "uraian": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spesifikasi": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_pdn": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "is_umk": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "pra_dipa": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "sumber_dana": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sumber_dana": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tahun_anggaran": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "klpd": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mak": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pagu": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "sumber_dana",
+                "tahun_anggaran",
+                "klpd",
+                "mak",
+                "pagu"
+              ]
+            }
+          },
+          "jenis_pengadaan": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jenis": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pagu": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "jenis",
+                "pagu"
+              ]
+            }
+          },
+          "total_pagu": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "metode_pemilihan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pemanfaatan": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mulai": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "akhir": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "mulai",
+              "akhir"
+            ]
+          },
+          "jadwal_kontrak": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mulai": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "akhir": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "mulai",
+              "akhir"
+            ]
+          },
+          "jadwal_pemilihan": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mulai": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "akhir": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "mulai",
+              "akhir"
+            ]
+          },
+          "tanggal_umumkan": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Raw text, e.g. \"02 Mei 2023 08:17\" (WIB)"
+          },
+          "fetched_at": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nama_paket",
+          "kldi_name",
+          "satker_name",
+          "tahun_anggaran",
+          "lokasi",
+          "volume",
+          "uraian",
+          "spesifikasi",
+          "is_pdn",
+          "is_umk",
+          "pra_dipa",
+          "sumber_dana",
+          "jenis_pengadaan",
+          "total_pagu",
+          "metode_pemilihan",
+          "pemanfaatan",
+          "jadwal_kontrak",
+          "jadwal_pemilihan",
+          "tanggal_umumkan",
+          "fetched_at",
+          "source_url"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/v1/indicators/definitions": {
+      "get": {
+        "tags": [
+          "Indicators"
+        ],
+        "summary": "What each indicator measures, how, and its limitations",
+        "responses": {
+          "200": {
+            "description": "Definitions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IndicatorDefinition"
+                      }
+                    },
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "integer"
+                        },
+                        "to": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ]
+                    },
+                    "rules": {
+                      "type": "object",
+                      "properties": {
+                        "min_observations": {
+                          "type": "integer"
+                        },
+                        "review_percentile": {
+                          "type": "number"
+                        },
+                        "min_peer_group": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "min_observations",
+                        "review_percentile",
+                        "min_peer_group"
+                      ]
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "period",
+                    "rules",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/indicators": {
+      "get": {
+        "tags": [
+          "Indicators"
+        ],
+        "summary": "Institutions ranked by one indicator",
+        "description": "Ranks institutions by an indicator, with their peer percentile and status.\n\n- Sumber: OCDS Indonesia (ICW / opentender.net, ODbL 1.0), tender berpemenang 2017–2023 dengan instansi pembeli diketahui.\n- Setiap instansi dibandingkan dengan instansi sejenis (kementerian, lembaga, provinsi, kabupaten, kota); kelompok yang terlalu kecil dibandingkan dengan semua instansi.\n- Status \"review\" (perlu ditinjau) berarti nilai instansi berada di 90% teratas kelompoknya dan di atas median, dengan minimal 20 data. Ini penanda untuk ditelaah lebih lanjut, bukan temuan pelanggaran.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Max 200"
+            },
+            "required": false,
+            "description": "Max 200",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "award_near_hps",
+                "top_supplier_share"
+              ],
+              "default": "award_near_hps"
+            },
+            "required": false,
+            "name": "indicator",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/InstitutionKind"
+            },
+            "required": false,
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "review",
+                "typical",
+                "insufficient_data"
+              ],
+              "description": "e.g. review = only institutions marked \"perlu ditinjau\""
+            },
+            "required": false,
+            "description": "e.g. review = only institutions marked \"perlu ditinjau\"",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "desc",
+                "asc"
+              ],
+              "default": "desc"
+            },
+            "required": false,
+            "name": "order",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranking",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "institution": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "name",
+                              "kind"
+                            ]
+                          },
+                          "peer_group": {
+                            "type": "string"
+                          },
+                          "tenders": {
+                            "type": "integer"
+                          },
+                          "indicator": {
+                            "$ref": "#/components/schemas/IndicatorValue"
+                          }
+                        },
+                        "required": [
+                          "institution",
+                          "peer_group",
+                          "tenders",
+                          "indicator"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    },
+                    "definition": {
+                      "$ref": "#/components/schemas/IndicatorDefinition"
+                    },
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "integer"
+                        },
+                        "to": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ]
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta",
+                    "definition",
+                    "period",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/institutions/{code}/indicators": {
+      "get": {
+        "tags": [
+          "Indicators"
+        ],
+        "summary": "Indicator card of one institution, compared with its peers",
+        "description": "- Sumber: OCDS Indonesia (ICW / opentender.net, ODbL 1.0), tender berpemenang 2017–2023 dengan instansi pembeli diketahui.\n- Setiap instansi dibandingkan dengan instansi sejenis (kementerian, lembaga, provinsi, kabupaten, kota); kelompok yang terlalu kecil dibandingkan dengan semua instansi.\n- Status \"review\" (perlu ditinjau) berarti nilai instansi berada di 90% teratas kelompoknya dan di atas median, dengan minimal 20 data. Ini penanda untuk ditelaah lebih lanjut, bukan temuan pelanggaran.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{1,3}\\d{1,5}$",
+              "example": "D142"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Indicators",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "institution": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name",
+                            "kind"
+                          ]
+                        },
+                        "peer_group": {
+                          "type": "string",
+                          "description": "Kind of K/L/PD compared with, or \"all\""
+                        },
+                        "peer_count": {
+                          "type": "integer"
+                        },
+                        "tenders": {
+                          "type": "integer",
+                          "description": "Awarded tenders 2017-2023"
+                        },
+                        "award_value": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Rupiah, sum of award values"
+                        },
+                        "suppliers": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "hhi": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Herfindahl-Hirschman index of award value (0-1)"
+                        },
+                        "indicators": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/IndicatorValue"
+                          }
+                        },
+                        "review_count": {
+                          "type": "integer",
+                          "description": "How many indicators are marked review"
+                        }
+                      },
+                      "required": [
+                        "institution",
+                        "peer_group",
+                        "peer_count",
+                        "tenders",
+                        "award_value",
+                        "suppliers",
+                        "hhi",
+                        "indicators",
+                        "review_count"
+                      ]
+                    },
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "integer"
+                        },
+                        "to": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ]
+                    },
+                    "rules": {
+                      "type": "object",
+                      "properties": {
+                        "min_observations": {
+                          "type": "integer"
+                        },
+                        "review_percentile": {
+                          "type": "number"
+                        },
+                        "min_peer_group": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "min_observations",
+                        "review_percentile",
+                        "min_peer_group"
+                      ]
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "period",
+                    "rules",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown institution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/institutions": {
+      "get": {
+        "tags": [
+          "Institutions"
+        ],
+        "summary": "Search K/L/PD institutions",
+        "description": "Official list of ministries, agencies and local governments from Portal Satu Data LKPP (`/api/klpd`). Refreshed daily by the worker. `q` matches anywhere in the name, case-insensitive.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Max 200"
+            },
+            "required": false,
+            "description": "Max 200",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "example": "tegal"
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/InstitutionKind"
+            },
+            "required": false,
+            "name": "kind",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching institutions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Institution"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/institutions/rankings": {
+      "get": {
+        "tags": [
+          "Institutions"
+        ],
+        "summary": "Compare institutions on LKPP plan vs realisation figures",
+        "description": "- Source: Portal Satu Data LKPP, datasets \"Nilai Perencanaan dan Realisasi PBJ\" and \"Nilai Realisasi Penggunaan PDN dalam PBJ\", as of the fetch date in coverage.fetched_at.\n- rup_value = total planned procurement (RUP) of the institution; realization_value = total procurement realisation; pdn_value = realisation spent on domestic products (PDN).\n- realization_ratio = realization_value / rup_value; pdn_share = pdn_value / realization_value. Both are null when the denominator is 0 or missing.\n- realization_value can exceed rup_value (e.g. K73 Kementerian Pekerjaan Umum in 2025: ratio 1.57); the source does not explain why, so such values are shown as published.\n- This is a descriptive comparison, not a performance score: institutions differ in size, mandate and timing of their spending, and the source may still update the figures.\n- Only institutions whose name in the LKPP dataset could be linked to an official K/L/PD code are ranked; see coverage.not_linked.\n- rank is the position within the current filters (kind, min_rup_value); institutions without a value for the chosen metric are listed last without a rank.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Max 200"
+            },
+            "required": false,
+            "description": "Max 200",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2018,
+              "maximum": 2100,
+              "description": "Default: latest year with data"
+            },
+            "required": false,
+            "description": "Default: latest year with data",
+            "name": "year",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "realization_ratio",
+                "rup_value",
+                "realization_value",
+                "pdn_value",
+                "pdn_share"
+              ],
+              "default": "realization_ratio"
+            },
+            "required": false,
+            "name": "metric",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "desc",
+                "asc"
+              ],
+              "default": "desc"
+            },
+            "required": false,
+            "name": "order",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/InstitutionKind"
+            },
+            "required": false,
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Leave out institutions with a smaller RUP value (rupiah); useful so tiny budgets do not dominate ratio rankings"
+            },
+            "required": false,
+            "description": "Leave out institutions with a smaller RUP value (rupiah); useful so tiny budgets do not dominate ratio rankings",
+            "name": "min_rup_value",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranked institutions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InstitutionRankingRow"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    },
+                    "coverage": {
+                      "type": "object",
+                      "properties": {
+                        "year": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "available_years": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "institutions_in_source": {
+                          "type": "integer"
+                        },
+                        "linked": {
+                          "type": "integer",
+                          "description": "Names in the LKPP dataset linked to a code (several names can share one code)"
+                        },
+                        "not_linked": {
+                          "type": "integer",
+                          "description": "Names in the LKPP dataset without a verified code (left out)"
+                        },
+                        "fetched_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "year",
+                        "available_years",
+                        "institutions_in_source",
+                        "linked",
+                        "not_linked",
+                        "fetched_at"
+                      ]
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta",
+                    "coverage",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/institutions/{code}": {
+      "get": {
+        "tags": [
+          "Institutions"
+        ],
+        "summary": "Institution profile",
+        "description": "One institution with the names other sources use for it (and how they were linked) and LKPP aggregate figures per year. Rupiah values are planning (RUP/pagu) or realisation figures as labelled by `metric`; they are not interchangeable.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{1,3}\\d{1,5}$",
+              "example": "D142"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Institution found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/InstitutionDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meta/sources": {
+      "get": {
+        "tags": [
+          "Meta"
+        ],
+        "summary": "Data sources, licences and freshness",
+        "description": "Every source the data comes from, its licence/terms, and when it was last ingested successfully.",
+        "responses": {
+          "200": {
+            "description": "Sources",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Source"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meta/ingestion-runs": {
+      "get": {
+        "tags": [
+          "Meta"
+        ],
+        "summary": "Recent ingestion runs",
+        "description": "Log of pipeline jobs (newest first): what was fetched, from where, how many rows, and any error.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "lkpp_portal"
+            },
+            "required": false,
+            "name": "source",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running",
+                "succeeded",
+                "failed",
+                "skipped"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IngestionRun"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenders": {
+      "get": {
+        "tags": [
+          "Tenders & awards (OCDS)"
+        ],
+        "summary": "Search tenders with their award",
+        "description": "Server-side filtered, paginated list. Batch data, refreshed monthly.\n\n- Source: OCDS Indonesia by Indonesia Corruption Watch / opentender.net, licensed ODbL 1.0.\n- Only tenders that reached an award are included; per-package data effectively ends in 2023 (2024 is very sparse).\n- The buyer (institution) is missing for many 2014-2016 records (up to ~75% per year); institution-level figures before 2017 are incomplete.\n- award_value is the selection result (awards.value), not a contract or payment amount.\n- tender_min_value (tender.minValue) is probably the HPS (owner estimate); this is not confirmed by the publisher.\n- Category (main_category) is unreliable for 2020: 69,300 of 75,768 tenders carry the placeholder classification \"kgr_nama\" and are all labelled services by the source.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Max 200"
+            },
+            "required": false,
+            "description": "Max 200",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "K38",
+              "description": "Buyer K/L/PD code"
+            },
+            "required": false,
+            "description": "Buyer K/L/PD code",
+            "name": "institution",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2008,
+              "maximum": 2100,
+              "description": "Year of the release date"
+            },
+            "required": false,
+            "description": "Year of the release date",
+            "name": "year",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "goods",
+                "works",
+                "services"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "298064-1",
+              "description": "Supplier id"
+            },
+            "required": false,
+            "description": "Supplier id",
+            "name": "supplier",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d+$"
+            },
+            "required": false,
+            "name": "kode_rup",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "description": "Words in the tender title"
+            },
+            "required": false,
+            "description": "Words in the tender title",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "required": false,
+            "name": "min_award",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "required": false,
+            "name": "max_award",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "date_desc",
+                "date_asc",
+                "award_desc"
+              ],
+              "default": "date_desc",
+              "description": "award_desc lists only tenders that have an award (all of them in the current ICW data)"
+            },
+            "required": false,
+            "description": "award_desc lists only tenders that have an award (all of them in the current ICW data)",
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OcdsTender"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenders/{ocid}": {
+      "get": {
+        "tags": [
+          "Tenders & awards (OCDS)"
+        ],
+        "summary": "One tender with award, suppliers and linked plan",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^ocds-[\\w-]+$",
+              "example": "ocds-20h3g7-10000065"
+            },
+            "required": true,
+            "name": "ocid",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tender",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OcdsTenderDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown ocid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/institutions/{code}/tender-stats": {
+      "get": {
+        "tags": [
+          "Tenders & awards (OCDS)"
+        ],
+        "summary": "Yearly tender counts and award values of one institution",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{1,3}\\d{1,5}$",
+              "example": "D142"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2008,
+              "maximum": 2100
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2008,
+              "maximum": 2100
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Per year and category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "year": {
+                            "type": "integer"
+                          },
+                          "main_category": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "goods",
+                              "works",
+                              "services",
+                              null
+                            ]
+                          },
+                          "tenders": {
+                            "type": "integer"
+                          },
+                          "award_value": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "tender_min_value": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "year",
+                          "main_category",
+                          "tenders",
+                          "award_value",
+                          "tender_min_value"
+                        ]
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/institutions/{code}/top-suppliers": {
+      "get": {
+        "tags": [
+          "Tenders & awards (OCDS)"
+        ],
+        "summary": "Suppliers of one institution ranked by award value, with concentration",
+        "description": "Concentration is descriptive (a pattern worth reviewing), never evidence of wrongdoing. Method: shares of the total award value in the period; HHI = sum of squared shares (0-1). Joint awards are split equally between their suppliers. Suppliers are grouped by the publisher's supplier id; the same company can appear under several ids.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{1,3}\\d{1,5}$",
+              "example": "D142"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2008,
+              "maximum": 2100
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2008,
+              "maximum": 2100
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranking and concentration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "supplier_id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "awards": {
+                            "type": "integer"
+                          },
+                          "award_value": {
+                            "type": "number"
+                          },
+                          "share": {
+                            "type": "number",
+                            "description": "Share of the institution award value in the period (0-1)"
+                          }
+                        },
+                        "required": [
+                          "supplier_id",
+                          "name",
+                          "awards",
+                          "award_value",
+                          "share"
+                        ]
+                      }
+                    },
+                    "concentration": {
+                      "type": "object",
+                      "properties": {
+                        "total_award_value": {
+                          "type": "number"
+                        },
+                        "suppliers": {
+                          "type": "integer"
+                        },
+                        "top1_share": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "top5_share": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "hhi": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "total_award_value",
+                        "suppliers",
+                        "top1_share",
+                        "top5_share",
+                        "hhi"
+                      ]
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "concentration",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/suppliers": {
+      "get": {
+        "tags": [
+          "Tenders & awards (OCDS)"
+        ],
+        "summary": "Search award-winning suppliers",
+        "description": "Grouped by the publisher's supplier id (not by name, not by NPWP). Ordered by total award value.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Max 200"
+            },
+            "required": false,
+            "description": "Max 200",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "andalan"
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Suppliers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OcdsSupplier"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/suppliers/{id}": {
+      "get": {
+        "tags": [
+          "Tenders & awards (OCDS)"
+        ],
+        "summary": "Supplier profile: names, yearly awards, main buyers",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]{1,40}$",
+              "example": "298064-1"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Supplier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OcdsSupplier"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "names": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "awards": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "awards"
+                                ]
+                              }
+                            },
+                            "by_year": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "year": {
+                                    "type": "integer"
+                                  },
+                                  "awards": {
+                                    "type": "integer"
+                                  },
+                                  "award_value": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "year",
+                                  "awards",
+                                  "award_value"
+                                ]
+                              }
+                            },
+                            "top_buyers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "buyer_id": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "institution_name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "awards": {
+                                    "type": "integer"
+                                  },
+                                  "award_value": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "buyer_id",
+                                  "institution_name",
+                                  "awards",
+                                  "award_value"
+                                ]
+                              }
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "names",
+                            "by_year",
+                            "top_buyers",
+                            "notes"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown supplier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/stats/tenders-yearly": {
+      "get": {
+        "tags": [
+          "Tenders & awards (OCDS)"
+        ],
+        "summary": "National yearly tender counts and award values by category",
+        "responses": {
+          "200": {
+            "description": "Per year and category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "year": {
+                            "type": "integer"
+                          },
+                          "main_category": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "goods",
+                              "works",
+                              "services",
+                              null
+                            ]
+                          },
+                          "tenders": {
+                            "type": "integer"
+                          },
+                          "tenders_with_buyer": {
+                            "type": "integer"
+                          },
+                          "award_value": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "tender_min_value": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "year",
+                          "main_category",
+                          "tenders",
+                          "tenders_with_buyer",
+                          "award_value",
+                          "tender_min_value"
+                        ]
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/overview": {
+      "get": {
+        "tags": [
+          "Overview"
+        ],
+        "summary": "Headline figures for the home page",
+        "description": "One call with the main figures per source (tenders, plans, realization, institutions) and their freshness. Recomputed at most once a minute.\n\n- Each block comes from a different source and period. Do not add or compare their rupiah values with each other.\n- Tenders (OCDS, ICW / opentender.net, ODbL 1.0): award_value is the selection result, not a contract or payment amount. Per-package data effectively ends in 2023.\n- Plans (SiRUP): only the packages collected so far, see coverage; pagu is a plan, not spending.\n- Realization (LKPP Satu Data): yearly totals per K/L/PD as published by LKPP; the national figure is the sum over all K/L/PD in the dataset.",
+        "responses": {
+          "200": {
+            "description": "Overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "Search institutions, suppliers, tenders and RUP packages at once",
+        "description": "Words are matched anywhere in names/titles (case-insensitive). A K/L/PD code (D142), kode RUP (digits), OCID (ocds-20h3g7-…) or supplier id (298064-1) is matched exactly and ranked first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 5,
+              "description": "Hits per group"
+            },
+            "required": false,
+            "description": "Hits per group",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hits per group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "institutions": {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "name",
+                                  "kind"
+                                ]
+                              }
+                            },
+                            "has_more": {
+                              "type": "boolean",
+                              "description": "More matches exist than returned; use the group list endpoint"
+                            },
+                            "list_endpoint": {
+                              "type": "string",
+                              "description": "List endpoint with the same q, for \"lihat semua\""
+                            }
+                          },
+                          "required": [
+                            "items",
+                            "has_more",
+                            "list_endpoint"
+                          ]
+                        },
+                        "suppliers": {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "awards": {
+                                    "type": "integer"
+                                  },
+                                  "award_value": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "description": "Rupiah, OCDS award values"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "awards",
+                                  "award_value"
+                                ]
+                              }
+                            },
+                            "has_more": {
+                              "type": "boolean",
+                              "description": "More matches exist than returned; use the group list endpoint"
+                            },
+                            "list_endpoint": {
+                              "type": "string",
+                              "description": "List endpoint with the same q, for \"lihat semua\""
+                            }
+                          },
+                          "required": [
+                            "items",
+                            "has_more",
+                            "list_endpoint"
+                          ]
+                        },
+                        "tenders": {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "ocid": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "year": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "institution": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "name": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "name"
+                                    ]
+                                  },
+                                  "award_value": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "ocid",
+                                  "title",
+                                  "year",
+                                  "institution",
+                                  "award_value"
+                                ]
+                              }
+                            },
+                            "has_more": {
+                              "type": "boolean",
+                              "description": "More matches exist than returned; use the group list endpoint"
+                            },
+                            "list_endpoint": {
+                              "type": "string",
+                              "description": "List endpoint with the same q, for \"lihat semua\""
+                            }
+                          },
+                          "required": [
+                            "items",
+                            "has_more",
+                            "list_endpoint"
+                          ]
+                        },
+                        "rup": {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kode_rup": {
+                                    "type": "string"
+                                  },
+                                  "nama_paket": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "tahun_anggaran": {
+                                    "type": "integer"
+                                  },
+                                  "pagu": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "institution": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "name": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "name"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kode_rup",
+                                  "nama_paket",
+                                  "tahun_anggaran",
+                                  "pagu",
+                                  "institution"
+                                ]
+                              }
+                            },
+                            "has_more": {
+                              "type": "boolean",
+                              "description": "More matches exist than returned; use the group list endpoint"
+                            },
+                            "list_endpoint": {
+                              "type": "string",
+                              "description": "List endpoint with the same q, for \"lihat semua\""
+                            }
+                          },
+                          "required": [
+                            "items",
+                            "has_more",
+                            "list_endpoint"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "institutions",
+                        "suppliers",
+                        "tenders",
+                        "rup"
+                      ]
+                    },
+                    "q": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "q"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/regions/provinces": {
+      "get": {
+        "tags": [
+          "Regions"
+        ],
+        "summary": "Per-province figures for a map",
+        "description": "- provincial_government: LKPP Satu Data yearly figures of the provincial government (Pemprov) itself, not of all K/L/PD in the region.\n- rup_by_location: SiRUP packages whose single location is in the province, from any buyer (central or local), over the packages collected so far (see coverage). Packages with several locations are not counted.\n- Province names from LKPP and SiRUP are joined by a fixed normalisation (prefix \"Pemerintah Daerah Provinsi\", \"Kep.\" = \"Kepulauan\", dots and spaces ignored).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2018,
+              "maximum": 2100,
+              "description": "Tahun anggaran for rup_by_location; all collected years if omitted"
+            },
+            "required": false,
+            "description": "Tahun anggaran for rup_by_location; all collected years if omitted",
+            "name": "rup_year",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provinces",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "province": {
+                            "type": "string",
+                            "description": "Province name as written in SiRUP locations (or derived from the LKPP name)"
+                          },
+                          "province_key": {
+                            "type": "string",
+                            "description": "Normalised key, stable for joining with map boundaries"
+                          },
+                          "institution": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "name"
+                            ],
+                            "description": "The provincial government (Pemprov) as K/L/PD"
+                          },
+                          "provincial_government": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "year": {
+                                "type": "integer"
+                              },
+                              "rup_value": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "realization_value": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "realization_ratio": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "pdn_realization_value": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "pdn_share": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "year",
+                              "rup_value",
+                              "realization_value",
+                              "realization_ratio",
+                              "pdn_realization_value",
+                              "pdn_share"
+                            ]
+                          },
+                          "rup_by_location": {
+                            "type": "object",
+                            "properties": {
+                              "packages": {
+                                "type": "integer"
+                              },
+                              "pagu": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "Rupiah, sum of pagu (plan)"
+                              }
+                            },
+                            "required": [
+                              "packages",
+                              "pagu"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "province",
+                          "province_key",
+                          "institution",
+                          "provincial_government",
+                          "rup_by_location"
+                        ]
+                      }
+                    },
+                    "lkpp": {
+                      "type": "object",
+                      "properties": {
+                        "year": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "fetched_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "year",
+                        "fetched_at"
+                      ]
+                    },
+                    "coverage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tahun_anggaran": {
+                            "type": "integer"
+                          },
+                          "packages_stored": {
+                            "type": "integer"
+                          },
+                          "collecting_since": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "last_success_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source_total": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "Packages SiRUP reported for the year at the last run"
+                          }
+                        },
+                        "required": [
+                          "tahun_anggaran",
+                          "packages_stored",
+                          "collecting_since",
+                          "last_success_at",
+                          "source_total"
+                        ]
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "lkpp",
+                    "coverage",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rup": {
+      "get": {
+        "tags": [
+          "Plans (SiRUP)"
+        ],
+        "summary": "Search collected RUP packages",
+        "description": "- Source: SiRUP (sirup.inaproc.id, LKPP), public \"Cari Paket\" data. Only paket penyedia, not swakelola.\n- Pagu is a plan (budget ceiling), not spending, HPS or contract value.\n- Collected incrementally since our collection started (new packages checked hourly); older packages of a year are not all present. See coverage.\n- Changes to a package after we first saw it are only visible in the on-demand detail.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Max 200"
+            },
+            "required": false,
+            "description": "Max 200",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "D142"
+            },
+            "required": false,
+            "name": "institution",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2018,
+              "maximum": 2100,
+              "description": "Tahun anggaran"
+            },
+            "required": false,
+            "description": "Tahun anggaran",
+            "name": "year",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "description": "Words in the package name"
+            },
+            "required": false,
+            "description": "Words in the package name",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "example": "Pekerjaan Konstruksi"
+            },
+            "required": false,
+            "name": "jenis_pengadaan",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "example": "E-Purchasing"
+            },
+            "required": false,
+            "name": "metode",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "example": "Jawa Tengah",
+              "description": "Exact value from /rup/facets. Only packages with a single location carry a province."
+            },
+            "required": false,
+            "description": "Exact value from /rup/facets. Only packages with a single location carry a province.",
+            "name": "provinsi",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "example": "Tegal (Kab.)",
+              "description": "Exact value from /rup/facets?provinsi="
+            },
+            "required": false,
+            "description": "Exact value from /rup/facets?provinsi=",
+            "name": "kabkota",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "required": false,
+            "name": "min_pagu",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "required": false,
+            "name": "max_pagu",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "pagu_desc"
+              ],
+              "default": "newest",
+              "description": "newest = highest kode RUP first"
+            },
+            "required": false,
+            "description": "newest = highest kode RUP first",
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Packages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RupPackage"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    },
+                    "coverage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tahun_anggaran": {
+                            "type": "integer"
+                          },
+                          "packages_stored": {
+                            "type": "integer"
+                          },
+                          "collecting_since": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "last_success_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source_total": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "Packages SiRUP reported for the year at the last run"
+                          }
+                        },
+                        "required": [
+                          "tahun_anggaran",
+                          "packages_stored",
+                          "collecting_since",
+                          "last_success_at",
+                          "source_total"
+                        ]
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta",
+                    "coverage",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rup/facets": {
+      "get": {
+        "tags": [
+          "Plans (SiRUP)"
+        ],
+        "summary": "Values and counts for the RUP filters (dropdowns)",
+        "description": "Counts over the collected packages (see coverage), optionally for one budget year or institution. sumber_dana is a comma-separated list in the source; it is split and each package counted once per value.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2018,
+              "maximum": 2100
+            },
+            "required": false,
+            "name": "year",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "D142"
+            },
+            "required": false,
+            "name": "institution",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Narrow the counts to one province; also fills kabkota"
+            },
+            "required": false,
+            "description": "Narrow the counts to one province; also fills kabkota",
+            "name": "provinsi",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Facets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "tahun_anggaran": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "integer"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "count"
+                            ]
+                          }
+                        },
+                        "jenis_pengadaan": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "count"
+                            ]
+                          }
+                        },
+                        "metode": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "count"
+                            ]
+                          }
+                        },
+                        "sumber_dana": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "count"
+                            ]
+                          }
+                        },
+                        "provinsi": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "count"
+                            ]
+                          }
+                        },
+                        "kabkota": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "count"
+                            ]
+                          },
+                          "description": "Only when ?provinsi= is given, otherwise empty"
+                        }
+                      },
+                      "required": [
+                        "tahun_anggaran",
+                        "jenis_pengadaan",
+                        "metode",
+                        "sumber_dana",
+                        "provinsi",
+                        "kabkota"
+                      ]
+                    },
+                    "coverage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tahun_anggaran": {
+                            "type": "integer"
+                          },
+                          "packages_stored": {
+                            "type": "integer"
+                          },
+                          "collecting_since": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "last_success_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source_total": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "Packages SiRUP reported for the year at the last run"
+                          }
+                        },
+                        "required": [
+                          "tahun_anggaran",
+                          "packages_stored",
+                          "collecting_since",
+                          "last_success_at",
+                          "source_total"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "coverage"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/institutions/{code}/rup-summary": {
+      "get": {
+        "tags": [
+          "Plans (SiRUP)"
+        ],
+        "summary": "Collected RUP packages of one institution, by jenis pengadaan and metode",
+        "description": "Totals over the packages we have collected (partial, see coverage), NOT the institution total RUP. For the official yearly totals use the LKPP aggregates on /institutions/{code}.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{1,3}\\d{1,5}$",
+              "example": "D142"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2018,
+              "maximum": 2100
+            },
+            "required": false,
+            "name": "year",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "packages": {
+                          "type": "integer"
+                        },
+                        "pagu": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "by_jenis_metode": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "jenis_pengadaan": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "metode": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "packages": {
+                                "type": "integer"
+                              },
+                              "pagu": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "jenis_pengadaan",
+                              "metode",
+                              "packages",
+                              "pagu"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "packages",
+                        "pagu",
+                        "by_jenis_metode"
+                      ]
+                    },
+                    "coverage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tahun_anggaran": {
+                            "type": "integer"
+                          },
+                          "packages_stored": {
+                            "type": "integer"
+                          },
+                          "collecting_since": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "last_success_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source_total": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "Packages SiRUP reported for the year at the last run"
+                          }
+                        },
+                        "required": [
+                          "tahun_anggaran",
+                          "packages_stored",
+                          "collecting_since",
+                          "last_success_at",
+                          "source_total"
+                        ]
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "coverage",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rup/{kode_rup}": {
+      "get": {
+        "tags": [
+          "Plans (SiRUP)"
+        ],
+        "summary": "One RUP package: list row, SiRUP detail (cached, fetched on demand), linked OCDS records",
+        "description": "Answers within ~3 s. `detail_status`: `cached` (< 24 h old), `fresh` (just fetched), `stale` (refresh failed or slow; older copy shown), `not_found` (SiRUP has no such package), `unavailable` (no copy and SiRUP did not answer in time; try again shortly). Works for any kode RUP, also ones the hourly collection has not stored.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,12}$",
+              "example": "43480353"
+            },
+            "required": true,
+            "name": "kode_rup",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Package",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "kode_rup": {
+                          "type": "string"
+                        },
+                        "package": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/RupPackage"
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "description": "Row from the collected list, if collected"
+                            }
+                          ]
+                        },
+                        "detail_status": {
+                          "type": "string",
+                          "enum": [
+                            "fresh",
+                            "cached",
+                            "stale",
+                            "not_found",
+                            "unavailable"
+                          ]
+                        },
+                        "detail": {
+                          "$ref": "#/components/schemas/RupDetail"
+                        },
+                        "ocds": {
+                          "type": "object",
+                          "properties": {
+                            "plan": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "ocid": {
+                                  "type": "string"
+                                },
+                                "budget_amount": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "budget_year": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "ocid",
+                                "budget_amount",
+                                "budget_year"
+                              ]
+                            },
+                            "tenders": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "ocid": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "award_value": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "ocid",
+                                  "title",
+                                  "award_value"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "plan",
+                            "tenders"
+                          ]
+                        },
+                        "links": {
+                          "type": "object",
+                          "properties": {
+                            "sirup": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "sirup"
+                          ]
+                        },
+                        "notes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "kode_rup",
+                        "package",
+                        "detail_status",
+                        "detail",
+                        "ocds",
+                        "links",
+                        "notes"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

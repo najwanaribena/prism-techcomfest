@@ -1,0 +1,117 @@
+{
+  "data": {
+    "institutions": {
+      "items": [
+        {
+          "code": "D127",
+          "name": "Pemerintah Daerah Kota Tegal",
+          "kind": "kota"
+        },
+        {
+          "code": "D142",
+          "name": "Pemerintah Daerah Kabupaten Tegal",
+          "kind": "kabupaten"
+        }
+      ],
+      "has_more": false,
+      "list_endpoint": "/v1/institutions?q=tegal"
+    },
+    "suppliers": {
+      "items": [
+        {
+          "id": "3306064-1",
+          "name": "PT. Barata Indonesia (Persero) Cabang Tegal",
+          "awards": 3,
+          "award_value": 145524509000
+        },
+        {
+          "id": "1227013-1",
+          "name": "PT. TEGAL SHIPYARD UTAMA",
+          "awards": 10,
+          "award_value": 32640577944
+        },
+        {
+          "id": "1220046-1",
+          "name": "CV. TEGALAN",
+          "awards": 19,
+          "award_value": 21835362000
+        }
+      ],
+      "has_more": true,
+      "list_endpoint": "/v1/suppliers?q=tegal"
+    },
+    "tenders": {
+      "items": [
+        {
+          "ocid": "ocds-20h3g7-82321014",
+          "title": "Pembangunan Jembatan Wareng Ds. Tegalgede - Ds. Tanjung Jaya Kec. Pakenjeng",
+          "year": 2024,
+          "institution": {
+            "code": "D105",
+            "name": "Pemerintah Daerah Kabupaten Garut"
+          },
+          "award_value": 446480213.97
+        },
+        {
+          "ocid": "ocds-20h3g7-82093014",
+          "title": "Sarana Prasarana Puskesmas Pembantu TEGALEGA (Kecamatan BUNGBULANG, Desa TEGALEGA)",
+          "year": 2024,
+          "institution": {
+            "code": "D105",
+            "name": "Pemerintah Daerah Kabupaten Garut"
+          },
+          "award_value": 238868256.12
+        },
+        {
+          "ocid": "ocds-20h3g7-6161311",
+          "title": "Peningkatan Struktur Jalan Muara Megang - SP. 5 Tegal Sari - SP.6 Marga Puspita (Batas MURATARA) (K.053)",
+          "year": 2023,
+          "institution": {
+            "code": "D492",
+            "name": "Pemerintah Daerah Kabupaten Musi Rawas"
+          },
+          "award_value": 498300000
+        }
+      ],
+      "has_more": true,
+      "list_endpoint": "/v1/tenders?q=tegal"
+    },
+    "rup": {
+      "items": [
+        {
+          "kode_rup": "69434258",
+          "nama_paket": "PENGADAAN JASA SEWA TENDA POS PAM OPERASI RAKSA KASIH CANDI POLRES TEGAL T.A. 2026",
+          "tahun_anggaran": 2026,
+          "pagu": 180000000,
+          "institution": {
+            "code": "L47",
+            "name": "Kepolisian Negara Republik Indonesia"
+          }
+        },
+        {
+          "kode_rup": "69419300",
+          "nama_paket": "Penyediaan Jasa Komunikasi, Sumber Daya Air dan Listrik Kecamatan Tegaldlimo TA 2026",
+          "tahun_anggaran": 2026,
+          "pagu": 44621902,
+          "institution": {
+            "code": "D159",
+            "name": "Pemerintah Daerah Kabupaten Banyuwangi"
+          }
+        },
+        {
+          "kode_rup": "69419232",
+          "nama_paket": "Penyediaan Peralatan dan Perlengkapan Kantor Kecamatan Tegaldlimo",
+          "tahun_anggaran": 2026,
+          "pagu": 8566200,
+          "institution": {
+            "code": "D159",
+            "name": "Pemerintah Daerah Kabupaten Banyuwangi"
+          }
+        }
+      ],
+      "has_more": true,
+      "list_endpoint": "/v1/rup?q=tegal"
+    }
+  },
+  "q": "tegal"
+}

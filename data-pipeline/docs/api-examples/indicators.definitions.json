@@ -1,0 +1,47 @@
+{
+  "data": [
+    {
+      "id": "award_near_hps",
+      "label": "Nilai pemenang sangat dekat dengan HPS",
+      "description": "Porsi tender yang nilai penetapan pemenangnya ≥ 99% dari perkiraan HPS.",
+      "method": "Pembilang: tender berpemenang dengan nilai award ≥ 0,99 × tender.minValue. Penyebut: tender berpemenang dengan tender.minValue > 0.",
+      "inputs": [
+        "OCDS awards[].value.amount",
+        "OCDS tender.minValue.amount (diduga HPS)"
+      ],
+      "limitations": [
+        "tender.minValue diduga HPS; penerbit data (ICW) tidak mengonfirmasinya.",
+        "Penawaran yang dekat HPS bisa wajar, misalnya karena harga pasar stabil atau peserta sedikit. Indikator ini bukan bukti pelanggaran.",
+        "Hanya tender yang sampai pada penetapan pemenang."
+      ]
+    },
+    {
+      "id": "top_supplier_share",
+      "label": "Porsi pemenang terbesar",
+      "description": "Bagian nilai award instansi yang dimenangkan oleh satu penyedia teratas.",
+      "method": "Nilai award per penyedia (award KSO dibagi rata antar-anggota) dibagi total nilai award instansi. HHI (jumlah kuadrat porsi semua penyedia) disertakan sebagai ukuran konsentrasi.",
+      "inputs": [
+        "OCDS awards[].value.amount",
+        "OCDS awards[].suppliers[].id"
+      ],
+      "limitations": [
+        "Instansi dengan sedikit tender, atau dengan satu proyek yang sangat besar, wajar memiliki konsentrasi tinggi.",
+        "ID penyedia berasal dari penerbit data, bukan NPWP; satu badan usaha bisa tercatat dengan lebih dari satu ID."
+      ]
+    }
+  ],
+  "period": {
+    "from": 2017,
+    "to": 2023
+  },
+  "rules": {
+    "min_observations": 20,
+    "review_percentile": 0.9,
+    "min_peer_group": 20
+  },
+  "notes": [
+    "Sumber: OCDS Indonesia (ICW / opentender.net, ODbL 1.0), tender berpemenang 2017–2023 dengan instansi pembeli diketahui.",
+    "Setiap instansi dibandingkan dengan instansi sejenis (kementerian, lembaga, provinsi, kabupaten, kota); kelompok yang terlalu kecil dibandingkan dengan semua instansi.",
+    "Status \"review\" (perlu ditinjau) berarti nilai instansi berada di 90% teratas kelompoknya dan di atas median, dengan minimal 20 data. Ini penanda untuk ditelaah lebih lanjut, bukan temuan pelanggaran."
+  ]
+}

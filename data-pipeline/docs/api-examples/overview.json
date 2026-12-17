@@ -1,0 +1,158 @@
+{
+  "data": {
+    "tenders": {
+      "source_id": "ocds_icw",
+      "tenders": 1084798,
+      "tenders_with_institution": 878119,
+      "award_value": 2725095975340335,
+      "suppliers": 156031,
+      "institutions": 635,
+      "years": {
+        "from": 2014,
+        "to": 2023
+      },
+      "by_year": [
+        {
+          "year": 2014,
+          "tenders": 99802,
+          "award_value": 129187827294896.69
+        },
+        {
+          "year": 2015,
+          "tenders": 144890,
+          "award_value": 261950251425900.25
+        },
+        {
+          "year": 2016,
+          "tenders": 145107,
+          "award_value": 316533417864092.5
+        },
+        {
+          "year": 2017,
+          "tenders": 125019,
+          "award_value": 313618523712326.75
+        },
+        {
+          "year": 2018,
+          "tenders": 117770,
+          "award_value": 301619460815350.94
+        },
+        {
+          "year": 2019,
+          "tenders": 115354,
+          "award_value": 290250363059302.94
+        },
+        {
+          "year": 2020,
+          "tenders": 75768,
+          "award_value": 272612974623097.62
+        },
+        {
+          "year": 2021,
+          "tenders": 96396,
+          "award_value": 259129630050129.06
+        },
+        {
+          "year": 2022,
+          "tenders": 85865,
+          "award_value": 300271333676009.25
+        },
+        {
+          "year": 2023,
+          "tenders": 75619,
+          "award_value": 269789460204236.47
+        }
+      ],
+      "last_success_at": "2026-12-17T12:40:32.347Z"
+    },
+    "plans": {
+      "source_id": "sirup",
+      "packages_stored": 10000,
+      "coverage": [
+        {
+          "tahun_anggaran": 2026,
+          "packages_stored": 5000,
+          "collecting_since": "2026-12-17T12:52:57.441Z",
+          "last_success_at": "2026-12-17T15:07:01.639Z",
+          "source_total": 3720803
+        },
+        {
+          "tahun_anggaran": 2027,
+          "packages_stored": 5000,
+          "collecting_since": "2026-12-17T12:53:06.939Z",
+          "last_success_at": "2026-12-17T15:07:02.495Z",
+          "source_total": 73654
+        }
+      ],
+      "last_checked_at": "2026-12-17T15:07:02.495Z"
+    },
+    "realization": {
+      "source_id": "lkpp_portal",
+      "year": 2025,
+      "institutions_in_source": 658,
+      "institutions_linked": 655,
+      "rup_value": 1193623353751658,
+      "realization_value": 558366525450820.5,
+      "realization_ratio": 0.4677912204849443,
+      "pdn_realization_value": 494073306070607.2,
+      "pdn_share": 0.8848548105058707,
+      "fetched_at": "2026-12-17T12:25:19.412Z"
+    },
+    "institutions": {
+      "total": 684,
+      "by_kind": [
+        {
+          "kind": "kabupaten",
+          "count": 415
+        },
+        {
+          "kind": "kota",
+          "count": 93
+        },
+        {
+          "kind": "kementerian",
+          "count": 60
+        },
+        {
+          "kind": "lembaga",
+          "count": 58
+        },
+        {
+          "kind": "provinsi",
+          "count": 38
+        },
+        {
+          "kind": "lainnya",
+          "count": 20
+        }
+      ]
+    },
+    "sources": [
+      {
+        "id": "lkpp_portal",
+        "name": "Portal Satu Data LKPP",
+        "license": "Syarat & Ketentuan Portal Satu Data LKPP (data terbuka boleh diunduh dan diolah; atribusi dianjurkan)",
+        "last_success_at": "2026-12-17T13:16:44.044Z"
+      },
+      {
+        "id": "ocds_icw",
+        "name": "OCDS Indonesia (Indonesia Corruption Watch / opentender.net)",
+        "license": "ODbL 1.0 (attribution + share-alike)",
+        "last_success_at": "2026-12-17T12:40:32.347Z"
+      },
+      {
+        "id": "sirup",
+        "name": "SiRUP - Sistem Informasi Rencana Umum Pengadaan",
+        "license": null,
+        "last_success_at": "2026-12-17T15:07:02.495Z"
+      }
+    ]
+  },
+  "generated_at": "2026-12-17T15:25:26.483Z",
+  "notes": [
+    "Each block comes from a different source and period. Do not add or compare their rupiah values with each other.",
+    "Tenders (OCDS, ICW / opentender.net, ODbL 1.0): award_value is the selection result, not a contract or payment amount. Per-package data effectively ends in 2023.",
+    "Plans (SiRUP): only the packages collected so far, see coverage; pagu is a plan, not spending.",
+    "Realization (LKPP Satu Data): yearly totals per K/L/PD as published by LKPP; the national figure is the sum over all K/L/PD in the dataset."
+  ]
+}

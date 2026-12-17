@@ -1,0 +1,7 @@
+# Raw downloads: large and/or under source-specific licences. Never commit.
+# The folder itself is kept (.gitkeep) so a fresh clone has it owned by the user: if Docker
+# creates it for the bind mount it is owned by root and the worker (uid 1000) cannot write.
+data/raw/*
+!data/raw/.gitkeep
+node_modules/
+.env

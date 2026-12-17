@@ -1,0 +1,45 @@
+# Pemetaan MANUAL nama instansi di CSV agregat LKPP -> kode K/L/PD. Dikurasi tim, bukan otomatis.
+# 2026-12-17: disetujui oleh tim (pemilik proyek): semua baris 'kuat' + K68. Dewan Pertahanan Nasional (L26) belum disetujui.
+# Hanya baris dengan approved=ya yang diterapkan oleh job lkpp:manual-aliases (dan dipakai lkpp:aggregates).
+# Kandidat disiapkan 2026-12-17: kode diambil dari SiRUP (idKldi pada paket instansi itu), bukan dari kemiripan nama.
+# confidence: kuat = label SiRUP sama dengan nama LKPP (beda hanya Kab./Kabupaten, spasi, tanda baca);
+#             sedang = ada bukti tapi namanya berbeda -> cek dulu.
+# Untuk menolak: isi approved=tidak (atau biarkan kosong). Nama yang tidak ada di file ini tetap tidak tertaut.
+# Belum ada kandidat (biarkan tidak tertaut kecuali tim menemukan kodenya):
+#   - "Badan Pelindungan Pekerja Migran Indonesia" (realisasi 2025 ada, RUP 0; penerusnya K61 tercatat terpisah)
+#   - "Badan Penyelenggara Haji" (realisasi 2025 ada, RUP 0; penerusnya K75 Kementerian Haji dan Umrah)
+approved,alias,alias_kind,institution_code,institution_name,confidence,evidence,note
+ya,Badan Penyelenggara Jaminan Produk Halal,LEMBAGA,L110,Badan Penyelenggara Jaminan Produk Halal,kuat,"SiRUP Cari Paket filter K/L/PD #892 ""Badan Penyelenggara Jaminan Produk Halal"": idKldi L110 (TA 2026, 64 paket), dicek 2026-12-17",
+ya,Badan Riset dan Inovasi Nasional,LEMBAGA,L103,Badan Riset dan Inovasi Nasional,kuat,"SiRUP Cari Paket filter K/L/PD #814 ""Badan Riset dan Inovasi Nasional"": idKldi L103 (TA 2026, 1066 paket), dicek 2026-12-17",Bukan K47 (Kemenristek/BRIN lama).
+ya,Kabupaten Gunungkidul,KABUPATEN,D65,Kab. Gunungkidul,kuat,"SiRUP Cari Paket filter K/L/PD #469 ""Kab. Gunungkidul"": idKldi D65 (TA 2026, 11197 paket), dicek 2026-12-17",
+ya,Kabupaten Kepulauan Meranti,KABUPATEN,D386,Kab. Kepulauan Meranti,kuat,"SiRUP Cari Paket filter K/L/PD #781 ""Kab. Kepulauan Meranti"": idKldi D386 (TA 2026, 4773 paket), dicek 2026-12-17",
+ya,Kabupaten Kepulauan Talaud,KABUPATEN,D457,Kab. Kepulauan Talaud,kuat,"SiRUP Cari Paket filter K/L/PD #786 ""Kab. Kepulauan Talaud"": idKldi D457 (TA 2026, 1147 paket), dicek 2026-12-17","Master menulis ""Kabupaten Talaud""."
+ya,Kabupaten Kepulauan Tanimbar,KABUPATEN,D284,Kab. Kepulauan Tanimbar,kuat,"SiRUP Cari Paket filter K/L/PD #180 ""Kab. Kepulauan Tanimbar"": idKldi D284 (TA 2026, 2441 paket), dicek 2026-12-17","Master masih memakai nama lama ""Maluku Tenggara Barat"" (kode sama)."
+ya,Kabupaten Labuhanbatu,KABUPATEN,D499,Kab. Labuhanbatu,kuat,"SiRUP Cari Paket filter K/L/PD #773 ""Kab. Labuhanbatu"": idKldi D499 (TA 2026, 3258 paket), dicek 2026-12-17",
+ya,Kabupaten Labuhanbatu Selatan,KABUPATEN,D508,Kab. Labuhanbatu Selatan,kuat,"SiRUP Cari Paket filter K/L/PD #771 ""Kab. Labuhanbatu Selatan"": idKldi D508 (TA 2026, 2532 paket), dicek 2026-12-17",
+ya,Kabupaten Labuhanbatu Utara,KABUPATEN,D525,Kab. Labuhanbatu Utara,kuat,"SiRUP Cari Paket filter K/L/PD #772 ""Kab. Labuhanbatu Utara"": idKldi D525 (TA 2026, 3217 paket), dicek 2026-12-17",
+ya,Kabupaten MukoMuko,KABUPATEN,D57,Kab. Muko Muko,kuat,"SiRUP Cari Paket filter K/L/PD #774 ""Kab. Muko Muko"": idKldi D57 (TA 2026, 5809 paket), dicek 2026-12-17",
+ya,Kabupaten Pangkajene dan Kepulauan,KABUPATEN,D405,Kab. Pangkajene Kepulauan,kuat,"SiRUP Cari Paket filter K/L/PD #790 ""Kab. Pangkajene Kepulauan"": idKldi D405 (TA 2026, 4859 paket), dicek 2026-12-17","Label SiRUP tanpa ""dan""."
+ya,Kabupaten Pulau Taliabu,KABUPATEN,D546,Kab. Pulau Taliabu,kuat,"SiRUP Cari Paket filter K/L/PD #788 ""Kab. Pulau Taliabu"": idKldi D546 (TA 2026, 321 paket), dicek 2026-12-17",
+ya,Kabupaten Tolitoli,KABUPATEN,D430,Kab. Toli Toli,kuat,"SiRUP Cari Paket filter K/L/PD #787 ""Kab. Toli Toli"": idKldi D430 (TA 2026, 3072 paket), dicek 2026-12-17",
+ya,Kementerian Investasi / Badan Koordinasi Penanaman Modal,KEMENTERIAN,L5,Kementerian Investasi / Badan Koordinasi Penanaman Modal,kuat,"SiRUP Cari Paket filter K/L/PD #125 ""Kementerian Investasi / Badan Koordinasi Penanaman Modal"": idKldi L5 (TA 2024, 451 paket), dicek 2026-12-17",Entitas lama (TA 2024); terpisah dari K67. RUP 2025 tercatat 0.
+ya,Kementerian Investasi dan Hilirisasi/BKPM,KEMENTERIAN,K67,Kementerian Investasi dan Hilirisasi/BKPM,kuat,"SiRUP Cari Paket filter K/L/PD #898 ""Kementerian Investasi dan Hilirisasi/BKPM"": idKldi K67 (TA 2026, 108 paket), dicek 2026-12-17",
+ya,"Kementerian Koordinator Bidang Hukum, Hak Asasi Manusia, Imigrasi, dan Pemasyarakatan",KEMENTERIAN,K51,"Kementerian Koordinator Bidang Hukum, Hak Asasi Manusia, Imigrasi, dan Pemasyarakatan",kuat,"SiRUP Cari Paket filter K/L/PD #902 ""Kementerian Koordinator Bidang Hukum, Hak Asasi Manusia, Imigrasi, dan Pemasyarakatan"": idKldi K51 (TA 2026, 260 paket), dicek 2026-12-17",
+ya,Kementerian Koordinator Bidang Pangan,KEMENTERIAN,K54,Kementerian Koordinator Bidang Pangan,kuat,"SiRUP Cari Paket filter K/L/PD #885 ""Kementerian Koordinator Bidang Pangan"": idKldi K54 (TA 2026, 262 paket), dicek 2026-12-17",
+ya,Kementerian Koordinator Bidang Politik dan Keamanan,KEMENTERIAN,K50,Kementerian Koordinator Bidang Politik dan Keamanan,kuat,"SiRUP Cari Paket filter K/L/PD #903 ""Kementerian Koordinator Bidang Politik dan Keamanan"": idKldi K50 (TA 2026, 2645 paket), dicek 2026-12-17",Bukan K14 (Kemenko Polhukam lama).
+ya,Kementerian Pariwisata,KEMENTERIAN,K35,Kementerian Pariwisata,kuat,"SiRUP Cari Paket filter K/L/PD #862 ""Kementerian Pariwisata"": idKldi K35 (TA 2026, 1854 paket), dicek 2026-12-17",Bukan K46 (Kemenparekraf lama).
+ya,Kementerian Pelindungan Pekerja Migran Indonesia/BPPMI,KEMENTERIAN,K61,Kementerian Pelindungan Pekerja Migran Indonesia/BPPMI,kuat,"SiRUP Cari Paket filter K/L/PD #887 ""Kementerian Pelindungan Pekerja Migran Indonesia/BPPMI"": idKldi K61 (TA 2026, 1688 paket), dicek 2026-12-17",
+ya,Kementerian Perumahan dan Kawasan Permukiman,KEMENTERIAN,K62,Kementerian Perumahan dan Kawasan Permukiman,kuat,"SiRUP Cari Paket filter K/L/PD #875 ""Kementerian Perumahan dan Kawasan Permukiman"": idKldi K62 (TA 2026, 5692 paket), dicek 2026-12-17",
+ya,Kota Bukittinggi,KOTA,D479,Kota Bukittinggi,kuat,"SiRUP Cari Paket filter K/L/PD #248 ""Kota Bukittinggi"": idKldi D479 (TA 2026, 4969 paket), dicek 2026-12-17",
+ya,Kota Lubuk Linggau,KOTA,D490,Kota Lubuk Linggau,kuat,"SiRUP Cari Paket filter K/L/PD #289 ""Kota Lubuk Linggau"": idKldi D490 (TA 2026, 2091 paket), dicek 2026-12-17",
+ya,Kota Pare-Pare,KOTA,D403,Kota Pare Pare,kuat,"SiRUP Cari Paket filter K/L/PD #778 ""Kota Pare Pare"": idKldi D403 (TA 2026, 3751 paket), dicek 2026-12-17",
+ya,Kota Pematang Siantar,KOTA,D515,Kota Pematangsiantar,kuat,"SiRUP Cari Paket filter K/L/PD #224 ""Kota Pematangsiantar"": idKldi D515 (TA 2026, 4366 paket), dicek 2026-12-17",
+ya,Kota Tidore Kepulauan,KOTA,D300,Kota Tidore Kepulauan,kuat,"SiRUP Cari Paket filter K/L/PD #776 ""Kota Tidore Kepulauan"": idKldi D300 (TA 2026, 2063 paket), dicek 2026-12-17","Master menulis ""Kota Tidore""."
+ya,Otorita Ibu Kota Nusantara (OIKN),LEMBAGA,L105,Otorita Ibu Kota Nusantara (OIKN),kuat,"SiRUP Cari Paket filter K/L/PD #816 ""Otorita Ibu Kota Nusantara (OIKN)"": idKldi L105 (TA 2026, 606 paket), dicek 2026-12-17",
+ya,Provinsi DI Yogyakarta,PROVINSI,D63,Provinsi DI Yogyakarta,kuat,"SiRUP Cari Paket filter K/L/PD #784 ""Provinsi DI Yogyakarta"": idKldi D63 (TA 2026, 16001 paket), dicek 2026-12-17",
+ya,Provinsi Papua Barat Daya,PROVINSI,D1004,Provinsi Papua Barat Daya,kuat,"SiRUP Cari Paket filter K/L/PD #802 ""Provinsi Papua Barat Daya"": idKldi D1004 (TA 2026, 3367 paket), dicek 2026-12-17",Provinsi baru; kode belum ada di daftar LKPP.
+ya,Provinsi Papua Pegunungan,PROVINSI,D1005,Provinsi Papua Pegunungan,kuat,"SiRUP Cari Paket filter K/L/PD #907 ""Provinsi Papua Pegunungan"": idKldi D1005 (TA 2026, 1690 paket), dicek 2026-12-17",Provinsi baru; kode belum ada di daftar LKPP.
+ya,Provinsi Papua Selatan,PROVINSI,D1003,Provinsi Papua Selatan,kuat,"SiRUP Cari Paket filter K/L/PD #801 ""Provinsi Papua Selatan"": idKldi D1003 (TA 2026, 2012 paket), dicek 2026-12-17",Provinsi baru; kode belum ada di daftar LKPP.
+ya,Provinsi Papua Tengah,PROVINSI,D1002,Provinsi Papua Tengah,kuat,"SiRUP Cari Paket filter K/L/PD #800 ""Provinsi Papua Tengah"": idKldi D1002 (TA 2026, 6237 paket), dicek 2026-12-17",Provinsi baru; kode belum ada di daftar LKPP.
+ya,Kementerian Ekonomi Kreatif,KEMENTERIAN,K68,Kementerian Ekonomi Kreatif/Badan Ekonomi Kreatif,sedang,"SiRUP Cari Paket filter K/L/PD #891 ""Kementerian Ekonomi Kreatif/Badan Ekonomi Kreatif"": idKldi K68 (TA 2026, 1157 paket), dicek 2026-12-17","Nama LKPP versi pendek; label SiRUP ""Kementerian Ekonomi Kreatif/Badan Ekonomi Kreatif""."
+,Dewan Pertahanan Nasional,LEMBAGA,L26,Dewan Ketahanan Nasional,sedang,"SiRUP Cari Paket filter K/L/PD #157 ""Dewan Ketahanan Nasional"": idKldi L26 (TA 2025, 2 paket), dicek 2026-12-17","Dugaan: Dewan Ketahanan Nasional berganti nama jadi Dewan Pertahanan Nasional (2024). Label ""Dewan Pertahanan Nasional"" tidak ada di SiRUP; L26 hanya punya 2 paket di TA 2025. Perlu dicek."

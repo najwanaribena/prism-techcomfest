@@ -1,0 +1,108 @@
+# Full stack for development and for the mini PC (run in this folder):  docker compose up -d --build
+# Settings come from .env (copy .env.example). Ports bind to 127.0.0.1 only;
+# expose the API publicly through a tunnel/reverse proxy, never by opening the DB port.
+name: prism
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  SOURCE_USER_AGENT: ${SOURCE_USER_AGENT:-PRISM-DataPipeline/0.1 (public-data research)}
+  SOURCE_DELAY_MS: ${SOURCE_DELAY_MS:-1000}
+  RAW_DATA_DIR: /data/raw
+  TZ: Asia/Jakarta
+
+x-app-image: &app-image
+  image: prism-data-api:latest
+  build:
+    context: .
+
+services:
+  db:
+    # Fixed names (no '-1' replica suffix); each service runs as a single container.
+    container_name: prism-db
+    image: postgis/postgis:18-3.6
+    restart: unless-stopped
+    # Memory for the ~1.8 GB database: a larger page cache keeps the API fast after idle periods.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-2GB}
+    shm_size: 256mb # Docker's 64 MB default is too small for parallel query workers
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Jakarta
+    volumes:
+      - pgdata:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: applies pending migrations, then exits. api/worker wait for it.
+  migrate:
+    container_name: prism-migrate
+    <<: *app-image
+    command: ["node", "src/cli.ts", "migrate"]
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    container_name: prism-api
+    <<: *app-image
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      PORT: 8000
+      DB_STATEMENT_TIMEOUT_MS: 15000
+      # 1 = behind Cloudflare Tunnel / a reverse proxy / the web server: rate-limit by the forwarded
+      # client address. Leave 0 when the API port is reachable directly (headers could be forged).
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      # Comma-separated keys; when set, /v1/* requires the X-API-Key header. Empty = open API.
+      API_KEYS: ${API_KEYS:-}
+      RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-240}
+      RATE_LIMIT_LIVE_PER_MIN: ${RATE_LIMIT_LIVE_PER_MIN:-30}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Runs pipeline jobs on their schedules (see src/jobs.ts).
+  worker:
+    container_name: prism-worker
+    <<: *app-image
+    restart: unless-stopped
+    command: ["node", "src/worker.ts"]
+    environment: *app-env
+    volumes:
+      - ./data/raw:/data/raw
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+    # Fixed, configurable name so renaming the compose project never orphans the data.
+    # A fresh machine gets prism_pgdata; an older checkout sets PG_VOLUME=procurement_pgdata in .env.
+    name: ${PG_VOLUME:-prism_pgdata}
+
+# Named network so the web app's own compose file can join it and call http://api:8000
+# without the API being published to the internet:
+#   networks: { default: { name: prism, external: true } }
+networks:
+  default:
+    name: prism

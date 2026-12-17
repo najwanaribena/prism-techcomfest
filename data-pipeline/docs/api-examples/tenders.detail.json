@@ -1,0 +1,54 @@
+{
+  "data": {
+    "ocid": "ocds-20h3g7-10000065",
+    "tender_id": "10000065",
+    "title": "Penyusunan Matek dan Ranperkada RDTR Kab. Kotawaringin Timur",
+    "release_date": "2023-07-20T00:00:00.000Z",
+    "date_quality": "ok",
+    "main_category": "services",
+    "item_classification": "Jasa Konsultansi Badan Usaha Non Konstruksi",
+    "buyer": {
+      "id": "K38",
+      "name": "Kementerian Agraria dan Tata Ruang/BPN",
+      "unit_name": "Direktorat Jenderal Tata Ruang",
+      "institution_code": "K38"
+    },
+    "procuring_entity_name": "LPSE Badan Pertanahan Nasional",
+    "tender_min_value": 1468459000,
+    "award_value": 1401695000,
+    "award_date": "2023-07-20T00:00:00.000Z",
+    "suppliers": [
+      {
+        "id": "298064-1",
+        "name": "PT. ANDALAN REREKA CONSULTINDO"
+      }
+    ],
+    "kode_rup": "43480353",
+    "provenance": {
+      "source_id": "ocds_icw",
+      "ingestion_run_id": 7,
+      "fetched_at": "2026-12-17T12:34:37.851Z"
+    },
+    "status": "complete",
+    "status_details": null,
+    "date_published": "2023-05-29T00:00:00.000Z",
+    "buyer_classification": "KEMENTERIAN",
+    "plan": {
+      "ocid": "ocds-20h3g7-RUP-10000065-43480353",
+      "budget_amount": 1468460000,
+      "budget_source": "APBN",
+      "budget_year": 2023
+    },
+    "links": {
+      "sirup": "https://sirup.inaproc.id/sirup/rup/detailPaketPenyedia2020?idPaket=43480353"
+    },
+    "notes": [
+      "Source: OCDS Indonesia by Indonesia Corruption Watch / opentender.net, licensed ODbL 1.0.",
+      "Only tenders that reached an award are included; per-package data effectively ends in 2023 (2024 is very sparse).",
+      "The buyer (institution) is missing for many 2014-2016 records (up to ~75% per year); institution-level figures before 2017 are incomplete.",
+      "award_value is the selection result (awards.value), not a contract or payment amount.",
+      "tender_min_value (tender.minValue) is probably the HPS (owner estimate); this is not confirmed by the publisher.",
+      "Category (main_category) is unreliable for 2020: 69,300 of 75,768 tenders carry the placeholder classification \"kgr_nama\" and are all labelled services by the source."
+    ]
+  }
+}

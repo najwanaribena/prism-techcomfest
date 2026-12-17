@@ -1,0 +1,92 @@
+{
+  "data": [
+    {
+      "institution": {
+        "code": "L45",
+        "name": "Pusat Pelaporan Dan Analisis Transaksi Keuangan",
+        "kind": "lembaga"
+      },
+      "peer_group": "lembaga",
+      "tenders": 141,
+      "indicator": {
+        "id": "top_supplier_share",
+        "value": 0.6062824580924789,
+        "numerator": null,
+        "denominator": 141,
+        "peer_median": 0.1344435447210503,
+        "peer_p90": 0.25646928932234725,
+        "percentile": 1,
+        "status": "review",
+        "label": "Porsi pemenang terbesar"
+      }
+    },
+    {
+      "institution": {
+        "code": "I82",
+        "name": "Badan Pengusahaan Kawasan Perdagangan Bebas Dan Pelabuhan Bebas Sabang",
+        "kind": "lainnya"
+      },
+      "peer_group": "all",
+      "tenders": 111,
+      "indicator": {
+        "id": "top_supplier_share",
+        "value": 0.5451375150886878,
+        "numerator": null,
+        "denominator": 111,
+        "peer_median": 0.06832179460008987,
+        "peer_p90": 0.15990695913967679,
+        "percentile": 0.9983193277310924,
+        "status": "review",
+        "label": "Porsi pemenang terbesar"
+      }
+    },
+    {
+      "institution": {
+        "code": "K47",
+        "name": "Kementerian Riset dan Teknologi/Badan Riset dan Inovasi Nasional",
+        "kind": "kementerian"
+      },
+      "peer_group": "kementerian",
+      "tenders": 28,
+      "indicator": {
+        "id": "top_supplier_share",
+        "value": 0.5384033618603492,
+        "numerator": null,
+        "denominator": 28,
+        "peer_median": 0.0816064029906232,
+        "peer_p90": 0.33277089095979046,
+        "percentile": 1,
+        "status": "review",
+        "label": "Porsi pemenang terbesar"
+      }
+    }
+  ],
+  "meta": {
+    "total": 70,
+    "limit": 3,
+    "offset": 0
+  },
+  "definition": {
+    "id": "top_supplier_share",
+    "label": "Porsi pemenang terbesar",
+    "description": "Bagian nilai award instansi yang dimenangkan oleh satu penyedia teratas.",
+    "method": "Nilai award per penyedia (award KSO dibagi rata antar-anggota) dibagi total nilai award instansi. HHI (jumlah kuadrat porsi semua penyedia) disertakan sebagai ukuran konsentrasi.",
+    "inputs": [
+      "OCDS awards[].value.amount",
+      "OCDS awards[].suppliers[].id"
+    ],
+    "limitations": [
+      "Instansi dengan sedikit tender, atau dengan satu proyek yang sangat besar, wajar memiliki konsentrasi tinggi.",
+      "ID penyedia berasal dari penerbit data, bukan NPWP; satu badan usaha bisa tercatat dengan lebih dari satu ID."
+    ]
+  },
+  "period": {
+    "from": 2017,
+    "to": 2023
+  },
+  "notes": [
+    "Sumber: OCDS Indonesia (ICW / opentender.net, ODbL 1.0), tender berpemenang 2017–2023 dengan instansi pembeli diketahui.",
+    "Setiap instansi dibandingkan dengan instansi sejenis (kementerian, lembaga, provinsi, kabupaten, kota); kelompok yang terlalu kecil dibandingkan dengan semua instansi.",
+    "Status \"review\" (perlu ditinjau) berarti nilai instansi berada di 90% teratas kelompoknya dan di atas median, dengan minimal 20 data. Ini penanda untuk ditelaah lebih lanjut, bukan temuan pelanggaran."
+  ]
+}

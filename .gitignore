@@ -1,0 +1,11 @@
+# Repo-wide ignores. Each project folder has its own .gitignore as well.
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+*.log
+# Rulebooks and other competition material stay outside the repo.
+*.pdf
+# Internal agent/project notes: kept locally, never published.
+CLAUDE.md

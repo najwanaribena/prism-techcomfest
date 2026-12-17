@@ -1,0 +1,138 @@
+{
+  "data": [
+    {
+      "year": 2017,
+      "main_category": "goods",
+      "tenders": 15,
+      "award_value": 14764255550,
+      "tender_min_value": 16568651745
+    },
+    {
+      "year": 2017,
+      "main_category": "services",
+      "tenders": 15,
+      "award_value": 9339276722,
+      "tender_min_value": 9839089000
+    },
+    {
+      "year": 2017,
+      "main_category": "works",
+      "tenders": 134,
+      "award_value": 159104851499,
+      "tender_min_value": 183667285500
+    },
+    {
+      "year": 2018,
+      "main_category": "goods",
+      "tenders": 15,
+      "award_value": 9730974458,
+      "tender_min_value": 10600613671
+    },
+    {
+      "year": 2018,
+      "main_category": "services",
+      "tenders": 18,
+      "award_value": 6730173663.2,
+      "tender_min_value": 7299242786.9
+    },
+    {
+      "year": 2018,
+      "main_category": "works",
+      "tenders": 101,
+      "award_value": 139974791806,
+      "tender_min_value": 161578523459
+    },
+    {
+      "year": 2019,
+      "main_category": "goods",
+      "tenders": 9,
+      "award_value": 7175042839.16,
+      "tender_min_value": 7755629416.26
+    },
+    {
+      "year": 2019,
+      "main_category": "services",
+      "tenders": 8,
+      "award_value": 4967907000,
+      "tender_min_value": 5310702750
+    },
+    {
+      "year": 2019,
+      "main_category": "works",
+      "tenders": 86,
+      "award_value": 165572675532.88,
+      "tender_min_value": 194019376348.72
+    },
+    {
+      "year": 2020,
+      "main_category": "services",
+      "tenders": 22,
+      "award_value": 35839672195.09,
+      "tender_min_value": 42192467728.84
+    },
+    {
+      "year": 2021,
+      "main_category": "goods",
+      "tenders": 9,
+      "award_value": 5904102628.7,
+      "tender_min_value": 6343252040.7
+    },
+    {
+      "year": 2021,
+      "main_category": "services",
+      "tenders": 9,
+      "award_value": 7672730089.68,
+      "tender_min_value": 8822886202.2
+    },
+    {
+      "year": 2021,
+      "main_category": "works",
+      "tenders": 83,
+      "award_value": 126994274935.66,
+      "tender_min_value": 152597308514.6
+    },
+    {
+      "year": 2022,
+      "main_category": "goods",
+      "tenders": 5,
+      "award_value": 2675405016.26,
+      "tender_min_value": 3269761124.97
+    },
+    {
+      "year": 2022,
+      "main_category": "services",
+      "tenders": 6,
+      "award_value": 6048232510,
+      "tender_min_value": 6341000484.75
+    },
+    {
+      "year": 2022,
+      "main_category": "works",
+      "tenders": 162,
+      "award_value": 158513225467.4,
+      "tender_min_value": 190163690333.56
+    },
+    {
+      "year": 2023,
+      "main_category": "services",
+      "tenders": 5,
+      "award_value": 4031054355,
+      "tender_min_value": 4326780450
+    },
+    {
+      "year": 2023,
+      "main_category": "works",
+      "tenders": 103,
+      "award_value": 92300197376.31,
+      "tender_min_value": 114188042354.66
+    }
+  ],
+  "notes": [
+    "Source: OCDS Indonesia by Indonesia Corruption Watch / opentender.net, licensed ODbL 1.0.",
+    "Only tenders that reached an award are included; per-package data effectively ends in 2023 (2024 is very sparse).",
+    "The buyer (institution) is missing for many 2014-2016 records (up to ~75% per year); institution-level figures before 2017 are incomplete.",
+    "award_value is the selection result (awards.value), not a contract or payment amount.",
+    "tender_min_value (tender.minValue) is probably the HPS (owner estimate); this is not confirmed by the publisher.",
+    "Category (main_category) is unreliable for 2020: 69,300 of 75,768 tenders carry the placeholder classification \"kgr_nama\" and are all labelled services by the source."
+  ]
+}

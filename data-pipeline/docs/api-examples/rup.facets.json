@@ -1,0 +1,251 @@
+{
+  "data": {
+    "tahun_anggaran": [
+      {
+        "value": 2027,
+        "count": 5000
+      },
+      {
+        "value": 2026,
+        "count": 5000
+      }
+    ],
+    "jenis_pengadaan": [
+      {
+        "value": "Barang",
+        "count": 3428
+      },
+      {
+        "value": "Jasa Lainnya",
+        "count": 1404
+      },
+      {
+        "value": "Jasa Konsultansi",
+        "count": 106
+      },
+      {
+        "value": "Pekerjaan Konstruksi",
+        "count": 60
+      },
+      {
+        "value": "Terintegrasi",
+        "count": 2
+      }
+    ],
+    "metode": [
+      {
+        "value": "Pengadaan Langsung",
+        "count": 3343
+      },
+      {
+        "value": "E-Purchasing",
+        "count": 1222
+      },
+      {
+        "value": "Dikecualikan",
+        "count": 382
+      },
+      {
+        "value": "Penunjukan Langsung",
+        "count": 48
+      },
+      {
+        "value": "Seleksi",
+        "count": 4
+      },
+      {
+        "value": "Tender Cepat",
+        "count": 1
+      }
+    ],
+    "sumber_dana": [
+      {
+        "value": "APBN",
+        "count": 2115
+      },
+      {
+        "value": "APBD",
+        "count": 1642
+      },
+      {
+        "value": "APBDP",
+        "count": 678
+      },
+      {
+        "value": "BLUD",
+        "count": 651
+      },
+      {
+        "value": "Lainnya",
+        "count": 1
+      }
+    ],
+    "provinsi": [
+      {
+        "value": "Jawa Timur",
+        "count": 705
+      },
+      {
+        "value": "Jawa Barat",
+        "count": 529
+      },
+      {
+        "value": "Jawa Tengah",
+        "count": 492
+      },
+      {
+        "value": "DKI Jakarta",
+        "count": 366
+      },
+      {
+        "value": "Sumatera Barat",
+        "count": 330
+      },
+      {
+        "value": "Aceh",
+        "count": 283
+      },
+      {
+        "value": "Sulawesi Selatan",
+        "count": 217
+      },
+      {
+        "value": "Kalimantan Tengah",
+        "count": 192
+      },
+      {
+        "value": "Kalimantan Selatan",
+        "count": 179
+      },
+      {
+        "value": "Sumatera Selatan",
+        "count": 154
+      },
+      {
+        "value": "Sulawesi Utara",
+        "count": 131
+      },
+      {
+        "value": "Riau",
+        "count": 130
+      },
+      {
+        "value": "Sumatera Utara",
+        "count": 128
+      },
+      {
+        "value": "Lampung",
+        "count": 109
+      },
+      {
+        "value": "Kepulauan Riau",
+        "count": 107
+      },
+      {
+        "value": "Banten",
+        "count": 101
+      },
+      {
+        "value": "DI Yogyakarta",
+        "count": 82
+      },
+      {
+        "value": "Kalimantan Timur",
+        "count": 77
+      },
+      {
+        "value": "Nusa Tenggara Timur",
+        "count": 73
+      },
+      {
+        "value": "Bali",
+        "count": 72
+      },
+      {
+        "value": "Maluku",
+        "count": 65
+      },
+      {
+        "value": "Nusa Tenggara Barat",
+        "count": 65
+      },
+      {
+        "value": "Kalimantan Barat",
+        "count": 62
+      },
+      {
+        "value": "Kep. Bangka Belitung",
+        "count": 59
+      },
+      {
+        "value": "Sulawesi Tengah",
+        "count": 54
+      },
+      {
+        "value": "Jambi",
+        "count": 48
+      },
+      {
+        "value": "Bengkulu",
+        "count": 43
+      },
+      {
+        "value": "Sulawesi Tenggara",
+        "count": 41
+      },
+      {
+        "value": "Kalimantan Utara",
+        "count": 33
+      },
+      {
+        "value": "Sulawesi Barat",
+        "count": 16
+      },
+      {
+        "value": "Maluku Utara",
+        "count": 11
+      },
+      {
+        "value": "Papua",
+        "count": 9
+      },
+      {
+        "value": "Gorontalo",
+        "count": 8
+      },
+      {
+        "value": "Papua Barat Daya",
+        "count": 5
+      },
+      {
+        "value": "Papua Tengah",
+        "count": 5
+      },
+      {
+        "value": "Papua Barat",
+        "count": 2
+      },
+      {
+        "value": "Papua Selatan",
+        "count": 1
+      }
+    ],
+    "kabkota": []
+  },
+  "coverage": [
+    {
+      "tahun_anggaran": 2026,
+      "packages_stored": 5000,
+      "collecting_since": "2026-12-17T12:52:57.441Z",
+      "last_success_at": "2026-12-17T15:07:01.639Z",
+      "source_total": 3720803
+    },
+    {
+      "tahun_anggaran": 2027,
+      "packages_stored": 5000,
+      "collecting_since": "2026-12-17T12:53:06.939Z",
+      "last_success_at": "2026-12-17T15:07:02.495Z",
+      "source_total": 73654
+    }
+  ]
+}

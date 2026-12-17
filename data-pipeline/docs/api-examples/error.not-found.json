@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "not_found",
+    "message": "No institution with code D99999"
+  }
+}
