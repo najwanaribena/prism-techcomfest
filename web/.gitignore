@@ -1,0 +1,22 @@
+node_modules
+dist
+dist-ssr
+.vite
+*.local
+.env
+.env.*
+!.env.example
+
+# AI agent configs & artifacts
+.impeccable/
+PRODUCT.md
+DESIGN.md
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.cursor/
+.gemini/
+.windsurf/
+.agent/
+.agents/

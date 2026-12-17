@@ -1,0 +1,135 @@
+{
+  "data": {
+    "supplier_id": "298064-1",
+    "name": "PT. ANDALAN REREKA CONSULTINDO",
+    "name_variants": 1,
+    "awards": 60,
+    "award_value": 76381297748,
+    "buyers": 9,
+    "first_year": 2015,
+    "last_year": 2023,
+    "names": [
+      {
+        "name": "PT. ANDALAN REREKA CONSULTINDO",
+        "awards": 60
+      }
+    ],
+    "by_year": [
+      {
+        "year": 2015,
+        "awards": 10,
+        "award_value": 16300189195
+      },
+      {
+        "year": 2016,
+        "awards": 7,
+        "award_value": 6640304000
+      },
+      {
+        "year": 2017,
+        "awards": 6,
+        "award_value": 4878968800
+      },
+      {
+        "year": 2018,
+        "awards": 7,
+        "award_value": 9136799100
+      },
+      {
+        "year": 2019,
+        "awards": 9,
+        "award_value": 12613490000
+      },
+      {
+        "year": 2020,
+        "awards": 7,
+        "award_value": 8300585000
+      },
+      {
+        "year": 2021,
+        "awards": 6,
+        "award_value": 7954405000
+      },
+      {
+        "year": 2022,
+        "awards": 2,
+        "award_value": 2140772640
+      },
+      {
+        "year": 2023,
+        "awards": 6,
+        "award_value": 8415784013
+      }
+    ],
+    "top_buyers": [
+      {
+        "buyer_id": "K38",
+        "institution_name": "Kementerian Agraria dan Tata Ruang/BPN",
+        "awards": 34,
+        "award_value": 48078477266
+      },
+      {
+        "buyer_id": "K18",
+        "institution_name": "Kementerian Pekerjaan Umum dan Perumahan Rakyat",
+        "awards": 17,
+        "award_value": 17253363000
+      },
+      {
+        "buyer_id": null,
+        "institution_name": null,
+        "awards": 2,
+        "award_value": 4644334000
+      },
+      {
+        "buyer_id": "D55",
+        "institution_name": "Pemerintah Daerah Kota Bengkulu",
+        "awards": 1,
+        "award_value": 1609258242
+      },
+      {
+        "buyer_id": "D376",
+        "institution_name": "Pemerintah Daerah Provinsi Riau",
+        "awards": 1,
+        "award_value": 1199559240
+      },
+      {
+        "buyer_id": "K37",
+        "institution_name": "Kementerian Lingkungan Hidup dan Kehutanan",
+        "awards": 1,
+        "award_value": 1195449200
+      },
+      {
+        "buyer_id": "D462",
+        "institution_name": "Pemerintah Daerah Provinsi Sumatera Barat",
+        "awards": 1,
+        "award_value": 941213400
+      },
+      {
+        "buyer_id": "K7",
+        "institution_name": null,
+        "awards": 1,
+        "award_value": 883425400
+      },
+      {
+        "buyer_id": "D110",
+        "institution_name": "Pemerintah Daerah Kabupaten Tasikmalaya",
+        "awards": 1,
+        "award_value": 491634000
+      },
+      {
+        "buyer_id": "D45",
+        "institution_name": "Pemerintah Daerah Kabupaten Lebak",
+        "awards": 1,
+        "award_value": 84584000
+      }
+    ],
+    "notes": [
+      "Source: OCDS Indonesia by Indonesia Corruption Watch / opentender.net, licensed ODbL 1.0.",
+      "Only tenders that reached an award are included; per-package data effectively ends in 2023 (2024 is very sparse).",
+      "The buyer (institution) is missing for many 2014-2016 records (up to ~75% per year); institution-level figures before 2017 are incomplete.",
+      "award_value is the selection result (awards.value), not a contract or payment amount.",
+      "tender_min_value (tender.minValue) is probably the HPS (owner estimate); this is not confirmed by the publisher.",
+      "Category (main_category) is unreliable for 2020: 69,300 of 75,768 tenders carry the placeholder classification \"kgr_nama\" and are all labelled services by the source."
+    ]
+  }
+}

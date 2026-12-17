@@ -1,0 +1,362 @@
+export interface PageMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface Page<T> {
+  data: T[];
+  meta: PageMeta;
+}
+
+export interface One<T> {
+  data: T;
+}
+
+export interface ApiErrorBody {
+  error: {
+    code: 'invalid_request' | 'not_found' | 'internal_error' | string;
+    message: string;
+  };
+}
+
+export type SourceId = 'lkpp_portal' | 'ocds_icw' | 'sirup' | 'inaproc' | string;
+
+export interface Provenance {
+  source_id: SourceId;
+  ingestion_run_id: number | null;
+  fetched_at: string | null;
+}
+
+export type InstitutionKind =
+  | 'kementerian'
+  | 'lembaga'
+  | 'provinsi'
+  | 'kabupaten'
+  | 'kota'
+  | 'lainnya';
+
+export interface Institution {
+  code: string;
+  name: string;
+  kind: InstitutionKind | null;
+  code_prefix: string;
+  provenance: Provenance;
+}
+
+export interface InstitutionAlias {
+  source_id: string;
+  alias: string;
+  method: 'exact' | 'rule' | 'manual' | 'unmatched';
+  evidence: string | null;
+}
+
+export interface InstitutionAggregate {
+  dataset: string;
+  year: number;
+  metric: 'rup_value_idr' | 'realization_value_idr' | 'pdn_realization_value_idr' | string;
+  value: number | null;
+  name_in_source: string;
+  provenance: Provenance;
+}
+
+export interface InstitutionDetail extends Institution {
+  aliases: InstitutionAlias[];
+  aggregates: InstitutionAggregate[];
+}
+
+export type TenderCategory = 'goods' | 'works' | 'services';
+
+export interface TenderYearStat {
+  year: number;
+  main_category: TenderCategory | null;
+  tenders: number;
+  tenders_with_buyer?: number;
+  award_value: number | null;
+  tender_min_value: number | null;
+}
+
+export interface TenderYearStatsResponse {
+  data: TenderYearStat[];
+  notes: string[];
+}
+
+export interface TopSupplierRow {
+  supplier_id: string;
+  name: string | null;
+  awards: number;
+  award_value: number;
+  share: number;
+}
+
+export interface TopSuppliersResponse {
+  data: TopSupplierRow[];
+  concentration: {
+    total_award_value: number;
+    suppliers: number;
+    top1_share: number | null;
+    top5_share: number | null;
+    hhi: number | null;
+  };
+  notes: string[];
+}
+
+export interface Tender {
+  ocid: string;
+  tender_id: string;
+  title: string | null;
+  release_date: string | null;
+  date_quality: 'ok' | 'implausible' | 'missing';
+  main_category: TenderCategory | null;
+  item_classification: string | null;
+  buyer: {
+    id: string | null;
+    name: string | null;
+    unit_name: string | null;
+    institution_code: string | null;
+  };
+  procuring_entity_name: string | null;
+  tender_min_value: number | null;
+  award_value: number | null;
+  award_date: string | null;
+  suppliers: { id: string; name: string | null }[];
+  kode_rup: string | null;
+  provenance: Provenance;
+}
+
+export interface TenderDetail extends Tender {
+  status: string | null;
+  status_details: string | null;
+  date_published: string | null;
+  buyer_classification: string | null;
+  plan: {
+    ocid: string;
+    budget_amount: number | null;
+    budget_source: string | null;
+    budget_year: number | null;
+  } | null;
+  links: { sirup: string | null };
+  notes: string[];
+}
+
+export interface Supplier {
+  supplier_id: string;
+  name: string | null;
+  name_variants: number;
+  awards: number;
+  award_value: number | null;
+  buyers: number;
+  first_year: number | null;
+  last_year: number | null;
+}
+
+export interface SupplierDetail extends Supplier {
+  names: { name: string | null; awards: number }[];
+  by_year: { year: number; awards: number; award_value: number | null }[];
+  top_buyers: {
+    buyer_id: string | null;
+    institution_name: string | null;
+    awards: number;
+    award_value: number | null;
+  }[];
+  notes: string[];
+}
+
+export interface RupPackage {
+  kode_rup: string;
+  tahun_anggaran: number;
+  nama_paket: string | null;
+  pagu: number | null;
+  institution: { code: string | null; name: string | null; known: boolean };
+  satker: { id: string | null; name: string | null };
+  lokasi: string | null;
+  lokasi_provinsi: string | null;
+  lokasi_kabkota: string | null;
+  jenis_pengadaan: string | null;
+  metode: string | null;
+  sumber_dana: string | null;
+  pemilihan_month: string | null;
+  is_pdn: boolean | null;
+  is_umk: boolean | null;
+  provenance: Provenance;
+}
+
+export interface RupCoverage {
+  tahun_anggaran: number;
+  packages_stored: number;
+  source_total: number | null;
+  collecting_since: string | null;
+  last_success_at: string | null;
+}
+
+export interface RupListResponse extends Page<RupPackage> {
+  coverage: RupCoverage[];
+  notes: string[];
+}
+
+export type RupDetailStatus = 'fresh' | 'cached' | 'stale' | 'not_found' | 'unavailable';
+
+export interface RupDetailPayload {
+  nama_paket: string | null;
+  kldi_name: string | null;
+  satker_name: string | null;
+  tahun_anggaran: number | null;
+  lokasi: { provinsi: string | null; kabupaten_kota: string | null; detail: string | null }[];
+  volume: string | null;
+  uraian: string | null;
+  spesifikasi: string | null;
+  is_pdn: boolean | null;
+  is_umk: boolean | null;
+  pra_dipa: boolean | null;
+  sumber_dana: {
+    sumber_dana: string | null;
+    tahun_anggaran: string | null;
+    klpd: string | null;
+    mak: string | null;
+    pagu: number | null;
+  }[];
+  jenis_pengadaan: { jenis: string | null; pagu: number | null }[];
+  total_pagu: number | null;
+  metode_pemilihan: string | null;
+  pemanfaatan: { mulai: string | null; akhir: string | null } | null;
+  jadwal_kontrak: { mulai: string | null; akhir: string | null } | null;
+  jadwal_pemilihan: { mulai: string | null; akhir: string | null } | null;
+  tanggal_umumkan: string | null;
+  fetched_at: string;
+  source_url: string;
+}
+
+export interface RupDetailResponse {
+  kode_rup: string;
+  package: RupPackage | null;
+  detail_status: RupDetailStatus;
+  detail: RupDetailPayload | null;
+  ocds: {
+    plan: { ocid: string; budget_amount: number | null; budget_year: number | null } | null;
+    tenders: { ocid: string; title: string | null; award_value: number | null }[];
+  };
+  links: { sirup: string };
+  notes: string[];
+}
+
+export interface MetaSource {
+  id: string;
+  name: string;
+  publisher: string;
+  is_official: boolean;
+  homepage_url: string | null;
+  license: string | null;
+  license_url: string | null;
+  access_method: string | null;
+  notes: string | null;
+  last_success_at: string | null;
+}
+
+export interface IngestionRun {
+  id: number;
+  source_id: string;
+  job: string;
+  status: 'running' | 'succeeded' | 'failed' | 'skipped' | string;
+  started_at: string | null;
+  finished_at: string | null;
+  rows_read: number | null;
+  rows_upserted: number | null;
+  rows_rejected: number | null;
+  artifact_url: string | null;
+  artifact_sha256: string | null;
+  message: string | null;
+}
+
+export const RUP_JENIS_OPTIONS = [
+  'Barang',
+  'Jasa Lainnya',
+  'Jasa Konsultansi',
+  'Pekerjaan Konstruksi',
+  'Terintegrasi',
+] as const;
+
+export const RUP_METODE_OPTIONS = [
+  'Pengadaan Langsung',
+  'E-Purchasing',
+  'Dikecualikan',
+  'Penunjukan Langsung',
+  'Tender',
+  'Seleksi',
+  'Tender Cepat',
+] as const;
+
+export const INSTITUTION_KIND_OPTIONS: Array<{ value: InstitutionKind; label: string }> = [
+  { value: 'kementerian', label: 'Kementerian' },
+  { value: 'lembaga', label: 'Lembaga' },
+  { value: 'provinsi', label: 'Pemerintah Provinsi' },
+  { value: 'kabupaten', label: 'Pemerintah Kabupaten' },
+  { value: 'kota', label: 'Pemerintah Kota' },
+  { value: 'lainnya', label: 'Lainnya' },
+];
+
+export const TENDER_CATEGORY_LABELS: Record<TenderCategory, string> = {
+  goods: 'Barang',
+  works: 'Pekerjaan Konstruksi',
+  services: 'Jasa',
+};
+
+// Endpoint v0.4 (api-interface.md)
+export type RankingMetric = 'realization_ratio' | 'pdn_share';
+
+export interface InstitutionRankingRow {
+  rank: number | null;
+  code: string;
+  name: string;
+  kind: InstitutionKind | null;
+  rup_value: number | null;
+  realization_value: number | null;
+  realization_ratio: number | null;
+  pdn_value: number | null;
+  pdn_share: number | null;
+}
+
+export interface InstitutionRankingCoverage {
+  year: number;
+  available_years: number[];
+  institutions_in_source: number;
+  linked: number;
+  not_linked: number;
+  fetched_at: string | null;
+}
+
+export interface InstitutionRankingResponse extends Page<InstitutionRankingRow> {
+  coverage?: InstitutionRankingCoverage;
+  notes: string[];
+}
+
+export interface RupSummaryRow {
+  jenis_pengadaan: string | null;
+  metode: string | null;
+  packages: number;
+  pagu: number | null;
+}
+
+export interface RupSummaryResponse {
+  data: {
+    packages: number;
+    pagu: number | null;
+    by_jenis_metode: RupSummaryRow[];
+  };
+  coverage: RupCoverage[];
+  notes: string[];
+}
+
+export interface RupFacetOption<T = string> {
+  value: T;
+  count: number;
+}
+
+export interface RupFacetsResponse {
+  data: {
+    tahun_anggaran: RupFacetOption<number>[];
+    jenis_pengadaan: RupFacetOption<string>[];
+    metode: RupFacetOption<string>[];
+    sumber_dana: RupFacetOption<string>[];
+  };
+  coverage: RupCoverage[];
+}

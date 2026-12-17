@@ -1,0 +1,52 @@
+{
+  "data": [
+    {
+      "id": "inaproc",
+      "name": "Data INAPROC (RUP & Realisasi)",
+      "publisher": "LKPP",
+      "is_official": true,
+      "homepage_url": "https://data.inaproc.id/",
+      "license": null,
+      "license_url": null,
+      "access_method": "Manual \"Download CSV\" from the public dashboard",
+      "notes": "API rejects non-browser clients (403); never crawled automatically.",
+      "last_success_at": null
+    },
+    {
+      "id": "lkpp_portal",
+      "name": "Portal Satu Data LKPP",
+      "publisher": "LKPP - Pusat Data dan Informasi",
+      "is_official": true,
+      "homepage_url": "https://data.lkpp.go.id/",
+      "license": "Syarat & Ketentuan Portal Satu Data LKPP (data terbuka boleh diunduh dan diolah; atribusi dianjurkan)",
+      "license_url": "https://data.lkpp.go.id/tnc",
+      "access_method": "Public JSON API + CSV downloads",
+      "notes": null,
+      "last_success_at": "2026-12-17T13:16:44.044Z"
+    },
+    {
+      "id": "ocds_icw",
+      "name": "OCDS Indonesia (Indonesia Corruption Watch / opentender.net)",
+      "publisher": "Indonesia Corruption Watch",
+      "is_official": false,
+      "homepage_url": "https://data.open-contracting.org/en/publication/101",
+      "license": "ODbL 1.0 (attribution + share-alike)",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "access_method": "Bulk download (JSONL.gz per year)",
+      "notes": "Third-party compilation of LKPP data. Effectively ends in 2023.",
+      "last_success_at": "2026-12-17T12:40:32.347Z"
+    },
+    {
+      "id": "sirup",
+      "name": "SiRUP - Sistem Informasi Rencana Umum Pengadaan",
+      "publisher": "LKPP",
+      "is_official": true,
+      "homepage_url": "https://sirup.inaproc.id/",
+      "license": null,
+      "license_url": null,
+      "access_method": "Undocumented JSON endpoint behind public search page; HTML detail page",
+      "notes": "Planning data (RUP). Pagu is a plan, not spending.",
+      "last_success_at": "2026-12-17T14:07:02.554Z"
+    }
+  ]
+}

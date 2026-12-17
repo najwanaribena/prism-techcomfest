@@ -1,0 +1,83 @@
+{
+  "data": [
+    {
+      "rank": 1,
+      "code": "D373",
+      "name": "Pemerintah Daerah Kabupaten Tambrauw",
+      "kind": "kabupaten",
+      "rup_value": 129165116522,
+      "realization_value": 131403099048.56,
+      "realization_ratio": 1.017326524272355,
+      "pdn_value": 127450465636.56,
+      "pdn_share": 0.9699197854493576
+    },
+    {
+      "rank": 2,
+      "code": "D535",
+      "name": "Pemerintah Daerah Kabupaten Malaka",
+      "kind": "kabupaten",
+      "rup_value": 125562818169,
+      "realization_value": 118212653042.17,
+      "realization_ratio": 0.9414622478691334,
+      "pdn_value": 108292997822.17,
+      "pdn_share": 0.9160863497711927
+    },
+    {
+      "rank": 3,
+      "code": "D19",
+      "name": "Pemerintah Daerah Kabupaten Gayo Lues",
+      "kind": "kabupaten",
+      "rup_value": 110078614093,
+      "realization_value": 103244442238.64,
+      "realization_ratio": 0.9379155350867141,
+      "pdn_value": 97400949190.64,
+      "pdn_share": 0.9434013790835025
+    },
+    {
+      "rank": 4,
+      "code": "D140",
+      "name": "Pemerintah Daerah Kabupaten Temanggung",
+      "kind": "kabupaten",
+      "rup_value": 272956866621,
+      "realization_value": 240648783528.3,
+      "realization_ratio": 0.881636672150257,
+      "pdn_value": 212024874499.3,
+      "pdn_share": 0.881055251519134
+    },
+    {
+      "rank": 5,
+      "code": "D280",
+      "name": "Pemerintah Daerah Kabupaten Buru",
+      "kind": "kabupaten",
+      "rup_value": 355781265089,
+      "realization_value": 307089653844.42,
+      "realization_ratio": 0.8631417221128841,
+      "pdn_value": 295778837524.42,
+      "pdn_share": 0.9631677063085611
+    }
+  ],
+  "meta": {
+    "total": 414,
+    "limit": 5,
+    "offset": 0
+  },
+  "coverage": {
+    "year": 2025,
+    "available_years": [
+      2025
+    ],
+    "institutions_in_source": 658,
+    "linked": 655,
+    "not_linked": 3,
+    "fetched_at": "2026-12-17T12:25:18.737Z"
+  },
+  "notes": [
+    "Source: Portal Satu Data LKPP, datasets \"Nilai Perencanaan dan Realisasi PBJ\" and \"Nilai Realisasi Penggunaan PDN dalam PBJ\", as of the fetch date in coverage.fetched_at.",
+    "rup_value = total planned procurement (RUP) of the institution; realization_value = total procurement realisation; pdn_value = realisation spent on domestic products (PDN).",
+    "realization_ratio = realization_value / rup_value; pdn_share = pdn_value / realization_value. Both are null when the denominator is 0 or missing.",
+    "realization_value can exceed rup_value (e.g. K73 Kementerian Pekerjaan Umum in 2025: ratio 1.57); the source does not explain why, so such values are shown as published.",
+    "This is a descriptive comparison, not a performance score: institutions differ in size, mandate and timing of their spending, and the source may still update the figures.",
+    "Only institutions whose name in the LKPP dataset could be linked to an official K/L/PD code are ranked; see coverage.not_linked.",
+    "rank is the position within the current filters (kind, min_rup_value); institutions without a value for the chosen metric are listed last without a rank."
+  ]
+}

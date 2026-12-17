@@ -1,0 +1,21 @@
+{
+  "data": {
+    "kode_rup": "1",
+    "package": null,
+    "detail_status": "not_found",
+    "detail": null,
+    "ocds": {
+      "plan": null,
+      "tenders": []
+    },
+    "links": {
+      "sirup": "https://sirup.inaproc.id/sirup/rup/detailPaketPenyedia2020?idPaket=1"
+    },
+    "notes": [
+      "Source: SiRUP (sirup.inaproc.id, LKPP), public \"Cari Paket\" data. Only paket penyedia, not swakelola.",
+      "Pagu is a plan (budget ceiling), not spending, HPS or contract value.",
+      "Collected incrementally since our collection started (new packages checked hourly); older packages of a year are not all present. See coverage.",
+      "Changes to a package after we first saw it are only visible in the on-demand detail."
+    ]
+  }
+}
