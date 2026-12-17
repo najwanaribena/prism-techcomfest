@@ -1,59 +1,55 @@
 # PRISM Web (`web/`)
 
-Antarmuka web untuk mengeksplorasi dan menganalisis data pengadaan publik Indonesia menggunakan kontrak **PRISM Data API** (`../data-pipeline/docs/api-interface.md`, v0.4). Dibangun dengan **React + Vite + TypeScript + Tailwind CSS + Recharts**.
+Aplikasi web full-stack **PRISM** (*Public Resource Intelligence & Spending Monitor*) menggunakan **Next.js 15 App Router + React 19 + TypeScript + Tailwind CSS + Recharts + PostgreSQL (`postgres`)**.
 
-> Aplikasi ini adalah lapisan analisis di atas data publik, bukan marketplace dan bukan alat menuduh.
+> PRISM adalah lapisan analisis di atas data publik, bukan marketplace dan bukan alat menuduh. Seluruh halaman data pengadaan dan bacaan forum tetap terbuka tanpa login.
 
-## Menjalankan Proyek
+## Arsitektur
+
+- **Proxy Data API (`/api/prism/[...path]`):** meneruskan request `GET` ke PRISM Data API (`../data-pipeline`) dari sisi server dengan menyisipkan header `X-API-Key`. `PRISM_API_KEY` tidak pernah dikirim ke browser.
+- **Database web terpisah (`prism_web`):** hanya menyimpan akun (`users`), sesi (`sessions`), dan forum diskusi (`forum_topics`, `forum_comments`). Web tidak pernah membaca database `data-pipeline` secara langsung; topik forum yang terkait data hanya menyimpan kunci resmi (`code`, `ocid`, `kode_rup`, `supplier_id`).
+- **Autentikasi (`/api/auth/*`):** hash kata sandi memakai `crypto.scrypt` bawaan Node + verifikasi `timingSafeEqual`, dan sesi memakai token acak (di-hash SHA-256) di PostgreSQL dengan cookie `HttpOnly; SameSite=Lax` (tanpa Redis).
+
+## Menjalankan Secara Lokal
 
 ```bash
+cd web
+cp .env.example .env
+# Isi API_BASE_URL, PRISM_API_KEY, dan DATABASE_URL (Postgres lokal / Neon / Supabase)
 npm install
+npm run db:migrate
 npm run dev
 ```
 
-Secara default (saat `VITE_API_BASE_URL` kosong), aplikasi berjalan dalam **mode snapshot offline** memakai respons asli API dari 17 Desember 2026 (`src/data/fixtures/`).
+Buka `http://localhost:3000`. *(Jika `DATABASE_URL` belum diisi, seluruh halaman data pengadaan publik tetap dapat dibuka; hanya login/signup dan forum yang memerlukan `DATABASE_URL`.)*
 
-### Menghubungkan ke Server API Aktif
+## Menjalankan dengan Docker Compose (Mini PC)
 
-1. Salin `.env.example` menjadi `.env`.
-2. Isi satu variabel lingkungan:
+Pastikan `data-pipeline/` sudah berjalan lebih dulu (agar jaringan Docker `prism` sudah dibuat):
 
-```env
-VITE_API_BASE_URL=https://<domain-mini-pc>/v1
-VITE_API_KEY=<isi-jika-server-mengaktifkan-API_KEYS>
+```bash
+cd web
+cp .env.example .env   # isi WEB_DB_PASSWORD dan PRISM_API_KEY (API_BASE_URL default http://api:8000/v1)
+docker compose up -d --build
 ```
 
-(Untuk pengembangan lokal: `http://localhost:8000/v1`. Jangan commit file `.env` ke git.)
+Web berjalan di `http://127.0.0.1:3000` (`web-db` Postgres di `127.0.0.1:5435`).
 
-3. Jalankan ulang `npm run dev` atau `npm run build`. Lencana di header akan otomatis berubah menjadi **API Aktif**.
+## Endpoint Backend Web (`/api/*`)
 
-## Halaman & Endpoint yang Terintegrasi
-
-| Rute | Endpoint API | Keterangan |
+| Endpoint | Akses | Fungsi |
 | --- | --- | --- |
-| `#/` | `/stats/tenders-yearly`, `/rup` | Beranda ringkas, peta waktu ketersediaan data, pratinjau tren 2014–2023 & RUP terbaru |
-| `#/dashboard` | `/stats/tenders-yearly`, `/rup` | Tren nasional tender/award per kategori (tanda 2020* & 2024†), cakupan SiRUP, feed RUP |
-| `#/instansi` & `#/instansi/{code}` | `/institutions`, `/institutions/{code}`, `/tender-stats`, `/top-suppliers`, `/rup-summary`* | Cari K/L/PD, RUP vs realisasi & PDN 2025, tren tender (mulai 2017), penyedia teratas & indikator konsentrasi (HHI, Top-1, Top-5), serta ringkasan rencana RUP parsial |
-| `#/peringkat` | `/institutions/rankings`* | Papan peringkat instansi 2025 menurut rasio realisasi ÷ RUP atau porsi PDN, dengan filter jenis instansi & urutan |
-| `#/tender` & `#/tender/{ocid}` | `/tenders`, `/tenders/{ocid}` | Filter server & paging, detail jejak RUP → tender → pemenang, selisih pagu vs award |
-| `#/rup` & `#/rup/{kode_rup}` | `/rup`, `/rup/{kode_rup}`, `/rup/facets`* | Explorer RUP TA 2026–2027, dropdown filter dinamis dengan jumlah paket + sumber dana, banner cakupan parsial, cek langsung kode RUP (menangani semua 5 `detail_status`) |
-| `#/penyedia` & `#/penyedia/{id}` | `/suppliers`, `/suppliers/{id}` | Cari penyedia, tren nilai per tahun, variasi nama, instansi pembeli utama |
-| `#/sumber` | `/meta/sources` | Daftar sumber, lisensi, pembaruan terakhir, dan perbedaan jenis nilai uang |
-
-### Contoh ID untuk Dicoba di Mode Snapshot Offline
-
-- Instansi: `D142` (Pemerintah Daerah Kabupaten Tegal)
-- Tender: `ocds-20h3g7-10000065` (terhubung ke RUP `43480353` & penyedia `298064-1`)
-- RUP: `43480353` (terhubung ke OCDS) atau `69436151` (TA 2027)
-- Penyedia: `298064-1` (`PT. ANDALAN REREKA CONSULTINDO`)
-
-## Catatan Keterbatasan & Fitur yang Belum Tersedia
-
-Dicatat di dokumentasi (tidak ditampilkan sebagai bagian terpisah di UI):
-- **Perbandingan harga e-Katalog / pasar:** menunggu pembacaan syarat & ketentuan e-Katalog V6 dan data produk.
-- **Realisasi per paket, e-purchasing, & penyedia 2024–2026:** menunggu file CSV unduhan manual dari `data.inaproc.id`.
-- **Peta sebaran per provinsi:** belum ada data geometri batas wilayah yang lisensinya diverifikasi.
-- **Endpoint v0.4 yang sudah terhubung:** `/institutions/rankings`, `/institutions/{code}/rup-summary`, dan `/rup/facets` (termasuk header opsional `X-API-Key` lewat `VITE_API_KEY`).
+| `GET /api/prism/[...path]` | Publik | Proxy read-only ke PRISM Data API (`X-API-Key` di server) |
+| `POST /api/auth/signup` | Publik | Registrasi akun baru (`name`, `email`, `password` min. 8 karakter) |
+| `POST /api/auth/login` | Publik | Masuk dengan email & kata sandi |
+| `POST /api/auth/logout` | Sesi | Keluar dan hapus sesi |
+| `GET /api/auth/me` | Publik | Cek pengguna yang sedang masuk |
+| `GET /api/forum/topics` | Publik | Daftar topik diskusi (filter `category`, `entity_type`, `entity_id`, `q`, paging) |
+| `POST /api/forum/topics` | Login | Buat topik baru (opsional ditautkan ke kode instansi/tender/RUP/penyedia) |
+| `GET /api/forum/topics/[id]` | Publik | Detail topik beserta komentar |
+| `DELETE /api/forum/topics/[id]` | Pemilik | Hapus topik milik sendiri |
+| `POST /api/forum/topics/[id]/comments` | Login | Tambah komentar pada topik |
+| `DELETE /api/forum/topics/[id]/comments/[commentId]` | Pemilik | Hapus komentar milik sendiri |
 
 ## Atribusi
 

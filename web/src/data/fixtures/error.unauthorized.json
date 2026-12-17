@@ -1,6 +1,0 @@
-{
-  "error": {
-    "code": "unauthorized",
-    "message": "Missing or invalid X-API-Key header"
-  }
-}

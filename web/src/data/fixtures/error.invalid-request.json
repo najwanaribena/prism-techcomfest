@@ -1,6 +1,0 @@
-{
-  "error": {
-    "code": "invalid_request",
-    "message": "kode_rup: Invalid string: must match pattern /^\\d{1,12}$/"
-  }
-}

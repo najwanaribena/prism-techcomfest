@@ -1,0 +1,52 @@
+# Jalankan data-pipeline/ lebih dulu agar jaringan Docker 'prism' sudah tersedia.
+services:
+  web-db:
+    image: postgres:18-alpine
+    container_name: prism-web-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: prism_web
+      POSTGRES_PASSWORD: ${WEB_DB_PASSWORD:?Set WEB_DB_PASSWORD in web/.env}
+      POSTGRES_DB: prism_web
+    ports:
+      - "127.0.0.1:${WEB_DB_PORT:-5435}:5432"
+    volumes:
+      - prism_web_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prism_web -d prism_web"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web-migrate:
+    build: .
+    container_name: prism-web-migrate
+    restart: "no"
+    depends_on:
+      web-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://prism_web:${WEB_DB_PASSWORD}@web-db:5432/prism_web
+    command: ["node", "db/migrate.mjs"]
+
+  web:
+    build: .
+    container_name: prism-web
+    restart: unless-stopped
+    depends_on:
+      web-migrate:
+        condition: service_completed_successfully
+    environment:
+      API_BASE_URL: ${API_BASE_URL:-http://api:8000/v1}
+      PRISM_API_KEY: ${PRISM_API_KEY:-}
+      DATABASE_URL: postgres://prism_web:${WEB_DB_PASSWORD}@web-db:5432/prism_web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
+volumes:
+  prism_web_pgdata:
+
+networks:
+  default:
+    name: prism
+    external: true

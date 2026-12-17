@@ -1,0 +1,57 @@
+import { type NextRequest } from 'next/server';
+import { z } from 'zod';
+import { attachSessionCookie, createSession, verifyPassword } from '../../../../lib/auth';
+import { getDb } from '../../../../lib/db';
+import { handleApiError, jsonError, jsonOk } from '../../../../lib/http';
+
+const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Format email tidak valid.'),
+  password: z.string().min(1, 'Kata sandi wajib diisi.'),
+});
+
+interface UserRow {
+  id: string;
+  name: string;
+  email: string;
+  password_hash: string;
+  created_at: string;
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const raw = await request.json();
+    const input = loginSchema.parse(raw);
+
+    const sql = getDb();
+    const rows = await sql<UserRow[]>`
+      SELECT id, name, email, password_hash, created_at
+      FROM users
+      WHERE email = ${input.email}
+      LIMIT 1
+    `;
+    const user = rows[0];
+    if (!user) {
+      return jsonError(401, 'invalid_credentials', 'Email atau kata sandi salah.');
+    }
+
+    const ok = await verifyPassword(input.password, user.password_hash);
+    if (!ok) {
+      return jsonError(401, 'invalid_credentials', 'Email atau kata sandi salah.');
+    }
+
+    const { rawToken, expiresAt } = await createSession(user.id);
+    const res = jsonOk({
+      data: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        created_at: user.created_at,
+      },
+    });
+    const proto = request.headers.get('x-forwarded-proto');
+    attachSessionCookie(res, rawToken, expiresAt, proto ? `${proto}://host` : request.url);
+    return res;
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
