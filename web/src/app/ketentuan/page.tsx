@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ContactLink, LegalPage } from '../../components/legal/LegalPage';
 
-export const metadata: Metadata = { title: 'Ketentuan Layanan | PRISM' };
+export const metadata: Metadata = { title: 'Ketentuan Layanan - Prism' };
 export const dynamic = 'force-dynamic';
 
 export default function TermsPage() {

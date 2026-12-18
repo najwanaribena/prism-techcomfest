@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'PRISM | Pemantau Pengadaan Publik Indonesia',
+  title: 'Prism - Pemantau Pengadaan Publik Indonesia',
   description:
     'Data terbuka pengadaan barang dan jasa pemerintah Indonesia.',
 };

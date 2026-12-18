@@ -8,8 +8,7 @@ export const LOGO_BANDS = [
 
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden="true" className="shrink-0">
-      <rect x="2" y="2" width="116" height="116" rx="27" fill="#fff" stroke="#e4e4e7" strokeWidth="4" />
+    <svg width={Math.round(size * 82 / 77)} height={size} viewBox="19 19 82 77" aria-hidden="true" className="shrink-0">
       {LOGO_BANDS.map((b) => (
         <polygon key={b.fill} points={b.points} fill={b.fill} />
       ))}

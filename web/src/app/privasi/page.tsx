@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ContactLink, LegalPage } from '../../components/legal/LegalPage';
 
-export const metadata: Metadata = { title: 'Kebijakan Privasi | PRISM' };
+export const metadata: Metadata = { title: 'Kebijakan Privasi - Prism' };
 export const dynamic = 'force-dynamic'; // CONTACT_EMAIL is read at request time
 
 export default function PrivacyPage() {
