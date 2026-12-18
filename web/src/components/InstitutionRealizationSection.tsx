@@ -71,6 +71,21 @@ export function InstitutionRealizationSection({ code }: { code: string }) {
   const d = query.data!.data;
   if (!d.loaded) {
     if (harvest.state.kind === 'failed') return <HarvestStatusPanel state={harvest.state} onRetry={harvest.retry} kind="scope" />;
+    if (harvest.state.kind === 'done') {
+      return (
+        <Section>
+          <EmptyState
+            title="Tidak ada data realisasi di INAPROC"
+            description="Instansi ini belum memiliki catatan paket di tabel Realisasi INAPROC untuk tahun yang diminta."
+            action={
+              <Button variant="outline" size="sm" onClick={() => navigateTo('realisasi')}>
+                Lihat semua realisasi
+              </Button>
+            }
+          />
+        </Section>
+      );
+    }
     if (harvest.state.kind === 'idle' || harvest.state.kind === 'unavailable') {
       return (
         <Section>
@@ -78,7 +93,7 @@ export function InstitutionRealizationSection({ code }: { code: string }) {
             title="Realisasi instansi ini belum tersedia"
             action={
               <Button variant="outline" size="sm" onClick={() => navigateTo('realisasi')}>
-                Lihat instansi yang sudah ada
+                Lihat semua realisasi
               </Button>
             }
           />
