@@ -1,50 +1,36 @@
 import { useState } from 'react';
-import {
-  ArrowLeft,
-  ExternalLink,
-  MessageSquare,
-  RotateCcw,
-  Search,
-} from 'lucide-react';
-import {
-  FIXTURE_SAMPLE_LINKS,
-  getTenderDetail,
-  getTenders,
-} from '../services/apiClient';
+import { ArrowRight, ExternalLink, MessageSquare, Search, X } from 'lucide-react';
+import { FIXTURE_SAMPLE_LINKS, getTenderDetail, getTenders } from '../services/apiClient';
 import { useApiQuery, useDebouncedValue } from '../hooks/useApi';
-import {
-  formatCategoryLabel,
-  formatCompactRupiah,
-  formatDateWib,
-  formatRupiah,
-  formatSignedPercent,
-} from '../services/formatters';
+import { formatCategoryLabel, formatCompactRupiah, formatDateWib, formatRupiah, formatSignedPercent } from '../services/formatters';
 import { navigateTo } from '../services/router';
 import { TENDER_CATEGORY_LABELS, type TenderCategory } from '../types/api';
 import { InstitutionFilterInput } from '../components/InstitutionFilterInput';
 import {
+  AboutData,
   Button,
-  DataNotes,
   DateQualityBadge,
   EmptyState,
   ErrorPanel,
   FixturePartialBanner,
+  InfoTip,
+  Input,
   OcdsAttribution,
+  PageHeader,
+  PageSkeleton,
   PaginationBar,
-  ProvenanceLine,
+  Section,
   SkeletonRows,
   Tag,
 } from '../components/ui';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { cn } from '@/lib/utils';
 
 const YEARS = [2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014];
+const ALL = 'all';
 
-export function TendersPage({
-  ocid,
-  params,
-}: {
-  ocid: string | null;
-  params: URLSearchParams;
-}) {
+export function TendersPage({ ocid, params }: { ocid: string | null; params: URLSearchParams }) {
   if (ocid) return <TenderDetailView ocid={ocid} />;
   return <TenderListView params={params} />;
 }
@@ -53,236 +39,162 @@ function TenderListView({ params }: { params: URLSearchParams }) {
   const [q, setQ] = useState(params.get('q') ?? '');
   const [institution, setInstitution] = useState(params.get('institution') ?? '');
   const [supplier, setSupplier] = useState(params.get('supplier') ?? '');
-  const [year, setYear] = useState(params.get('year') ?? '');
-  const [category, setCategory] = useState<TenderCategory | ''>(
-    (params.get('category') as TenderCategory | null) ?? ''
-  );
+  const [year, setYear] = useState(params.get('year') || ALL);
+  const [category, setCategory] = useState<string>(params.get('category') || ALL);
   const [sort, setSort] = useState<'date_desc' | 'date_asc' | 'award_desc'>('date_desc');
   const [offset, setOffset] = useState(0);
   const [limit, setLimit] = useState(20);
 
   const debouncedQ = useDebouncedValue(q, 300);
-  const qTooShort = debouncedQ.trim().length === 1;
+  const qParam = debouncedQ.trim().length >= 2 ? debouncedQ.trim() : undefined;
 
   const listQuery = useApiQuery(
     () =>
       getTenders({
-        q: qTooShort ? undefined : debouncedQ,
+        q: qParam,
         institution,
         supplier,
-        year,
-        category,
+        year: year === ALL ? '' : year,
+        category: (category === ALL ? '' : category) as TenderCategory | '',
         sort,
         limit,
         offset,
       }),
-    [debouncedQ, qTooShort, institution, supplier, year, category, sort, limit, offset]
+    [qParam, institution, supplier, year, category, sort, limit, offset]
   );
 
+  const set = <T,>(fn: (x: T) => void) => (x: T) => {
+    fn(x);
+    setOffset(0);
+  };
+  const anyFilter = !!(q || institution || supplier) || year !== ALL || category !== ALL;
   const reset = () => {
     setQ('');
     setInstitution('');
     setSupplier('');
-    setYear('');
-    setCategory('');
+    setYear(ALL);
+    setCategory(ALL);
     setSort('date_desc');
     setOffset(0);
-    navigateTo('tender');
   };
+  const rows = listQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-3xl font-bold tracking-tight text-foreground">Tender &amp; Pemenang</h1>
+    <div>
+      <PageHeader title="Tender" description="Tender dan pemenangnya, 2014–2023 (data OCDS)." />
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative max-w-xs min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
             type="search"
             value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setOffset(0);
-            }}
-            placeholder="Cari judul tender (min. 2 huruf)..."
+            onChange={(e) => set(setQ)(e.target.value)}
+            placeholder="Judul tender"
             aria-label="Cari judul tender"
-            className="control-input w-full pl-9 pr-3"
+            className="bg-background pl-9"
           />
         </div>
-        <InstitutionFilterInput
-          value={institution}
-          onChange={(code) => {
-            setInstitution(code);
-            setOffset(0);
-          }}
-          placeholder="Cari instansi..."
-        />
-        <select
-          value={year}
-          onChange={(e) => {
-            setYear(e.target.value);
-            setOffset(0);
-          }}
-          aria-label="Filter tahun"
-          className="control-input px-2.5"
-        >
-          <option value="">Semua Tahun</option>
-          {YEARS.map((y) => (
-            <option key={y} value={y}>
-              {y === 2024 ? '2024 (tidak lengkap)' : y === 2020 ? '2020 (kategori*)' : y}
-            </option>
-          ))}
-        </select>
-        <select
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value as TenderCategory | '');
-            setOffset(0);
-          }}
-          aria-label="Filter kategori"
-          className="control-input px-2.5"
-        >
-          <option value="">Semua Kategori</option>
-          {(Object.keys(TENDER_CATEGORY_LABELS) as TenderCategory[]).map((k) => (
-            <option key={k} value={k}>
-              {TENDER_CATEGORY_LABELS[k]}
-            </option>
-          ))}
-        </select>
-        <select
-          value={sort}
-          onChange={(e) => {
-            setSort(e.target.value as 'date_desc' | 'date_asc' | 'award_desc');
-            setOffset(0);
-          }}
-          aria-label="Urutkan"
-          className="control-input px-2.5"
-        >
-          <option value="date_desc">Terbaru</option>
-          <option value="award_desc">Nilai terbesar</option>
-          <option value="date_asc">Terlama</option>
-        </select>
-        {(q || institution || supplier || year || category) && (
-          <button
-            type="button"
-            onClick={reset}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Atur ulang
-          </button>
+        <InstitutionFilterInput value={institution} onChange={set(setInstitution)} placeholder="Instansi" />
+        <Select value={year} onValueChange={set(setYear)}>
+          <SelectTrigger className="w-32 bg-background" aria-label="Tahun">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Semua tahun</SelectItem>
+            {YEARS.map((y) => (
+              <SelectItem key={y} value={String(y)}>
+                {y === 2024 ? '2024 (sebagian)' : y}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={category} onValueChange={set(setCategory)}>
+          <SelectTrigger className="w-40 bg-background" aria-label="Kategori">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Semua kategori</SelectItem>
+            {(Object.keys(TENDER_CATEGORY_LABELS) as TenderCategory[]).map((k) => (
+              <SelectItem key={k} value={k}>
+                {TENDER_CATEGORY_LABELS[k]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={sort} onValueChange={(x) => set(setSort)(x as typeof sort)}>
+          <SelectTrigger className="w-36 bg-background" aria-label="Urutan">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="date_desc">Terbaru</SelectItem>
+            <SelectItem value="award_desc">Nilai terbesar</SelectItem>
+            <SelectItem value="date_asc">Terlama</SelectItem>
+          </SelectContent>
+        </Select>
+        {supplier && (
+          <Tag tone="blue" className="h-8 px-2.5">
+            Penyedia {supplier}
+            <button type="button" onClick={() => set(setSupplier)('')} aria-label="Hapus filter penyedia">
+              <X className="size-3.5" />
+            </button>
+          </Tag>
+        )}
+        {anyFilter && (
+          <Button variant="ghost" size="sm" onClick={reset}>
+            Hapus filter
+          </Button>
         )}
       </div>
 
-      {qTooShort && (
-        <p className="text-xs text-amber-700">Ketik minimal 2 karakter untuk mencari judul tender.</p>
-      )}
-      {supplier && (
-        <div className="flex items-center gap-2 text-xs text-slate-600">
-          <span>
-            Menyaring penyedia ID: <strong className="font-mono text-slate-900">{supplier}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setSupplier('')}
-            className="text-blue-600 underline"
-          >
-            Hapus filter
-          </button>
-        </div>
-      )}
-
-      <div className="panel overflow-hidden">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         {listQuery.loading ? (
-          <SkeletonRows rows={6} />
+          <SkeletonRows rows={8} />
         ) : listQuery.error ? (
           <div className="p-5">
             <ErrorPanel error={listQuery.error} onRetry={listQuery.reload} />
           </div>
-        ) : (listQuery.data?.data.length ?? 0) === 0 ? (
-          <EmptyState
-            title="Tidak ada tender ditemukan"
-            description="Ubah filter pencarian atau pilih tahun 2014-2023."
-          />
+        ) : rows.length === 0 ? (
+          <EmptyState title="Tender tidak ditemukan" description="Coba ubah kata kunci atau filter." />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 whitespace-nowrap">
-                    <th className="px-4 py-3 min-w-[280px]">Judul Tender</th>
-                    <th className="px-3.5 py-3">Instansi Pembeli</th>
-                    <th className="px-3.5 py-3">Kategori</th>
-                    <th className="px-3.5 py-3 text-right">Perkiraan HPS*</th>
-                    <th className="px-3.5 py-3 text-right">Nilai Penetapan Pemenang</th>
-                    <th className="px-3.5 py-3">Pemenang</th>
-                    <th className="px-4 py-3 text-right">Tanggal</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {listQuery.data!.data.map((t) => (
-                    <tr
-                      key={t.ocid}
-                      onClick={() => navigateTo('tender', t.ocid)}
-                      className="cursor-pointer hover:bg-blue-50/40 transition-colors"
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="font-medium text-slate-900 line-clamp-2">
-                          {t.title ?? 'Tanpa judul'}
-                        </div>
-                        {t.date_quality !== 'ok' && (
-                          <div className="mt-1">
-                            <DateQualityBadge quality={t.date_quality} />
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3.5 py-3.5 text-xs">
-                        {t.buyer.name ? (
-                          <div>
-                            <div className="font-medium text-slate-900">{t.buyer.name}</div>
-                            {t.buyer.unit_name && (
-                              <div className="text-slate-500 line-clamp-1">{t.buyer.unit_name}</div>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="italic text-slate-400">
-                            Instansi pembeli tidak tercatat di sumber
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3.5 py-3.5 whitespace-nowrap">
-                        <Tag>{formatCategoryLabel(t.main_category)}</Tag>
-                      </td>
-                      <td className="px-3.5 py-3.5 text-right text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                        {formatCompactRupiah(t.tender_min_value)}
-                      </td>
-                      <td className="px-3.5 py-3.5 text-right text-xs font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                        {formatCompactRupiah(t.award_value)}
-                      </td>
-                      <td className="px-3.5 py-3.5 text-xs">
-                        {t.suppliers.length === 0 ? (
-                          <span className="text-slate-400">-</span>
-                        ) : t.suppliers.length > 1 ? (
-                          <Tag
-                            tone="blue"
-                            title={t.suppliers.map((s) => s.name ?? 'Nama tidak tercatat').join(', ')}
-                          >
-                            KSO
-                          </Tag>
-                        ) : (
-                          <span className="text-slate-800 line-clamp-1">
-                            {t.suppliers[0].name ?? 'Nama tidak tercatat'}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-right text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                        {formatDateWib(t.award_date ?? t.release_date)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-5">Tender</TableHead>
+                  <TableHead className="hidden lg:table-cell">Pemenang</TableHead>
+                  <TableHead className="pr-5 text-right md:pr-2">Nilai</TableHead>
+                  <TableHead className="hidden pr-5 text-right md:table-cell">Tanggal</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((t) => (
+                  <TableRow key={t.ocid} className="cursor-pointer" onClick={() => navigateTo('tender', t.ocid)}>
+                    <TableCell className="max-w-0 pl-5 whitespace-normal">
+                      <div className="line-clamp-1 font-medium">{t.title ?? 'Tanpa judul'}</div>
+                      <div className="line-clamp-1 text-xs text-muted-foreground">
+                        {t.buyer.name ?? 'Instansi tidak tercatat'} · {formatCategoryLabel(t.main_category)}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden w-56 max-w-56 text-[13px] lg:table-cell">
+                      {t.suppliers.length === 0 ? (
+                        <span className="text-muted-foreground">-</span>
+                      ) : t.suppliers.length > 1 ? (
+                        <Tag tone="blue" title={t.suppliers.map((s) => s.name ?? '?').join(', ')}>
+                          Konsorsium ({t.suppliers.length})
+                        </Tag>
+                      ) : (
+                        <span className="line-clamp-1 whitespace-normal">{t.suppliers[0].name ?? 'Nama tidak tercatat'}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="w-28 pr-5 text-right font-medium tabular-nums md:pr-2">{formatCompactRupiah(t.award_value)}</TableCell>
+                    <TableCell className="hidden w-32 pr-5 text-right text-[13px] text-muted-foreground tabular-nums md:table-cell">
+                      {t.date_quality === 'ok' ? formatDateWib(t.award_date ?? t.release_date) : <DateQualityBadge quality={t.date_quality} />}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
             <PaginationBar
               total={listQuery.data!.meta.total}
               limit={limit}
@@ -297,35 +209,26 @@ function TenderListView({ params }: { params: URLSearchParams }) {
         )}
       </div>
 
-      <p className="text-xs text-slate-500">
-        *Perkiraan HPS (<code className="font-mono">tender_min_value</code>) adalah dugaan HPS yang
-        belum dikonfirmasi penerbit. Nilai penetapan pemenang bukan nilai kontrak atau pembayaran.
-      </p>
-      <OcdsAttribution />
+      <AboutData className="mt-4">
+        <p>
+          Nilai pemenang adalah nilai saat penetapan pemenang, bukan nilai kontrak atau pembayaran. Data 2024 belum lengkap; kategori
+          tahun 2020 kurang andal.
+        </p>
+        <OcdsAttribution />
+      </AboutData>
     </div>
   );
 }
 
 function TenderDetailView({ ocid }: { ocid: string }) {
   const detailQuery = useApiQuery(() => getTenderDetail(ocid), [ocid]);
+  const back = { label: 'Daftar tender', onClick: () => navigateTo('tender') };
 
-  if (detailQuery.loading) {
-    return (
-      <div className="panel">
-        <SkeletonRows rows={6} />
-      </div>
-    );
-  }
+  if (detailQuery.loading) return <PageSkeleton />;
   if (detailQuery.error || !detailQuery.data) {
     return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => navigateTo('tender')}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke daftar tender
-        </button>
+      <div>
+        <PageHeader title="Tender" back={back} />
         <ErrorPanel error={detailQuery.error!} onRetry={detailQuery.reload} />
       </div>
     );
@@ -333,226 +236,171 @@ function TenderDetailView({ ocid }: { ocid: string }) {
 
   const t = detailQuery.data;
   const planBudget = t.plan?.budget_amount ?? null;
-  const awardVsPaguPct =
-    planBudget && planBudget > 0 && t.award_value !== null
-      ? ((t.award_value - planBudget) / planBudget) * 100
-      : null;
+  const awardVsPagu = planBudget && planBudget > 0 && t.award_value !== null ? ((t.award_value - planBudget) / planBudget) * 100 : null;
+
+  const steps = [
+    {
+      label: 'Rencana (pagu)',
+      value: planBudget,
+      sub: t.plan ? `TA ${t.plan.budget_year ?? '-'}${t.plan.budget_source ? ` · ${t.plan.budget_source}` : ''}` : 'Tidak tersedia',
+      info: undefined as string | undefined,
+      action: t.kode_rup ? () => navigateTo('rup', t.kode_rup) : undefined,
+    },
+    {
+      label: 'Perkiraan HPS',
+      value: t.tender_min_value,
+      sub: `Diumumkan ${formatDateWib(t.date_published ?? t.release_date)}`,
+      info: 'Dugaan HPS dari sumber OCDS; belum dikonfirmasi penerbit.',
+      action: undefined,
+    },
+    {
+      label: 'Nilai pemenang',
+      value: t.award_value,
+      sub: `Ditetapkan ${formatDateWib(t.award_date)}`,
+      info: 'Nilai saat penetapan pemenang, bukan kontrak atau pembayaran.',
+      action: undefined,
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      <button
-        type="button"
-        onClick={() => navigateTo('tender')}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke daftar tender
-      </button>
+      <PageHeader
+        back={back}
+        eyebrow={
+          <>
+            <Tag tone="blue">{formatCategoryLabel(t.main_category)}</Tag>
+            {t.status && <Tag>{t.status}</Tag>}
+            {t.date_quality !== 'ok' && <DateQualityBadge quality={t.date_quality} />}
+          </>
+        }
+        title={t.title ?? 'Tanpa judul'}
+        description={t.buyer.name ?? undefined}
+        actions={
+          <>
+            {t.links.sirup && (
+              <Button variant="outline" size="sm" asChild>
+                <a href={t.links.sirup} target="_blank" rel="noreferrer">
+                  SiRUP
+                  <ExternalLink />
+                </a>
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigateTo('forum', null, { new: '1', entity_type: 'tender', entity_id: t.ocid, entity_label: t.title ?? t.ocid })}
+            >
+              <MessageSquare />
+              Diskusikan
+            </Button>
+          </>
+        }
+      />
 
       {t._fixturePartial && (
         <FixturePartialBanner
           sampleHint={
-            <button
-              type="button"
-              onClick={() => navigateTo('tender', FIXTURE_SAMPLE_LINKS.tenderOcid)}
-              className="underline font-semibold"
-            >
-              Lihat contoh lengkap dengan RUP: {FIXTURE_SAMPLE_LINKS.tenderOcid}
+            <button type="button" onClick={() => navigateTo('tender', FIXTURE_SAMPLE_LINKS.tenderOcid)} className="font-medium underline">
+              Lihat contoh lengkap
             </button>
           }
         />
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-2 max-w-3xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <Tag tone="blue">{formatCategoryLabel(t.main_category)}</Tag>
-            {t.status && <Tag>{t.status}</Tag>}
-            <DateQualityBadge quality={t.date_quality} />
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            {t.title ?? 'Tanpa judul'}
-          </h1>
-          <ProvenanceLine provenance={t.provenance} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              navigateTo('forum', null, {
-                new: '1',
-                entity_type: 'tender',
-                entity_id: t.ocid,
-                entity_label: t.title ?? t.ocid,
-              })
-            }
-          >
-            <MessageSquare className="h-3.5 w-3.5" /> Diskusikan
-          </Button>
-          {t.links.sirup && (
-            <a
-              href={t.links.sirup}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground shadow-xs hover:bg-accent"
-            >
-              Lihat di SiRUP <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          )}
-        </div>
-      </div>
-
-      {/* Jejak RUP -> Tender -> Pemenang */}
-      <section className="panel overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-50 px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Jejak RUP → Tender → Penetapan Pemenang
-          </h2>
-          <p className="text-xs text-slate-500">
-            Tiga jenis nilai uang ditampilkan terpisah sesuai sumbernya.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 divide-y divide-slate-200 md:grid-cols-3 md:divide-x md:divide-y-0">
-          <div className="p-5 space-y-1.5">
-            <div className="text-xs font-semibold text-slate-500">1. Rencana / Pagu (RUP)</div>
-            <div className="text-lg font-bold text-slate-900 tabular-nums" title={formatRupiah(planBudget)}>
-              {formatCompactRupiah(planBudget)}
-            </div>
-            <div className="text-xs text-slate-600">
-              {t.plan
-                ? `${t.plan.budget_source ?? 'Sumber dana -'} · TA ${t.plan.budget_year ?? '-'}`
-                : 'Record rencana OCDS tidak tersedia'}
-            </div>
-            {t.kode_rup && (
-              <button
-                type="button"
-                onClick={() => navigateTo('rup', t.kode_rup)}
-                className="mt-1 inline-block text-xs font-medium text-blue-600 hover:underline"
-              >
-                Buka detail RUP
-              </button>
-            )}
-          </div>
-
-          <div className="p-5 space-y-1.5">
-            <div className="text-xs font-semibold text-slate-500">2. Perkiraan HPS*</div>
-            <div
-              className="text-lg font-bold text-slate-900 tabular-nums"
-              title={formatRupiah(t.tender_min_value)}
-            >
-              {formatCompactRupiah(t.tender_min_value)}
-            </div>
-            <div className="text-xs text-slate-600">
-              Diumumkan: {formatDateWib(t.date_published ?? t.release_date)}
-            </div>
-            <div className="text-[11px] text-slate-500">
-              *Dugaan HPS (belum dikonfirmasi penerbit)
-            </div>
-          </div>
-
-          <div className="p-5 space-y-1.5">
-            <div className="text-xs font-semibold text-slate-500">3. Nilai Penetapan Pemenang</div>
-            <div
-              className="text-lg font-bold text-blue-700 tabular-nums"
-              title={formatRupiah(t.award_value)}
-            >
-              {formatCompactRupiah(t.award_value)}
-            </div>
-            <div className="text-xs text-slate-600">
-              Tanggal award: {formatDateWib(t.award_date)}
-            </div>
-            {awardVsPaguPct !== null && (
-              <div className="text-xs text-slate-700 tabular-nums">
-                Selisih vs pagu RUP:{' '}
-                <strong className={awardVsPaguPct > 0 ? 'text-amber-700' : 'text-emerald-700'}>
-                  {formatSignedPercent(awardVsPaguPct)}
-                </strong>
+      {/* Plan → estimate → award, three value types kept apart. */}
+      <Section title="Dari rencana ke pemenang" bodyClassName="px-5 pb-5">
+        <ol className="grid gap-3 md:grid-cols-3">
+          {steps.map((s, i) => (
+            <li key={s.label} className="relative rounded-lg border bg-muted/30 p-4">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span
+                  className={cn(
+                    'flex size-5 items-center justify-center rounded-full text-[11px] font-semibold',
+                    i === 2 ? 'bg-primary text-primary-foreground' : 'bg-zinc-200 text-zinc-700'
+                  )}
+                >
+                  {i + 1}
+                </span>
+                {s.label}
+                {s.info && <InfoTip>{s.info}</InfoTip>}
               </div>
-            )}
-          </div>
-        </div>
-      </section>
+              <div className={cn('mt-2 text-xl font-semibold tabular-nums', i === 2 && 'text-primary')} title={formatRupiah(s.value)}>
+                {formatCompactRupiah(s.value)}
+              </div>
+              <div className="mt-0.5 text-xs text-muted-foreground">{s.sub}</div>
+              {s.action && (
+                <button type="button" onClick={s.action} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                  Buka paket RUP <ArrowRight className="size-3" />
+                </button>
+              )}
+              {i < 2 && (
+                <ArrowRight className="absolute top-1/2 -right-[18px] z-10 hidden size-4 -translate-y-1/2 text-muted-foreground md:block" aria-hidden="true" />
+              )}
+            </li>
+          ))}
+        </ol>
+        {awardVsPagu !== null && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Nilai pemenang{' '}
+            <span className="font-medium text-foreground tabular-nums">{formatSignedPercent(awardVsPagu)}</span> dibanding pagu rencana.
+          </p>
+        )}
+      </Section>
 
-      {/* Metadata & stakeholders (buyer vs LPSE vs suppliers) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="panel p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-slate-900">Pihak Terkait</h2>
-          <dl className="space-y-3 text-sm">
-            <div>
-              <dt className="text-xs text-slate-500">Instansi Pembeli (Buyer)</dt>
-              <dd className="mt-0.5">
-                {t.buyer.name ? (
-                  t.buyer.institution_code ? (
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('instansi', t.buyer.institution_code)}
-                      className="font-semibold text-blue-700 hover:underline text-left"
-                    >
-                      {t.buyer.name}
-                    </button>
-                  ) : (
-                    <span className="font-medium text-slate-900">{t.buyer.name}</span>
-                  )
-                ) : (
-                  <span className="italic text-slate-400">
-                    Instansi pembeli tidak tercatat di sumber
-                  </span>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500">Satuan Kerja (Satker)</dt>
-              <dd className="mt-0.5 text-slate-900">{t.buyer.unit_name ?? '-'}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500">
-                LPSE Pelaksana (bukan instansi pembeli)
-              </dt>
-              <dd className="mt-0.5 text-slate-700">{t.procuring_entity_name ?? '-'}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500">Klasifikasi Jenis Pengadaan (sumber)</dt>
-              <dd className="mt-0.5 text-slate-700">
-                {t.item_classification === 'kgr_nama'
-                  ? 'kgr_nama (placeholder sumber, tidak dapat diandalkan)'
-                  : (t.item_classification ?? '-')}
-              </dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="panel p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Penyedia Pemenang ({t.suppliers.length})
-            </h2>
-            {t.suppliers.length > 1 && <Tag tone="blue">KSO / Konsorsium</Tag>}
-          </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Section title={t.suppliers.length > 1 ? `Pemenang · konsorsium (${t.suppliers.length})` : 'Pemenang'}>
           {t.suppliers.length === 0 ? (
-            <p className="text-sm text-slate-500">Tidak ada data penyedia tercatat.</p>
+            <p className="px-5 pb-5 text-sm text-muted-foreground">Tidak ada penyedia tercatat.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y border-t">
               {t.suppliers.map((s) => (
-                <li key={s.id} className="py-2.5 first:pt-0 last:pb-0">
+                <li key={s.id}>
                   <button
                     type="button"
                     onClick={() => navigateTo('penyedia', s.id)}
-                    className="flex w-full items-center justify-between gap-2 text-left hover:bg-slate-50 rounded p-1.5 -m-1.5"
+                    className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm hover:bg-muted/50"
                   >
-                    <div className="text-sm font-semibold text-blue-700 hover:underline">
-                      {s.name ?? 'Nama tidak tercatat'}
-                    </div>
-                    <span className="text-xs text-slate-400">Lihat profil</span>
+                    <span className="font-medium">{s.name ?? 'Nama tidak tercatat'}</span>
+                    <ArrowRight className="size-4 text-muted-foreground" />
                   </button>
                 </li>
               ))}
             </ul>
           )}
-        </section>
+        </Section>
+
+        <Section title="Pembeli" bodyClassName="px-5 pb-5">
+          <dl className="space-y-3 text-sm">
+            <div>
+              <dt className="text-xs text-muted-foreground">Instansi</dt>
+              <dd>
+                {t.buyer.institution_code ? (
+                  <button type="button" onClick={() => navigateTo('instansi', t.buyer.institution_code)} className="text-left font-medium text-primary hover:underline">
+                    {t.buyer.name}
+                  </button>
+                ) : (
+                  (t.buyer.name ?? 'Tidak tercatat di sumber')
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Satuan kerja</dt>
+              <dd>{t.buyer.unit_name ?? '-'}</dd>
+            </div>
+            <div>
+              <dt className="flex items-center gap-1 text-xs text-muted-foreground">
+                LPSE pelaksana <InfoTip>LPSE yang menjalankan tender; bukan selalu instansi pembeli.</InfoTip>
+              </dt>
+              <dd className="text-muted-foreground">{t.procuring_entity_name ?? '-'}</dd>
+            </div>
+          </dl>
+        </Section>
       </div>
 
-      <DataNotes notes={t.notes} />
-      <OcdsAttribution />
+      <AboutData notes={t.notes} provenance={t.provenance}>
+        {t.item_classification && t.item_classification !== 'kgr_nama' && <p>Klasifikasi sumber: {t.item_classification}</p>}
+        <OcdsAttribution />
+      </AboutData>
     </div>
   );
 }

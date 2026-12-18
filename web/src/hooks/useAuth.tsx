@@ -11,17 +11,16 @@ import {
 import type { AuthUser } from '../types/forum';
 import * as webApi from '../services/webApi';
 
+import { goToAuth } from '../services/router';
+
 export type AuthModalMode = 'login' | 'signup';
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   dbConfigured: boolean;
-  modalOpen: boolean;
-  modalMode: AuthModalMode;
-  modalMessage: string | null;
+  /** Navigate to the login/signup page (kept under its old name for existing callers). */
   openAuthModal: (mode?: AuthModalMode, message?: string | null) => void;
-  closeAuthModal: () => void;
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -33,9 +32,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [dbConfigured, setDbConfigured] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalMode, setModalMode] = useState<AuthModalMode>('login');
-  const [modalMessage, setModalMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,30 +54,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openAuthModal = useCallback((mode: AuthModalMode = 'login', message: string | null = null) => {
-    setModalMode(mode);
-    setModalMessage(message);
-    setModalOpen(true);
-  }, []);
-
-  const closeAuthModal = useCallback(() => {
-    setModalOpen(false);
-    setModalMessage(null);
+    goToAuth(mode === 'signup' ? 'daftar' : 'masuk', message);
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const loggedIn = await webApi.login({ email, password });
     setUser(loggedIn);
     setDbConfigured(true);
-    setModalOpen(false);
-    setModalMessage(null);
   }, []);
 
   const signup = useCallback(async (name: string, email: string, password: string) => {
     const created = await webApi.signup({ name, email, password });
     setUser(created);
     setDbConfigured(true);
-    setModalOpen(false);
-    setModalMessage(null);
   }, []);
 
   const logout = useCallback(async () => {
@@ -95,11 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         dbConfigured,
-        modalOpen,
-        modalMode,
-        modalMessage,
         openAuthModal,
-        closeAuthModal,
         login,
         signup,
         logout,

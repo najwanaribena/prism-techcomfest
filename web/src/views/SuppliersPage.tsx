@@ -1,38 +1,29 @@
 import { useState } from 'react';
-import { ArrowLeft, FileText, MessageSquare, Search } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import {
-  FIXTURE_SAMPLE_LINKS,
-  getSupplierDetail,
-  getSuppliers,
-} from '../services/apiClient';
+import { FileText, MessageSquare, Search } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { FIXTURE_SAMPLE_LINKS, getSupplierDetail, getSuppliers } from '../services/apiClient';
 import { useApiQuery, useDebouncedValue } from '../hooks/useApi';
-import {
-  formatCompactRupiah,
-  formatNumber,
-  formatPercent,
-  formatRupiah,
-} from '../services/formatters';
+import { formatCompactRupiah, formatNumber, formatRupiah } from '../services/formatters';
 import { navigateTo } from '../services/router';
 import {
+  AboutData,
   Button,
-  DataNotes,
   EmptyState,
   ErrorPanel,
   FixturePartialBanner,
+  Input,
   OcdsAttribution,
+  PageHeader,
+  PageSkeleton,
   PaginationBar,
+  Section,
   SkeletonRows,
+  Stat,
+  StatGrid,
   Tag,
 } from '../components/ui';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { ChartTooltip, GRID_STROKE, SERIES, ShareBars, axisProps, axisRupiah } from '../components/charts';
 
 export function SuppliersPage({ id }: { id: string | null }) {
   if (id) return <SupplierDetailView id={id} />;
@@ -44,95 +35,66 @@ function SupplierListView() {
   const [offset, setOffset] = useState(0);
   const [limit, setLimit] = useState(20);
   const debouncedQ = useDebouncedValue(q, 300);
-  const qTooShort = debouncedQ.trim().length === 1;
+  const qParam = debouncedQ.trim().length >= 2 ? debouncedQ.trim() : undefined;
 
-  const listQuery = useApiQuery(
-    () => getSuppliers({ q: qTooShort ? undefined : debouncedQ, limit, offset }),
-    [debouncedQ, qTooShort, limit, offset]
-  );
+  const listQuery = useApiQuery(() => getSuppliers({ q: qParam, limit, offset }), [qParam, limit, offset]);
+  const rows = listQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-3xl font-bold tracking-tight text-foreground">Penyedia</h1>
+    <div>
+      <PageHeader title="Penyedia" description="Perusahaan yang memenangkan tender, 2014–2023." />
 
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input
+      <div className="relative mb-4 max-w-sm">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
           type="search"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
             setOffset(0);
           }}
-          placeholder="Cari nama penyedia (min. 2 huruf, mis. andalan)..."
+          placeholder="Nama penyedia"
           aria-label="Cari penyedia"
-          className="control-input w-full pl-9 pr-3"
+          className="bg-background pl-9"
         />
       </div>
 
-      {qTooShort && (
-        <p className="text-xs text-amber-700">Ketik minimal 2 karakter untuk mencari penyedia.</p>
-      )}
-
-      <div className="panel overflow-hidden">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         {listQuery.loading ? (
-          <SkeletonRows rows={6} />
+          <SkeletonRows rows={8} />
         ) : listQuery.error ? (
           <div className="p-5">
             <ErrorPanel error={listQuery.error} onRetry={listQuery.reload} />
           </div>
-        ) : (listQuery.data?.data.length ?? 0) === 0 ? (
-          <EmptyState
-            title="Penyedia tidak ditemukan"
-            description="Coba kata kunci lain."
-          />
+        ) : rows.length === 0 ? (
+          <EmptyState title="Penyedia tidak ditemukan" description="Coba kata kunci lain." />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[740px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 whitespace-nowrap">
-                    <th className="px-4 py-3">Nama Penyedia</th>
-                    <th className="px-4 py-3 text-right">Jumlah Award</th>
-                    <th className="px-4 py-3 text-right">Instansi Pembeli</th>
-                    <th className="px-4 py-3">Periode</th>
-                    <th className="px-4 py-3 text-right">Nilai Penetapan Pemenang</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {listQuery.data!.data.map((s) => (
-                    <tr
-                      key={s.supplier_id}
-                      onClick={() => navigateTo('penyedia', s.supplier_id)}
-                      className="cursor-pointer hover:bg-blue-50/40 transition-colors"
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="font-medium text-slate-900">
-                          {s.name ?? 'Nama tidak tercatat'}
-                        </div>
-                        {s.name_variants > 1 && (
-                          <div className="text-[11px] text-slate-500">
-                            {s.name_variants} variasi nama
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-right tabular-nums text-slate-900">
-                        {formatNumber(s.awards)}
-                      </td>
-                      <td className="px-4 py-3.5 text-right tabular-nums text-slate-700">
-                        {formatNumber(s.buyers)}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                        {s.first_year && s.last_year ? `${s.first_year}-${s.last_year}` : '-'}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                        {formatCompactRupiah(s.award_value)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-5">Penyedia</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">Tender dimenangkan</TableHead>
+                  <TableHead className="hidden text-right md:table-cell">Instansi</TableHead>
+                  <TableHead className="pr-5 text-right">Nilai pemenang</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((s) => (
+                  <TableRow key={s.supplier_id} className="cursor-pointer" onClick={() => navigateTo('penyedia', s.supplier_id)}>
+                    <TableCell className="max-w-0 pl-5 whitespace-normal">
+                      <div className="line-clamp-1 font-medium">{s.name ?? 'Nama tidak tercatat'}</div>
+                      <div className="text-xs text-muted-foreground tabular-nums">
+                        {s.first_year && s.last_year ? `${s.first_year}–${s.last_year}` : '-'}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden w-40 text-right tabular-nums sm:table-cell">{formatNumber(s.awards)}</TableCell>
+                    <TableCell className="hidden w-28 text-right tabular-nums text-muted-foreground md:table-cell">{formatNumber(s.buyers)}</TableCell>
+                    <TableCell className="w-36 pr-5 text-right font-medium tabular-nums">{formatCompactRupiah(s.award_value)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
             <PaginationBar
               total={listQuery.data!.meta.total}
               limit={limit}
@@ -147,258 +109,156 @@ function SupplierListView() {
         )}
       </div>
 
-      <OcdsAttribution />
+      <AboutData className="mt-4">
+        <p>Nama penyedia ditampilkan apa adanya dari sumber, bisa berupa perorangan. Nilai pemenang bukan nilai kontrak.</p>
+        <OcdsAttribution />
+      </AboutData>
     </div>
   );
 }
 
 function SupplierDetailView({ id }: { id: string }) {
   const detailQuery = useApiQuery(() => getSupplierDetail(id), [id]);
+  const [showAllBuyers, setShowAllBuyers] = useState(false);
+  const back = { label: 'Daftar penyedia', onClick: () => navigateTo('penyedia') };
 
-  if (detailQuery.loading) {
-    return (
-      <div className="panel">
-        <SkeletonRows rows={6} />
-      </div>
-    );
-  }
+  if (detailQuery.loading) return <PageSkeleton />;
   if (detailQuery.error || !detailQuery.data) {
     return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => navigateTo('penyedia')}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke daftar penyedia
-        </button>
+      <div>
+        <PageHeader title="Penyedia" back={back} />
         <ErrorPanel error={detailQuery.error!} onRetry={detailQuery.reload} />
       </div>
     );
   }
 
   const s = detailQuery.data;
-  const topBuyer = s.top_buyers[0];
-  const topBuyerShare =
-    s.award_value && s.award_value > 0 && topBuyer?.award_value
-      ? (topBuyer.award_value / s.award_value) * 100
-      : null;
+  const total = s.award_value ?? 0;
+  const topShare = total > 0 && s.top_buyers[0]?.award_value ? s.top_buyers[0].award_value / total : null;
+  const buyers = showAllBuyers ? s.top_buyers : s.top_buyers.slice(0, 6);
 
   return (
     <div className="space-y-6">
-      <button
-        type="button"
-        onClick={() => navigateTo('penyedia')}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke daftar penyedia
-      </button>
+      <PageHeader
+        back={back}
+        eyebrow={s.name_variants > 1 ? <Tag tone="amber">{s.name_variants} variasi nama</Tag> : undefined}
+        title={s.name ?? 'Nama tidak tercatat'}
+        actions={
+          <>
+            <Button size="sm" onClick={() => navigateTo('tender', null, { supplier: s.supplier_id })}>
+              <FileText />
+              Semua tender
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                navigateTo('forum', null, { new: '1', entity_type: 'penyedia', entity_id: s.supplier_id, entity_label: s.name ?? s.supplier_id })
+              }
+            >
+              <MessageSquare />
+              Diskusikan
+            </Button>
+          </>
+        }
+      />
 
       {s._fixturePartial && (
         <FixturePartialBanner
           sampleHint={
-            <button
-              type="button"
-              onClick={() => navigateTo('penyedia', FIXTURE_SAMPLE_LINKS.supplierId)}
-              className="underline font-semibold"
-            >
-              Lihat contoh lengkap: {FIXTURE_SAMPLE_LINKS.supplierId}
+            <button type="button" onClick={() => navigateTo('penyedia', FIXTURE_SAMPLE_LINKS.supplierId)} className="font-medium underline">
+              Lihat contoh lengkap
             </button>
           }
         />
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-2">
-          {s.name_variants > 1 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Tag tone="amber">{s.name_variants} variasi nama</Tag>
-            </div>
-          )}
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            {s.name ?? 'Nama tidak tercatat'}
-          </h1>
-          <p className="text-xs text-slate-500">
-            Nama ditampilkan apa adanya dari sumber OCDS ICW (dapat berupa penyedia perorangan).
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              navigateTo('forum', null, {
-                new: '1',
-                entity_type: 'penyedia',
-                entity_id: s.supplier_id,
-                entity_label: s.name ?? s.supplier_id,
-              })
-            }
-          >
-            <MessageSquare className="h-3.5 w-3.5" /> Diskusikan
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => navigateTo('tender', null, { supplier: s.supplier_id })}
-          >
-            <FileText className="h-3.5 w-3.5" /> Lihat semua tender
-          </Button>
-        </div>
-      </div>
+      <StatGrid>
+        <Stat label="Tender dimenangkan" value={formatNumber(s.awards)} />
+        <Stat
+          label="Nilai pemenang"
+          value={formatCompactRupiah(s.award_value)}
+          tone="primary"
+          hint={formatRupiah(s.award_value)}
+          info="Jumlah nilai saat penetapan pemenang. Bukan nilai kontrak atau pembayaran."
+        />
+        <Stat label="Instansi pembeli" value={formatNumber(s.buyers)} />
+        <Stat label="Periode" value={s.first_year && s.last_year ? `${s.first_year}–${s.last_year}` : '-'} />
+      </StatGrid>
 
-      {/* KPIs */}
-      <dl className="panel grid grid-cols-2 divide-x divide-slate-200 lg:grid-cols-4">
-        <div className="p-5">
-          <dt className="text-xs text-slate-500">Total award</dt>
-          <dd className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-            {formatNumber(s.awards)}
-          </dd>
-        </div>
-        <div className="p-5">
-          <dt className="text-xs text-slate-500">Total nilai penetapan pemenang</dt>
-          <dd
-            className="mt-1 text-2xl font-bold text-blue-700 tabular-nums"
-            title={formatRupiah(s.award_value)}
-          >
-            {formatCompactRupiah(s.award_value)}
-          </dd>
-        </div>
-        <div className="p-5 border-t lg:border-t-0 border-slate-200">
-          <dt className="text-xs text-slate-500">Instansi pembeli berbeda</dt>
-          <dd className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-            {formatNumber(s.buyers)}
-          </dd>
-        </div>
-        <div className="p-5 border-t lg:border-t-0 border-slate-200">
-          <dt className="text-xs text-slate-500">Periode tercatat</dt>
-          <dd className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-            {s.first_year && s.last_year ? `${s.first_year}-${s.last_year}` : '-'}
-          </dd>
-        </div>
-      </dl>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
-        {/* Yearly trend */}
-        <section className="panel p-5 lg:col-span-6 space-y-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Nilai penetapan pemenang per tahun
-            </h2>
-            <p className="text-xs text-slate-500">Satuan: rupiah · Sumber: OCDS ICW</p>
-          </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Section title="Nilai pemenang per tahun" description="Rupiah, OCDS">
           {s.by_year.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-500">
-              Data tren tahunan belum tersedia.
-            </div>
+            <EmptyState title="Belum ada data tahunan" />
           ) : (
-            <div className="h-64 w-full">
+            <div className="h-64 px-3 pb-4">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={s.by_year} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                  <XAxis
-                    dataKey="year"
-                    tick={{ fontSize: 12, fill: '#475569' }}
-                    axisLine={{ stroke: '#E2E8F0' }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={(v: number) => `${(v / 1_000_000_000).toFixed(0)} M`}
-                    tick={{ fontSize: 11, fill: '#64748B' }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={46}
-                  />
+                  <CartesianGrid vertical={false} stroke={GRID_STROKE} />
+                  <XAxis dataKey="year" {...axisProps} />
+                  <YAxis {...axisProps} width={48} tickFormatter={axisRupiah} />
                   <Tooltip
-                    formatter={(v: number) => [formatCompactRupiah(v), 'Nilai penetapan pemenang']}
-                    contentStyle={{ borderRadius: 8, border: '1px solid #E2E8F0', fontSize: 12 }}
+                    cursor={{ fill: 'rgba(0,0,0,0.04)' }}
+                    content={<ChartTooltip format={(v) => formatCompactRupiah(v)} title={(l) => `Tahun ${l}`} />}
                   />
-                  <Bar dataKey="award_value" fill="#2563EB" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                  <Bar dataKey="award_value" name="Nilai pemenang" fill={SERIES[0]} radius={[4, 4, 0, 0]} maxBarSize={36} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
-        </section>
+        </Section>
 
-        {/* Top buyers */}
-        <section className="panel overflow-hidden lg:col-span-6">
-          <div className="border-b border-slate-200 bg-slate-50 px-5 py-4">
-            <h2 className="text-base font-semibold text-slate-900">Instansi pembeli utama</h2>
-            {topBuyerShare !== null && topBuyer && (
-              <p className="mt-0.5 text-xs text-slate-600">
-                Indikator ketergantungan pembeli: <strong>{formatPercent(topBuyerShare)}</strong>{' '}
-                nilai berasal dari pembeli teratas (
-                {topBuyer.institution_name ?? topBuyer.buyer_id ?? 'tidak tercatat'}).
-              </p>
-            )}
-          </div>
+        <Section
+          title="Instansi pembeli utama"
+          description={
+            topShare !== null
+              ? `${Math.round(topShare * 100)}% nilai berasal dari satu instansi teratas`
+              : undefined
+          }
+          bodyClassName="px-5 pb-5"
+        >
           {s.top_buyers.length === 0 ? (
-            <div className="px-5 py-10 text-center text-sm text-slate-500">
-              Data instansi pembeli belum tersedia.
-            </div>
+            <p className="text-sm text-muted-foreground">Belum ada data instansi pembeli.</p>
           ) : (
-            <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-              {s.top_buyers.map((b, i) => {
-                const share =
-                  s.award_value && s.award_value > 0 && b.award_value
-                    ? (b.award_value / s.award_value) * 100
-                    : null;
-                return (
-                  <div
-                    key={`${b.buyer_id ?? 'null'}-${i}`}
-                    className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
-                  >
-                    <div className="min-w-0">
-                      {b.buyer_id ? (
-                        <button
-                          type="button"
-                          onClick={() => navigateTo('instansi', b.buyer_id)}
-                          className="truncate font-semibold text-blue-700 hover:underline text-left block max-w-full"
-                        >
-                          {b.institution_name ?? `Kode ${b.buyer_id}`}
-                        </button>
-                      ) : (
-                        <span className="italic text-slate-400">
-                          Instansi pembeli tidak tercatat di sumber
-                        </span>
-                      )}
-                      <div className="text-slate-500 tabular-nums">
-                        {formatNumber(b.awards)} award
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right tabular-nums">
-                      <div className="font-semibold text-slate-900">
-                        {formatCompactRupiah(b.award_value)}
-                      </div>
-                      {share !== null && (
-                        <div className="text-slate-500">{formatPercent(share)}</div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <>
+              <ShareBars
+                rows={buyers.map((b, i) => ({
+                  key: b.buyer_id ?? `null-${i}`,
+                  label: b.institution_name ?? (b.buyer_id ? `Kode ${b.buyer_id}` : 'Tidak tercatat'),
+                  value: b.award_value ?? 0,
+                  share: total > 0 && b.award_value ? b.award_value / total : null,
+                }))}
+                format={(v) => formatCompactRupiah(v)}
+                onSelect={(key) => {
+                  if (!key.startsWith('null-')) navigateTo('instansi', key);
+                }}
+              />
+              {s.top_buyers.length > 6 && (
+                <Button variant="ghost" size="sm" className="mt-3 -ml-2" onClick={() => setShowAllBuyers((v) => !v)}>
+                  {showAllBuyers ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${s.top_buyers.length})`}
+                </Button>
+              )}
+            </>
           )}
-        </section>
+        </Section>
       </div>
 
-      {s.names.length > 0 && (
-        <details className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
-          <summary className="cursor-pointer font-medium text-slate-800">
-            Variasi penulisan nama di sumber ({s.names.length})
-          </summary>
-          <ul className="mt-2 divide-y divide-slate-100">
-            {s.names.map((n, i) => (
-              <li key={i} className="flex justify-between py-1.5">
-                <span className="text-slate-900">{n.name ?? '-'}</span>
-                <span className="tabular-nums text-slate-500">{formatNumber(n.awards)} award</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <DataNotes notes={s.notes} />
-      <OcdsAttribution />
+      <AboutData notes={s.notes}>
+        {s.names.length > 0 && (
+          <div>
+            <div className="mb-1 font-medium text-foreground">Variasi penulisan nama di sumber</div>
+            <ul className="space-y-1">
+              {s.names.map((n, i) => (
+                <li key={i} className="flex justify-between gap-3">
+                  <span>{n.name ?? '-'}</span>
+                  <span className="tabular-nums">{formatNumber(n.awards)} tender</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <OcdsAttribution />
+      </AboutData>
     </div>
   );
 }

@@ -9,7 +9,9 @@ export type SectionName =
   | 'penyedia'
   | 'realisasi'
   | 'forum'
-  | 'sumber';
+  | 'sumber'
+  | 'masuk'
+  | 'daftar';
 
 export interface ParsedRoute {
   section: SectionName;
@@ -29,6 +31,8 @@ const VALID_SECTIONS = new Set<SectionName>([
   'realisasi',
   'forum',
   'sumber',
+  'masuk',
+  'daftar',
 ]);
 
 export function parseHashRoute(hash: string): ParsedRoute {
@@ -80,4 +84,11 @@ export function navigateTo(
     window.location.hash = target;
   }
   window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+}
+
+/** Open the login (or signup) page, then come back to the current page afterwards. */
+export function goToAuth(mode: 'masuk' | 'daftar' = 'masuk', reason?: string | null): void {
+  const current = window.location.hash || '#/';
+  const back = /^#\/(masuk|daftar)\b/.test(current) ? '#/' : current;
+  navigateTo(mode, null, { kembali: back, alasan: reason ?? undefined });
 }

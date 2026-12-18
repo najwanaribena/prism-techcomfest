@@ -5,9 +5,7 @@ import {
   Building2,
   CalendarClock,
   FileText,
-  Home,
   LayoutDashboard,
-  LogIn,
   LogOut,
   Map as MapIcon,
   Menu,
@@ -15,354 +13,319 @@ import {
   Receipt,
   Search,
   Users,
-  X,
 } from 'lucide-react';
 import { getInstitutions } from '../services/apiClient';
-import { useDebouncedValue, useLatestDataUpdate } from '../hooks/useApi';
+import { useDebouncedValue } from '../hooks/useApi';
 import { useAuth } from '../hooks/useAuth';
-import { navigateTo, type SectionName } from '../services/router';
+import { goToAuth, navigateTo, type SectionName } from '../services/router';
 import type { Institution } from '../types/api';
 import { formatInstitutionKind } from '../services/formatters';
-import { ApiModeBadge, BrandMark } from './ui';
+import { cn } from '@/lib/utils';
+import { Brand, Button } from './ui';
+import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 
-interface DashboardLayoutProps {
-  section: Exclude<SectionName, 'landing'>;
-  children: ReactNode;
-}
+type AppSection = Exclude<SectionName, 'landing' | 'masuk' | 'daftar'>;
 
-const NAV_ITEMS: Array<{
-  id: Exclude<SectionName, 'landing'>;
+interface NavItem {
+  id: AppSection;
   label: string;
   icon: typeof LayoutDashboard;
-}> = [
-  { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
-  { id: 'peta', label: 'Peta Indonesia', icon: MapIcon },
-  { id: 'instansi', label: 'Instansi', icon: Building2 },
-  { id: 'peringkat', label: 'Peringkat', icon: BarChart2 },
-  { id: 'tender', label: 'Tender', icon: FileText },
-  { id: 'rup', label: 'Rencana RUP', icon: CalendarClock },
-  { id: 'realisasi', label: 'Realisasi', icon: Receipt },
-  { id: 'penyedia', label: 'Penyedia', icon: Users },
-  { id: 'forum', label: 'Forum', icon: MessageSquare },
-  { id: 'sumber', label: 'Sumber Data', icon: BookOpen },
+}
+
+const NAV_GROUPS: Array<{ label: string | null; items: NavItem[] }> = [
+  {
+    label: null,
+    items: [
+      { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
+      { id: 'peta', label: 'Peta', icon: MapIcon },
+    ],
+  },
+  {
+    label: 'Cari',
+    items: [
+      { id: 'instansi', label: 'Instansi', icon: Building2 },
+      { id: 'penyedia', label: 'Penyedia', icon: Users },
+    ],
+  },
+  {
+    label: 'Pengadaan',
+    items: [
+      { id: 'rup', label: 'Rencana (RUP)', icon: CalendarClock },
+      { id: 'tender', label: 'Tender', icon: FileText },
+      { id: 'realisasi', label: 'Realisasi', icon: Receipt },
+    ],
+  },
+  {
+    label: 'Lainnya',
+    items: [
+      { id: 'peringkat', label: 'Peringkat', icon: BarChart2 },
+      { id: 'forum', label: 'Forum', icon: MessageSquare },
+      { id: 'sumber', label: 'Sumber data', icon: BookOpen },
+    ],
+  },
 ];
 
-export function DashboardLayout({ section, children }: DashboardLayoutProps) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const { label: updateLabel } = useLatestDataUpdate();
-  const { user, openAuthModal, logout } = useAuth();
-  const [quickQuery, setQuickQuery] = useState('');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+function SidebarNav({ section, onNavigate }: { section: AppSection; onNavigate: (id: AppSection) => void }) {
+  return (
+    <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Menu utama">
+      {NAV_GROUPS.map((group, gi) => (
+        <div key={gi} className="space-y-0.5">
+          {group.label && (
+            <div className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/80">
+              {group.label}
+            </div>
+          )}
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors',
+                  active
+                    ? 'bg-accent font-medium text-foreground'
+                    : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground'
+                )}
+              >
+                <Icon className={cn('size-4 shrink-0', active && 'text-primary')} aria-hidden="true" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export function QuickSearch({ size = 'default' }: { size?: 'default' | 'lg' }) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
   const [results, setResults] = useState<Institution[]>([]);
   const [searching, setSearching] = useState(false);
-  const debounced = useDebouncedValue(quickQuery, 250);
+  const debounced = useDebouncedValue(query, 250);
   const boxRef = useRef<HTMLDivElement>(null);
+  const q = query.trim();
+  const isRupCode = /^\d{5,}$/.test(q);
+  const isOcid = q.startsWith('ocds-');
 
   useEffect(() => {
-    const q = debounced.trim();
-    if (!q || /^\d{6,}$/.test(q) || q.startsWith('ocds-')) {
+    const term = debounced.trim();
+    if (!term || /^\d{5,}$/.test(term) || term.startsWith('ocds-')) {
       setResults([]);
       setSearching(false);
       return;
     }
     let cancelled = false;
     setSearching(true);
-    getInstitutions({ q, limit: 6 })
-      .then((res) => {
-        if (!cancelled) {
-          setResults(res.data);
-          setSearching(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setResults([]);
-          setSearching(false);
-        }
-      });
+    getInstitutions({ q: term, limit: 6 })
+      .then((res) => !cancelled && setResults(res.data))
+      .catch(() => !cancelled && setResults([]))
+      .finally(() => !cancelled && setSearching(false));
     return () => {
       cancelled = true;
     };
   }, [debounced]);
 
   useEffect(() => {
-    const onClickOutside = (e: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
+    const onClick = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
+    document.addEventListener('mousedown', onClick);
+    return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
-  const handleQuickSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = quickQuery.trim();
-    if (!q) return;
-    setDropdownOpen(false);
-    if (/^\d{5,}$/.test(q)) {
-      navigateTo('rup', q);
-      setQuickQuery('');
-      return;
-    }
-    if (q.startsWith('ocds-')) {
-      navigateTo('tender', q);
-      setQuickQuery('');
-      return;
-    }
-    if (/^[KLDIPN]\d+$/i.test(q)) {
-      navigateTo('instansi', q.toUpperCase());
-      setQuickQuery('');
-      return;
-    }
-    if (results.length > 0) {
-      navigateTo('instansi', results[0].code);
-      setQuickQuery('');
-      return;
-    }
-    navigateTo('instansi', null, { q });
+  const go = (fn: () => void) => {
+    fn();
+    setQuery('');
+    setOpen(false);
   };
 
-  const handleNav = (id: SectionName) => {
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!q) return;
+    if (isRupCode) return go(() => navigateTo('rup', q));
+    if (isOcid) return go(() => navigateTo('tender', q));
+    if (/^[KLDIPN]\d+$/i.test(q)) return go(() => navigateTo('instansi', q.toUpperCase()));
+    if (results.length > 0) return go(() => navigateTo('instansi', results[0].code));
+    go(() => navigateTo('instansi', null, { q }));
+  };
+
+  return (
+    <div ref={boxRef} className={cn('relative w-full', size === 'lg' ? 'max-w-xl' : 'max-w-md')}>
+      <form onSubmit={submit}>
+        <Search
+          className={cn(
+            'pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground',
+            size === 'lg' ? 'left-4 size-5' : 'left-3 size-4'
+          )}
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={query}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          placeholder={size === 'lg' ? 'Cari kementerian, pemda, atau kode RUP…' : 'Cari instansi, kode RUP…'}
+          aria-label="Cari instansi, kode RUP, atau ID tender"
+          className={cn(
+            'w-full rounded-md border outline-none transition focus:border-ring focus:bg-background focus:ring-[3px] focus:ring-ring/40',
+            size === 'lg'
+              ? 'h-13 rounded-xl bg-background pr-4 pl-12 text-base shadow-sm'
+              : 'h-9 bg-muted/50 pr-3 pl-9 text-sm'
+          )}
+        />
+      </form>
+      {open && q.length > 0 && (
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 overflow-hidden rounded-lg border bg-popover text-left shadow-lg animate-fade-up">
+          {isRupCode || isOcid ? (
+            <button
+              type="button"
+              onClick={() => go(() => navigateTo(isRupCode ? 'rup' : 'tender', q))}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-sm hover:bg-accent"
+            >
+              <span className="truncate">
+                Buka {isRupCode ? 'paket RUP' : 'tender'} <span className="font-mono text-primary">{q}</span>
+              </span>
+              <kbd className="text-xs text-muted-foreground">Enter</kbd>
+            </button>
+          ) : searching ? (
+            <div className="space-y-2 px-3.5 py-3">
+              <div className="h-3.5 w-2/3 animate-pulse rounded bg-muted" />
+              <div className="h-3.5 w-1/2 animate-pulse rounded bg-muted" />
+            </div>
+          ) : results.length > 0 ? (
+            <ul className="py-1">
+              {results.map((inst) => (
+                <li key={inst.code}>
+                  <button
+                    type="button"
+                    onClick={() => go(() => navigateTo('instansi', inst.code))}
+                    className="flex w-full flex-col px-3.5 py-2 text-left hover:bg-accent"
+                  >
+                    <span className="truncate text-sm">{inst.name}</span>
+                    <span className="text-xs text-muted-foreground">{formatInstitutionKind(inst.kind)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="px-3.5 py-3 text-sm text-muted-foreground">Tidak ditemukan.</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AccountButton() {
+  const { user, loading, logout } = useAuth();
+  if (loading) return <div className="size-8 animate-pulse rounded-full bg-muted" />;
+  if (!user) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <Button variant="ghost" size="sm" onClick={() => goToAuth('masuk')}>
+          Masuk
+        </Button>
+        <Button size="sm" className="hidden sm:inline-flex" onClick={() => goToAuth('daftar')}>
+          Daftar
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-medium uppercase text-primary-foreground"
+          aria-label="Menu akun"
+        >
+          {user.name.slice(0, 1)}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="font-normal">
+          <div className="truncate text-sm font-medium">{user.name}</div>
+          <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => navigateTo('forum')}>
+          <MessageSquare />
+          Forum
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void logout()}>
+          <LogOut />
+          Keluar
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function DashboardLayout({ section, children }: { section: AppSection; children: ReactNode }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const nav = (id: AppSection) => {
     navigateTo(id);
     setMobileOpen(false);
   };
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col bg-white">
-      <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
-        <button
-          type="button"
-          onClick={() => handleNav('landing')}
-          className="flex items-center gap-2.5 text-left rounded-md"
-        >
-          <BrandMark />
-          <span className="text-[16px] font-bold tracking-tight text-slate-900">
-            PRISM
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden"
-          aria-label="Tutup menu navigasi"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Menu utama">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = section === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleNav(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                active
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${active ? 'text-blue-600' : 'text-slate-400'}`}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{item.label}</span>
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="border-t border-slate-200 p-4 space-y-3">
-        {user ? (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white uppercase">
-                {user.name.slice(0, 1)}
-              </span>
-              <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-slate-900">{user.name}</div>
-                <div className="truncate text-[11px] text-slate-500">{user.email}</div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              title="Keluar"
-              aria-label="Keluar dari akun"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              openAuthModal('login');
-            }}
-            className="flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <LogIn className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            Masuk / Daftar
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => handleNav('landing')}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-        >
-          <Home className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-          Kembali ke beranda
-        </button>
-        <div className="rounded-md bg-muted/60 border border-border p-3 text-xs text-muted-foreground leading-relaxed">
-          <div className="font-medium text-foreground tabular-nums">{updateLabel}</div>
-          <p className="mt-1">
-            Data publik pengadaan. Indikator hanya informasi awal, bukan tuduhan.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-slate-200">
-        {sidebarContent}
+    <div className="flex min-h-screen bg-page">
+      <aside className="hidden w-60 shrink-0 border-r bg-background lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+        <div className="flex h-14 items-center px-5">
+          <Brand onClick={() => navigateTo('landing')} />
+        </div>
+        <SidebarNav section={section} onNavigate={nav} />
       </aside>
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
-          <div
-            className="fixed inset-0 bg-slate-900/40"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full border-r border-slate-200 shadow-xl">
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent side="left" className="w-64 gap-0 p-0">
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          <div className="flex h-14 items-center px-5">
+            <Brand onClick={() => navigateTo('landing')} />
+          </div>
+          <SidebarNav section={section} onNavigate={nav} />
+        </SheetContent>
+      </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-          <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <button
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                className="rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-                aria-label="Buka menu navigasi"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-
-              <div ref={boxRef} className="relative flex-1 max-w-md">
-                <form onSubmit={handleQuickSubmit}>
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={quickQuery}
-                    onFocus={() => setDropdownOpen(true)}
-                    onChange={(e) => {
-                      setQuickQuery(e.target.value);
-                      setDropdownOpen(true);
-                    }}
-                    placeholder="Cari instansi, tender, atau RUP..."
-                    aria-label="Pencarian cepat instansi, tender, atau RUP"
-                    className="control-input w-full pl-9 pr-3"
-                  />
-                </form>
-
-                {dropdownOpen && quickQuery.trim().length > 0 && (
-                  <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
-                    {/^\d{5,}$/.test(quickQuery.trim()) ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigateTo('rup', quickQuery.trim());
-                          setQuickQuery('');
-                          setDropdownOpen(false);
-                        }}
-                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs hover:bg-blue-50"
-                      >
-                        <span className="font-medium text-slate-900">
-                          Buka detail paket RUP{' '}
-                          <span className="font-mono text-blue-700">{quickQuery.trim()}</span>
-                        </span>
-                        <span className="text-slate-400">Enter</span>
-                      </button>
-                    ) : quickQuery.trim().startsWith('ocds-') ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigateTo('tender', quickQuery.trim());
-                          setQuickQuery('');
-                          setDropdownOpen(false);
-                        }}
-                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs hover:bg-blue-50"
-                      >
-                        <span className="font-medium text-slate-900 truncate">
-                          Buka detail tender{' '}
-                          <span className="font-mono text-blue-700">{quickQuery.trim()}</span>
-                        </span>
-                        <span className="text-slate-400">Enter</span>
-                      </button>
-                    ) : searching ? (
-                      <div className="px-3.5 py-3 text-xs text-slate-500">Mencari instansi...</div>
-                    ) : results.length > 0 ? (
-                      <ul className="divide-y divide-slate-100">
-                        {results.map((inst) => (
-                          <li key={inst.code}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigateTo('instansi', inst.code);
-                                setQuickQuery('');
-                                setDropdownOpen(false);
-                              }}
-                              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-blue-50"
-                            >
-                              <div className="min-w-0">
-                                <div className="truncate text-xs font-medium text-slate-900">
-                                  {inst.name}
-                                </div>
-                                <div className="text-[11px] text-slate-500">
-                                  {formatInstitutionKind(inst.kind)}
-                                </div>
-                              </div>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <div className="px-3.5 py-3 text-xs text-slate-500">
-                        Instansi tidak ditemukan. Tekan Enter untuk mencari di daftar instansi.
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="shrink-0">
-              <ApiModeBadge />
+        <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
+          <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="lg:hidden"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Buka menu"
+            >
+              <Menu />
+            </Button>
+            <QuickSearch />
+            <div className="ml-auto">
+              <AccountButton />
             </div>
           </div>
         </header>
-
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px] w-full mx-auto">
-          {children}
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div key={section} className="animate-fade-up">
+            {children}
+          </div>
         </main>
       </div>
     </div>

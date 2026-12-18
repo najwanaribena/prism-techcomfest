@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import { ExternalLink, Info, Loader2, Search } from 'lucide-react';
-import { Button, Tag } from './ui';
+import { ExternalLink, Loader2, Search, ShoppingBag } from 'lucide-react';
+import { AboutData, Button, LongTaskLoader, Skeleton, Tag } from './ui';
+import { Checkbox } from './ui/checkbox';
+import { Input } from './ui/input';
 import {
   formatDateWib,
   formatNumber,
@@ -126,13 +128,7 @@ function useMarketplaceSearch(request: { keyword: string; nonce: number } | null
   return state;
 }
 
-export function MarketplaceCompare({
-  productName,
-  unitPrice,
-}: {
-  productName: string;
-  unitPrice: number;
-}) {
+export function MarketplaceCompare({ productName, unitPrice }: { productName: string; unitPrice: number }) {
   const [keyword, setKeyword] = useState(() => suggestMarketplaceKeyword(productName));
   // The panel opens on the user's "Bandingkan" click, so the first search starts right away.
   const [request, setRequest] = useState<{ keyword: string; nonce: number } | null>(() => {
@@ -178,162 +174,139 @@ export function MarketplaceCompare({
             belowShare: prices.filter((p) => p < unitPrice).length / prices.length,
           }
         : null;
-    return {
-      total: all.length,
-      hiddenUsed: flagged.filter((l) => l.used).length,
-      shown,
-      stats,
-      statsCount: prices.length,
-    };
+    return { total: all.length, hiddenUsed: flagged.filter((l) => l.used).length, shown, stats, statsCount: prices.length };
   }, [state, includeUsed, officialOnly, hideCheap, unitPrice]);
 
   return (
-    <div className="space-y-4 rounded-lg border border-blue-100 bg-blue-50/40 p-4">
-      <div>
-        <h3 className="text-sm font-semibold text-foreground">
-          Bandingkan dengan harga eceran Shopee (indikatif)
-        </h3>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Cari barang serupa di hasil pencarian publik Shopee, lalu lihat posisi harga satuan
-          pengadaan ({formatRupiah(unitPrice)}) terhadap sebaran harga listing.
-        </p>
-      </div>
-
-      <form onSubmit={onSubmit} className="flex flex-col gap-2 sm:flex-row">
-        <label className="sr-only" htmlFor={inputId}>
-          Kata kunci pencarian Shopee
+    <div className="space-y-4">
+      <form onSubmit={onSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <label className="shrink-0 text-sm font-medium" htmlFor={inputId}>
+          Cari di Shopee
         </label>
-        <input
+        <Input
           id={inputId}
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           maxLength={120}
-          className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm shadow-xs focus:outline-none focus:ring-2 focus:ring-ring"
-          placeholder="Kata kunci, mis. merek dan tipe barang"
+          className="flex-1 bg-background"
+          placeholder="Merek dan tipe barang"
         />
-        <Button
-          type="submit"
-          size="default"
-          disabled={state.kind === 'loading' || keyword.trim().length < 3}
-        >
-          {state.kind === 'loading' ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Search className="h-4 w-4" aria-hidden="true" />
-          )}
-          {state.kind === 'ready' || state.kind === 'failed' ? 'Cari ulang' : 'Cari di Shopee'}
+        <Button type="submit" variant="outline" disabled={state.kind === 'loading' || keyword.trim().length < 3}>
+          {state.kind === 'loading' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Search aria-hidden="true" />}
+          Cari
         </Button>
       </form>
-      <p className="text-[11px] text-muted-foreground">
-        Kata kunci diambil dari nama produk dan bisa diubah. Gunakan merek dan tipe agar hasilnya
-        sebanding.
-      </p>
 
-      {state.kind === 'loading' && (
-        <div className="flex items-center gap-2 rounded-md bg-background px-3 py-3 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          {state.status === 'running' ? 'Mengambil hasil pencarian Shopee' : 'Dalam antrean'}…
-          biasanya 20–40 detik.
-        </div>
-      )}
+      {state.kind === 'loading' && <SearchLoading status={state.status} keyword={request?.keyword ?? ''} />}
 
       {state.kind === 'failed' && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
-          {state.message}
-        </div>
+        <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">{state.message}</div>
       )}
 
       {state.kind === 'ready' && view && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-700">
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={hideCheap}
-                onChange={(e) => setHideCheap(e.target.checked)}
-              />
-              Sembunyikan listing di bawah 25% harga pengadaan (kemungkinan aksesori)
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={includeUsed}
-                onChange={(e) => setIncludeUsed(e.target.checked)}
-              />
-              Sertakan barang bekas/refurbished ({formatNumber(view.hiddenUsed)})
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={officialOnly}
-                onChange={(e) => setOfficialOnly(e.target.checked)}
-              />
-              Hanya toko resmi (Shopee Mall)
-            </label>
-          </div>
-
+        <div className="space-y-4 animate-fade-up">
           {view.stats ? (
             <ComparisonSummary unitPrice={unitPrice} stats={view.stats} />
           ) : (
-            <div className="rounded-md bg-background px-3 py-3 text-sm text-muted-foreground">
-              Listing pembanding yang lolos filter hanya {formatNumber(view.statsCount)} (minimal{' '}
-              {MIN_LISTINGS_FOR_STATS}
-              ), jadi statistik harga tidak ditampilkan. Coba kata kunci yang lebih umum atau ubah
-              filter.
+            <div className="rounded-lg bg-background px-4 py-3 text-sm text-muted-foreground">
+              Hanya {formatNumber(view.statsCount)} listing yang sebanding (minimal {MIN_LISTINGS_FOR_STATS}). Coba kata kunci
+              yang lebih umum.
             </div>
           )}
 
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
+            <CheckOption checked={hideCheap} onChange={setHideCheap} label="Sembunyikan aksesori murah" hint="Listing di bawah 25% harga pengadaan" />
+            <CheckOption checked={includeUsed} onChange={setIncludeUsed} label={`Termasuk bekas (${formatNumber(view.hiddenUsed)})`} />
+            <CheckOption checked={officialOnly} onChange={setOfficialOnly} label="Hanya Shopee Mall" />
+          </div>
+
           {view.shown.length > 0 && (
-            <div className="overflow-x-auto rounded-md border border-border bg-background">
-              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="px-3 py-2">Listing Shopee</th>
-                    <th className="px-3 py-2">Toko</th>
-                    <th className="px-3 py-2 text-right">Rating</th>
-                    <th className="px-3 py-2 text-right">Harga</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {(showAll ? view.shown : view.shown.slice(0, 10)).map((l) => (
-                    <ListingRow key={`${l.shop_id}-${l.item_id}`} listing={l} used={l.used} />
-                  ))}
-                </tbody>
-              </table>
-              {view.shown.length > 10 && (
-                <div className="border-t border-border px-3 py-2 text-center">
-                  <Button variant="link" size="sm" onClick={() => setShowAll((v) => !v)}>
-                    {showAll
-                      ? 'Tampilkan 10 teratas'
-                      : `Tampilkan semua (${formatNumber(view.shown.length)})`}
+            <div className="overflow-hidden rounded-lg border bg-background">
+              <ul className="divide-y">
+                {(showAll ? view.shown : view.shown.slice(0, 5)).map((l) => (
+                  <ListingRow key={`${l.shop_id}-${l.item_id}`} listing={l} used={l.used} />
+                ))}
+              </ul>
+              {view.shown.length > 5 && (
+                <div className="border-t px-4 py-2">
+                  <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>
+                    {showAll ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${formatNumber(view.shown.length)})`}
                   </Button>
                 </div>
               )}
             </div>
           )}
 
-          <div className="flex gap-2 rounded-md bg-background px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <AboutData title="Catatan perbandingan">
             <p>
-              Sumber pembanding: {state.data.source.note} Kata kunci “{state.data.keyword}”, diambil{' '}
-              {formatDateWib(state.data.fetched_at, true)}; {formatNumber(view.total)} listing
-              dibaca.{' '}
-              <a
-                href={state.data.source.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-              >
-                Buka pencarian di Shopee
+              Kata kunci “{state.data.keyword}”, diambil {formatDateWib(state.data.fetched_at, true)}; {formatNumber(view.total)}{' '}
+              listing dibaca.{' '}
+              <a href={state.data.source.url} target="_blank" rel="noopener noreferrer" className="underline">
+                Buka di Shopee
               </a>
-              . Harga eceran saat ini, bukan harga pada saat pesanan dibuat; belum termasuk ongkir,
-              voucher, pemasangan, garansi, atau pajak yang mungkin melekat pada harga pengadaan.
-              Spesifikasi, kondisi, dan jumlah bisa berbeda. Listing iklan tidak dihitung dalam
-              statistik. Perbandingan ini indikatif dan bukan penilaian kewajaran harga.
+              .
             </p>
-          </div>
+            <p>
+              Harga eceran saat ini, bukan saat pesanan dibuat; belum termasuk ongkir, pemasangan, garansi, atau pajak. Spesifikasi
+              bisa berbeda dan iklan tidak dihitung. Perbandingan ini indikatif, bukan penilaian kewajaran harga.
+            </p>
+          </AboutData>
         </div>
       )}
+    </div>
+  );
+}
+
+function CheckOption({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
+  const id = useId();
+  return (
+    <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-2" title={hint}>
+      <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(v === true)} />
+      {label}
+    </label>
+  );
+}
+
+function SearchLoading({ status, keyword }: { status: 'queued' | 'running'; keyword: string }) {
+  // The scraper only reports queued/running; the last step is local and quick.
+  const active = status === 'queued' ? 1 : 2;
+  return (
+    <div className="space-y-3">
+      <LongTaskLoader
+        title={`Mencari “${keyword}” di Shopee`}
+        from="Shopee"
+        fromIcon={<ShoppingBag className="size-5" />}
+        steps={[
+          { label: 'Mengirim pencarian' },
+          { label: 'Menunggu giliran' },
+          { label: 'Membaca hasil pencarian', detail: 'Biasanya 20–40 detik' },
+          { label: 'Menghitung perbandingan harga' },
+        ]}
+        activeStep={active}
+        progress={null}
+        className="bg-background"
+      />
+      <div className="overflow-hidden rounded-lg border bg-background" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center justify-between gap-4 border-b px-4 py-3 last:border-b-0">
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-3.5" style={{ width: `${68 - i * 12}%` }} />
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <Skeleton className="h-4 w-20" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -343,128 +316,95 @@ function ComparisonSummary({
   stats,
 }: {
   unitPrice: number;
-  stats: {
-    n: number;
-    min: number;
-    p25: number;
-    median: number;
-    p75: number;
-    max: number;
-    belowShare: number;
-  };
+  stats: { n: number; min: number; p25: number; median: number; p75: number; max: number; belowShare: number };
 }) {
   const diff = ((unitPrice - stats.median) / stats.median) * 100;
   const lo = Math.min(stats.min, unitPrice);
   const hi = Math.max(stats.max, unitPrice);
   const pos = (v: number) => (hi === lo ? 50 : ((v - lo) / (hi - lo)) * 100);
+  const near = Math.abs(diff) < 5;
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat
-          label="Harga satuan pengadaan"
-          value={formatRupiah(unitPrice)}
-          hint="Harga transaksi pesanan ini"
-        />
-        <Stat
-          label="Median harga eceran"
-          value={formatRupiah(stats.median)}
-          hint={`${formatNumber(stats.n)} listing Shopee`}
-        />
-        <Stat
-          label="Rentang tengah (P25–P75)"
-          value={`${formatRupiah(stats.p25)} – ${formatRupiah(stats.p75)}`}
-          hint={`Min ${formatRupiah(stats.min)} · Maks ${formatRupiah(stats.max)}`}
-        />
-        <Stat
-          label="Selisih terhadap median"
-          value={formatSignedPercent(diff)}
-          hint={`${formatNumber(Math.round(stats.belowShare * 100))}% listing lebih murah dari harga pengadaan`}
-        />
-      </div>
-      <div className="rounded-md bg-background px-4 pb-3 pt-4">
-        <div className="relative h-2 rounded-full bg-slate-200" aria-hidden="true">
+    <div className="rounded-lg border bg-background p-4">
+      <p className="text-[15px]">
+        Harga pengadaan <span className="font-semibold tabular-nums">{formatRupiah(unitPrice)}</span>{' '}
+        {near ? (
+          <>setara median Shopee</>
+        ) : (
+          <>
+            <span className={diff > 0 ? 'font-semibold text-[#c2410c]' : 'font-semibold text-emerald-700'}>
+              {formatSignedPercent(diff)}
+            </span>{' '}
+            {diff > 0 ? 'di atas' : 'di bawah'} median Shopee
+          </>
+        )}{' '}
+        <span className="tabular-nums">({formatRupiah(stats.median)})</span>.
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Dari {formatNumber(stats.n)} listing sebanding; {formatNumber(Math.round(stats.belowShare * 100))}% lebih murah dari harga
+        pengadaan.
+      </p>
+
+      {/* Price range: IQR band, median tick, procurement price marker */}
+      <div className="mt-6 mb-1 px-1">
+        <div className="relative h-2 rounded-full bg-muted">
           <div
-            className="absolute top-0 h-2 rounded-full bg-blue-300"
-            style={{
-              left: `${pos(stats.p25)}%`,
-              width: `${Math.max(pos(stats.p75) - pos(stats.p25), 0.5)}%`,
-            }}
+            className="absolute top-0 h-2 rounded-full bg-[#9dc8f7]"
+            style={{ left: `${pos(stats.p25)}%`, width: `${Math.max(pos(stats.p75) - pos(stats.p25), 0.5)}%` }}
           />
+          <div className="absolute -top-1 h-4 w-0.5 rounded bg-[#1757ac]" style={{ left: `${pos(stats.median)}%` }} />
           <div
-            className="absolute -top-1 h-4 w-0.5 bg-blue-700"
-            style={{ left: `${pos(stats.median)}%` }}
-          />
-          <div
-            className="absolute -top-1.5 h-5 w-1.5 -translate-x-1/2 rounded-sm bg-amber-500 ring-2 ring-white"
+            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#f47230] shadow"
             style={{ left: `${pos(unitPrice)}%` }}
           />
+          <div
+            className="absolute -top-6 -translate-x-1/2 text-[11px] font-medium whitespace-nowrap text-[#c2410c]"
+            style={{ left: `${Math.min(Math.max(pos(unitPrice), 8), 92)}%` }}
+          >
+            Pengadaan
+          </div>
         </div>
-        <div className="mt-2 flex justify-between text-[11px] tabular-nums text-muted-foreground">
+        <div className="mt-2 flex justify-between text-[11px] text-muted-foreground tabular-nums">
           <span>{formatRupiah(lo)}</span>
           <span>{formatRupiah(hi)}</span>
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2 w-3 rounded-sm bg-blue-300" /> P25–P75 listing
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-3 w-0.5 bg-blue-700" /> Median
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-3 w-1.5 rounded-sm bg-amber-500" /> Harga satuan
-            pengadaan
-          </span>
-        </div>
       </div>
-    </div>
-  );
-}
-
-function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <div className="rounded-md bg-background px-3 py-2.5">
-      <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{value}</div>
-      <div className="mt-0.5 text-[11px] text-muted-foreground">{hint}</div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-3 rounded-sm bg-[#9dc8f7]" /> Separuh listing di tengah
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-0.5 bg-[#1757ac]" /> Median
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2.5 rounded-full bg-[#f47230]" /> Harga pengadaan
+        </span>
+      </div>
     </div>
   );
 }
 
 function ListingRow({ listing: l, used }: { listing: MarketplaceListing; used: boolean }) {
-  const hasRange = l.price_min !== null && l.price_max !== null && l.price_max > l.price_min;
   return (
-    <tr className="align-top">
-      <td className="px-3 py-2">
+    <li className="flex items-start justify-between gap-4 px-4 py-3">
+      <div className="min-w-0">
         <a
           href={l.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-start gap-1 text-slate-900 hover:text-primary hover:underline"
+          className="inline-flex items-start gap-1 text-sm hover:text-primary hover:underline"
         >
-          <span className="line-clamp-2">{l.name}</span>
-          <ExternalLink className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="line-clamp-1">{l.name}</span>
+          <ExternalLink className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
         </a>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {l.is_official_shop && <Tag tone="blue">Shopee Mall</Tag>}
-          {used && <Tag tone="amber">Bekas/refurbished</Tag>}
+        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="truncate">{l.shop_name ?? '-'}</span>
+          {l.rating !== null && <span>★ {l.rating.toString().replace('.', ',')}</span>}
+          {l.is_official_shop && <Tag tone="blue">Mall</Tag>}
+          {used && <Tag tone="amber">Bekas</Tag>}
           {l.is_ad && <Tag>Iklan</Tag>}
         </div>
-      </td>
-      <td className="px-3 py-2 text-xs text-slate-600">
-        {l.shop_name ?? '-'}
-        {l.shop_location && <div className="text-slate-500">{l.shop_location}</div>}
-      </td>
-      <td className="px-3 py-2 text-right text-xs tabular-nums text-slate-600">
-        {l.rating !== null ? `★ ${l.rating.toString().replace('.', ',')}` : '-'}
-      </td>
-      <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
-        {formatRupiah(l.price)}
-        {hasRange && (
-          <div className="text-[11px] font-normal text-slate-500">
-            {formatRupiah(l.price_min)} – {formatRupiah(l.price_max)}
-          </div>
-        )}
-      </td>
-    </tr>
+      </div>
+      <div className="shrink-0 text-right text-sm font-medium tabular-nums">{formatRupiah(l.price)}</div>
+    </li>
   );
 }

@@ -3,7 +3,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { parseHashRoute, type ParsedRoute } from './services/router';
 import { DashboardLayout } from './components/DashboardLayout';
-import { SkeletonRows } from './components/ui';
+import { PageSkeleton } from './components/ui';
 
 const LandingPage = lazy(() =>
   import('./views/LandingPage').then((m) => ({ default: m.LandingPage }))
@@ -35,24 +35,15 @@ const SuppliersPage = lazy(() =>
 const ForumPage = lazy(() =>
   import('./views/ForumPage').then((m) => ({ default: m.ForumPage }))
 );
+const AuthPage = lazy(() =>
+  import('./views/AuthPage').then((m) => ({ default: m.AuthPage }))
+);
 const SourcesPage = lazy(() =>
   import('./views/SourcesPage').then((m) => ({ default: m.SourcesPage }))
 );
 
-function PageLoadingFallback() {
-  return (
-    <div className="panel" aria-busy="true" aria-label="Memuat halaman">
-      <SkeletonRows rows={5} />
-    </div>
-  );
-}
-
 function LandingLoadingFallback() {
-  return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-      <div className="text-sm text-slate-500">Memuat PRISM...</div>
-    </div>
-  );
+  return <div className="min-h-screen bg-background" aria-busy="true" />;
 }
 
 export default function App() {
@@ -64,6 +55,14 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  if (route.section === 'masuk' || route.section === 'daftar') {
+    return (
+      <Suspense fallback={<LandingLoadingFallback />}>
+        <AuthPage mode={route.section} params={route.params} />
+      </Suspense>
+    );
+  }
+
   if (route.section === 'landing') {
     return (
       <Suspense fallback={<LandingLoadingFallback />}>
@@ -74,7 +73,7 @@ export default function App() {
 
   return (
     <DashboardLayout section={route.section}>
-      <Suspense fallback={<PageLoadingFallback />}>
+      <Suspense fallback={<PageSkeleton />}>
         {route.section === 'dashboard' && <OverviewPage />}
         {route.section === 'peta' && <MapPage />}
         {route.section === 'instansi' && (

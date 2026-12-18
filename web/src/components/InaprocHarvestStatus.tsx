@@ -8,9 +8,13 @@ import {
 } from '../services/apiClient';
 import { formatNumber, formatRupiah, sumberTransaksiTone } from '../services/formatters';
 import type { HarvestRequest } from '../types/api';
-import { Button, Tag } from './ui';
+import { Button, SkeletonRows, Tag } from './ui';
+import { Progress } from './ui/progress';
 
-const POLL_MS = 3000;
+/** Poll quickly at first (most requests finish within a second or two), then back off. */
+const POLL_STEPS_MS = [300, 400, 500, 750, 1000, 1500];
+const pollDelay = (n: number) => POLL_STEPS_MS[Math.min(n, POLL_STEPS_MS.length - 1)];
+const POLL_ERROR_MS = 3000;
 
 export type HarvestState =
   | { kind: 'idle' }
@@ -64,13 +68,13 @@ export function useHarvestRequest(
       return false;
     };
 
-    const poll = async (id: number) => {
+    const poll = async (id: number, n: number) => {
       try {
         const res = await getHarvestRequest(id);
         if (cancelled) return;
-        if (!settle(res.data)) timer = setTimeout(() => void poll(id), POLL_MS);
+        if (!settle(res.data)) timer = setTimeout(() => void poll(id, n + 1), pollDelay(n + 1));
       } catch {
-        if (!cancelled) timer = setTimeout(() => void poll(id), POLL_MS * 2);
+        if (!cancelled) timer = setTimeout(() => void poll(id, n + 1), POLL_ERROR_MS);
       }
     };
 
@@ -80,7 +84,7 @@ export function useHarvestRequest(
         if (cancelled) return;
         if (!settle(res.data) && res.data.id !== null) {
           const id = res.data.id;
-          timer = setTimeout(() => void poll(id), POLL_MS);
+          timer = setTimeout(() => void poll(id, 0), pollDelay(0));
         }
       } catch (err) {
         if (cancelled) return;
@@ -107,25 +111,29 @@ export function useHarvestRequest(
   return { state, retry: () => setAttempt((n) => n + 1) };
 }
 
-/** Loading / progress / provisional preview while missing INAPROC data is fetched on demand. */
+/**
+ * Plain loading state while missing INAPROC data is fetched on demand: one status line and a
+ * skeleton. A whole-institution table can take longer, so it also shows row progress and the
+ * provisional first page as soon as the harvester has it.
+ */
 export function HarvestStatusPanel({
   state,
   onRetry,
-  what,
+  kind = 'scope',
 }: {
   state: HarvestState;
   onRetry: () => void;
-  /** e.g. "tabel realisasi instansi ini" or "rincian paket ini" */
-  what: string;
+  /** scope = a whole institution table; detail = one package's detail page. */
+  kind?: 'scope' | 'detail';
 }) {
   if (state.kind === 'idle' || state.kind === 'done' || state.kind === 'unavailable') return null;
 
   if (state.kind === 'failed') {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <span>{state.message}</span>
         <Button size="sm" variant="outline" onClick={onRetry}>
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <RefreshCw aria-hidden="true" />
           Coba lagi
         </Button>
       </div>
@@ -134,81 +142,51 @@ export function HarvestStatusPanel({
 
   const request = state.kind === 'waiting' ? state.request : null;
   const progress = request?.progress ?? null;
-  const share =
-    progress && progress.rows_total ? Math.min(progress.rows_captured / progress.rows_total, 1) : null;
-  let line = 'Meminta data ke INAPROC…';
-  if (request?.status === 'queued') {
-    line =
-      request.queue_position && request.queue_position > 1
-        ? `Masuk antrean pengambilan data (posisi ${formatNumber(request.queue_position)}).`
-        : 'Masuk antrean pengambilan data, segera diproses.';
-  } else if (request?.status === 'running') {
-    line = progress
-      ? progress.rows_total
-        ? `Mengambil ${formatNumber(progress.rows_captured)} dari ${formatNumber(progress.rows_total)} baris (halaman ${formatNumber(progress.pages)}).`
-        : `Mengambil halaman ${formatNumber(progress.pages)}…`
-      : 'Sedang mengambil data dari INAPROC…';
-  }
+  const share = progress && progress.rows_total ? Math.min(progress.rows_captured / progress.rows_total, 1) : null;
+  const queued = request?.status === 'queued' && (request.queue_position ?? 0) > 1;
+
+  let label = kind === 'scope' ? 'Memuat data realisasi dari INAPROC' : 'Memuat rincian paket dari INAPROC';
+  if (queued) label = `Menunggu antrean (posisi ${formatNumber(request!.queue_position!)})`;
+  else if (kind === 'scope' && progress?.rows_total)
+    label = `Memuat ${formatNumber(progress.rows_captured)} dari ${formatNumber(progress.rows_total)} baris dari INAPROC`;
+
+  const preview = kind === 'scope' ? (request?.preview ?? []) : [];
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-md border border-blue-100 bg-blue-50/60 px-4 py-3" role="status" aria-live="polite">
-        <div className="flex items-center gap-2 text-sm font-medium text-blue-900">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          {line}
-        </div>
-        {share !== null && (
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-blue-100" aria-hidden="true">
-            <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${Math.max(share * 100, 2)}%` }} />
-          </div>
-        )}
-        <p className="mt-2 text-xs text-blue-900/70">
-          Data {what} belum ada di PRISM, jadi sedang diambil langsung dari dashboard publik
-          data.inaproc.id. Bagian ini otomatis terisi begitu selesai; halaman lain tetap bisa dipakai.
-        </p>
+    <div className="overflow-hidden rounded-xl border bg-card shadow-xs" aria-busy="true">
+      <div className="flex items-center gap-2.5 px-5 py-3.5 text-sm text-muted-foreground" role="status" aria-live="polite">
+        <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+        <span className="tabular-nums">{label}…</span>
       </div>
+      {kind === 'scope' && share !== null && <Progress value={share * 100} className="h-1 rounded-none" />}
 
-      {request?.preview && request.preview.length > 0 && (
-        <div className="overflow-hidden rounded-md border border-border">
-          <div className="border-b border-border bg-amber-50 px-4 py-2 text-xs text-amber-900">
-            <span className="font-semibold">Pratinjau sementara:</span> {formatNumber(request.preview.length)}{' '}
-            baris pertama yang sudah terambil
-            {progress?.rows_total ? ` dari ${formatNumber(progress.rows_total)}` : ''}. Belum lengkap dan
-            belum divalidasi; ringkasan dan angka total muncul setelah seluruh tabel selesai diambil.
+      {preview.length > 0 ? (
+        <div className="border-t">
+          <div className="px-5 pt-3 pb-1 text-xs text-muted-foreground">
+            Pratinjau {formatNumber(preview.length)} baris pertama · belum lengkap
           </div>
-          <div className="max-h-96 overflow-auto">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-              <thead className="sticky top-0 bg-slate-50">
-                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
-                  <th className="px-4 py-2">Paket</th>
-                  <th className="px-4 py-2">Sumber transaksi</th>
-                  <th className="px-4 py-2">Penyedia</th>
-                  <th className="whitespace-nowrap px-4 py-2 text-right">Nilai tercatat</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {request.preview.map((r, i) => (
-                  <tr key={`${r.kode_paket ?? ''}-${i}`}>
-                    <td className="px-4 py-2">
-                      <div className="line-clamp-2 text-slate-900">{r.nama_paket ?? '-'}</div>
-                      <div className="text-[11px] text-slate-500">{r.nama_satuan_kerja ?? ''}</div>
-                    </td>
-                    <td className="px-4 py-2">
-                      {r.sumber_transaksi ? (
-                        <Tag tone={sumberTransaksiTone(r.sumber_transaksi)}>{r.sumber_transaksi}</Tag>
-                      ) : (
-                        '-'
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-xs text-slate-600">{r.nama_penyedia ?? '-'}</td>
-                    <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
-                      {typeof r.total_nilai === 'number' ? formatRupiah(r.total_nilai) : '-'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="max-h-80 divide-y overflow-auto">
+            {preview.map((r, i) => (
+              <li key={`${r.kode_paket ?? ''}-${i}`} className="flex items-center justify-between gap-4 px-5 py-2.5 text-sm">
+                <div className="min-w-0">
+                  <div className="line-clamp-1">{r.nama_paket ?? '-'}</div>
+                  <div className="line-clamp-1 text-xs text-muted-foreground">{r.nama_penyedia ?? ''}</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  {r.sumber_transaksi && (
+                    <Tag tone={sumberTransaksiTone(r.sumber_transaksi)} className="hidden sm:inline-flex">
+                      {r.sumber_transaksi}
+                    </Tag>
+                  )}
+                  <span className="tabular-nums">{typeof r.total_nilai === 'number' ? formatRupiah(r.total_nilai) : '-'}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <div className="border-t">
+          <SkeletonRows rows={kind === 'scope' ? 5 : 3} />
         </div>
       )}
     </div>

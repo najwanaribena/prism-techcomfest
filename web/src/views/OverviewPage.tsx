@@ -1,312 +1,217 @@
 import { useMemo, useState } from 'react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { getRupList, getYearlyTenderStats } from '../services/apiClient';
+import { ArrowRight } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { getRealizationCoverage, getRupList, getYearlyTenderStats } from '../services/apiClient';
 import { useApiQuery } from '../hooks/useApi';
-import {
-  formatCompactRupiah,
-  formatNumber,
-  parseSumberDana,
-} from '../services/formatters';
+import { formatCompactRupiah, formatNumber } from '../services/formatters';
 import { navigateTo } from '../services/router';
 import {
-  DataNotes,
+  AboutData,
+  Button,
+  ChartSkeleton,
   ErrorPanel,
   OcdsAttribution,
+  PageHeader,
   RupCoverageStrip,
+  Section,
   SkeletonRows,
-  Tag,
+  Stat,
+  StatGrid,
 } from '../components/ui';
+import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group';
+import { ChartLegend, ChartTooltip, GRID_STROKE, SERIES, axisProps } from '../components/charts';
+
+const CATEGORIES = [
+  { key: 'works', label: 'Konstruksi', color: SERIES[0] },
+  { key: 'goods', label: 'Barang', color: SERIES[1] },
+  { key: 'services', label: 'Jasa', color: SERIES[2] },
+] as const;
 
 export function OverviewPage() {
   const [metric, setMetric] = useState<'award' | 'tenders'>('award');
-  const [include2024, setInclude2024] = useState(false);
-
   const statsQuery = useApiQuery(() => getYearlyTenderStats(), []);
-  const rupQuery = useApiQuery(() => getRupList({ sort: 'newest', limit: 6 }), []);
+  const rupQuery = useApiQuery(() => getRupList({ sort: 'newest', limit: 5 }), []);
+  const realQuery = useApiQuery(() => getRealizationCoverage(), []);
 
-  const { chartData, totalTenders, totalAward, totalWithBuyer } = useMemo(() => {
+  const { chartData, totalTenders, totalAward } = useMemo(() => {
     const rows = statsQuery.data?.data ?? [];
-    const maxYear = include2024 ? 2024 : 2023;
-    const byYear = new Map<
-      number,
-      {
-        year: number;
-        label: string;
-        goods: number;
-        works: number;
-        services: number;
-        total: number;
-      }
-    >();
-    let tenders2014_23 = 0;
-    let award2014_23 = 0;
-    let buyer2014_23 = 0;
-
+    const byYear = new Map<number, { year: string; works: number; goods: number; services: number }>();
+    let tenders = 0;
+    let award = 0;
     for (const r of rows) {
-      if (r.year >= 2014 && r.year <= 2023) {
-        tenders2014_23 += r.tenders;
-        award2014_23 += r.award_value ?? 0;
-        buyer2014_23 += r.tenders_with_buyer ?? 0;
-      }
-      if (r.year < 2014 || r.year > maxYear) continue;
-      const label =
-        r.year === 2020 ? '2020*' : r.year === 2024 ? '2024†' : String(r.year);
-      const curr = byYear.get(r.year) ?? {
-        year: r.year,
-        label,
-        goods: 0,
-        works: 0,
-        services: 0,
-        total: 0,
-      };
-      const val = metric === 'award' ? (r.award_value ?? 0) : r.tenders;
-      if (r.main_category === 'goods') curr.goods += val;
-      else if (r.main_category === 'works') curr.works += val;
-      else curr.services += val;
-      curr.total += val;
-      byYear.set(r.year, curr);
+      if (r.year < 2014 || r.year > 2023) continue;
+      tenders += r.tenders;
+      award += r.award_value ?? 0;
+      const cur = byYear.get(r.year) ?? { year: String(r.year), works: 0, goods: 0, services: 0 };
+      const v = metric === 'award' ? (r.award_value ?? 0) : r.tenders;
+      if (r.main_category === 'works') cur.works += v;
+      else if (r.main_category === 'goods') cur.goods += v;
+      else cur.services += v;
+      byYear.set(r.year, cur);
     }
-
     return {
-      chartData: Array.from(byYear.values()).sort((a, b) => a.year - b.year),
-      totalTenders: tenders2014_23,
-      totalAward: award2014_23,
-      totalWithBuyer: buyer2014_23,
+      chartData: [...byYear.values()].sort((a, b) => a.year.localeCompare(b.year)),
+      totalTenders: tenders,
+      totalAward: award,
     };
-  }, [statsQuery.data, metric, include2024]);
+  }, [statsQuery.data, metric]);
 
-  const cov2026 = rupQuery.data?.coverage.find((c) => c.tahun_anggaran === 2026);
-  const cov2027 = rupQuery.data?.coverage.find((c) => c.tahun_anggaran === 2027);
-  const buyerShare =
-    totalTenders > 0 ? ((totalWithBuyer / totalTenders) * 100).toFixed(1).replace('.', ',') : '-';
+  const rupStored = (rupQuery.data?.coverage ?? []).reduce((a, c) => a + c.packages_stored, 0);
+  const fmt = (v: number) => (metric === 'award' ? formatCompactRupiah(v) : `${formatNumber(v)} tender`);
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold tracking-tight text-foreground">Ringkasan</h1>
+      <PageHeader title="Ringkasan" description="Gambaran singkat data pengadaan yang ada di PRISM." />
 
-      {/* 4 strictly separated KPIs (never summing pagu + award) */}
-      <dl className="panel grid grid-cols-1 divide-y divide-border overflow-hidden sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-        <div className="p-5 sm:border-b sm:border-r lg:border-b-0 border-border">
-          <dt className="text-xs font-medium text-muted-foreground">Tender 2014-2023 (OCDS ICW)</dt>
-          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-foreground tabular-nums">
-            {statsQuery.loading ? '...' : formatNumber(totalTenders)}
-          </dd>
-          <dd className="mt-1 text-xs text-muted-foreground tabular-nums">
-            {buyerShare}% tercatat instansi pembelinya
-          </dd>
-        </div>
-        <div className="p-5 sm:border-b lg:border-b-0 lg:border-r border-border">
-          <dt className="text-xs font-medium text-muted-foreground">
-            Nilai penetapan pemenang (2014-2023)
-          </dt>
-          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-blue-700 tabular-nums">
-            {statsQuery.loading ? '...' : formatCompactRupiah(totalAward)}
-          </dd>
-          <dd className="mt-1 text-xs text-muted-foreground">Bukan nilai kontrak atau pembayaran</dd>
-        </div>
-        <div className="p-5 sm:border-r border-border">
-          <dt className="text-xs font-medium text-muted-foreground">RUP tersimpan TA 2026 (SiRUP)</dt>
-          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-foreground tabular-nums">
-            {cov2026 ? formatNumber(cov2026.packages_stored) : '-'}
-          </dd>
-          <dd className="mt-1 text-xs text-muted-foreground tabular-nums">
-            {cov2026?.source_total
-              ? `Dari ${formatNumber(cov2026.source_total)} paket di SiRUP`
-              : 'Cakupan parsial'}
-          </dd>
-        </div>
-        <div className="p-5">
-          <dt className="text-xs font-medium text-muted-foreground">RUP tersimpan TA 2027 (SiRUP)</dt>
-          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-foreground tabular-nums">
-            {cov2027 ? formatNumber(cov2027.packages_stored) : '-'}
-          </dd>
-          <dd className="mt-1 text-xs text-muted-foreground tabular-nums">
-            {cov2027?.source_total
-              ? `Dari ${formatNumber(cov2027.source_total)} paket di SiRUP`
-              : 'Cakupan parsial'}
-          </dd>
-        </div>
-      </dl>
+      <StatGrid>
+        <Stat
+          label="Tender 2014–2023"
+          value={formatNumber(totalTenders)}
+          loading={statsQuery.loading}
+          info="Tender dan pemenangnya dari data OCDS Indonesia (ICW). Data per paket berakhir di 2023."
+        />
+        <Stat
+          label="Nilai pemenang"
+          value={formatCompactRupiah(totalAward)}
+          tone="primary"
+          loading={statsQuery.loading}
+          hint="2014–2023"
+          info="Nilai penetapan pemenang tender. Bukan nilai kontrak atau pembayaran."
+        />
+        <Stat
+          label="Paket rencana (RUP)"
+          value={formatNumber(rupStored)}
+          loading={rupQuery.loading}
+          hint="TA 2026–2027"
+          info="Paket RUP dari SiRUP yang sudah tersimpan di PRISM. Cakupannya parsial; lihat halaman RUP."
+        />
+        <Stat
+          label="Realisasi tercatat"
+          value={formatCompactRupiah(realQuery.data?.totals.total_nilai ?? null)}
+          loading={realQuery.loading}
+          hint={realQuery.data ? `${formatNumber(realQuery.data.totals.institutions)} instansi · 2025` : undefined}
+          info="Nilai pesanan yang tercatat di dashboard INAPROC untuk instansi yang sudah dimuat."
+        />
+      </StatGrid>
 
-      {/* Stacked bar chart: national yearly trends */}
-      <section className="panel p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-foreground">
-              Tren tender per kategori (2014-{include2024 ? '2024' : '2023'})
-            </h2>
-            <p className="text-xs text-slate-500">
-              Satuan: {metric === 'award' ? 'rupiah penuh (nilai penetapan pemenang)' : 'jumlah tender'} ·
-              Sumber: OCDS ICW / opentender.net (ODbL 1.0)
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 select-none">
-              <input
-                type="checkbox"
-                checked={include2024}
-                onChange={(e) => setInclude2024(e.target.checked)}
-                className="rounded border-slate-300 text-blue-600"
-              />
-              Sertakan 2024 (tidak lengkap)
-            </label>
-            <div className="inline-flex rounded-md border border-slate-300 bg-white p-0.5">
-              <button
-                type="button"
-                onClick={() => setMetric('award')}
-                className={`rounded px-2.5 py-1 text-xs font-medium ${
-                  metric === 'award' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Nilai (Rp)
-              </button>
-              <button
-                type="button"
-                onClick={() => setMetric('tenders')}
-                className={`rounded px-2.5 py-1 text-xs font-medium ${
-                  metric === 'tenders' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Jumlah Tender
-              </button>
-            </div>
-          </div>
-        </div>
-
+      <Section
+        title="Tender per tahun"
+        description={metric === 'award' ? 'Nilai pemenang, rupiah' : 'Jumlah tender'}
+        action={
+          <ToggleGroup
+            type="single"
+            size="sm"
+            variant="outline"
+            value={metric}
+            onValueChange={(v) => v && setMetric(v as 'award' | 'tenders')}
+          >
+            <ToggleGroupItem value="award" className="px-3 text-xs">
+              Nilai
+            </ToggleGroupItem>
+            <ToggleGroupItem value="tenders" className="px-3 text-xs">
+              Jumlah
+            </ToggleGroupItem>
+          </ToggleGroup>
+        }
+        bodyClassName="px-5 pb-5 space-y-4"
+      >
         {statsQuery.error ? (
           <ErrorPanel error={statsQuery.error} onRetry={statsQuery.reload} />
+        ) : statsQuery.loading ? (
+          <ChartSkeleton height={280} />
         ) : (
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 12, fill: '#475569' }}
-                  axisLine={{ stroke: '#E2E8F0' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tickFormatter={(v: number) =>
-                    metric === 'award'
-                      ? `${(v / 1_000_000_000_000).toFixed(0)} T`
-                      : `${(v / 1_000).toFixed(0)} rb`
-                  }
-                  tick={{ fontSize: 12, fill: '#64748B' }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={54}
-                />
-                <Tooltip
-                  formatter={(v: number, name: string) => [
-                    metric === 'award' ? formatCompactRupiah(v) : `${formatNumber(v)} tender`,
-                    name,
-                  ]}
-                  contentStyle={{ borderRadius: 8, border: '1px solid #E2E8F0', fontSize: 12 }}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="works" name="Konstruksi" stackId="a" fill="#2563EB" isAnimationActive={false} />
-                <Bar dataKey="goods" name="Barang" stackId="a" fill="#0284C7" isAnimationActive={false} />
-                <Bar
-                  dataKey="services"
-                  name="Jasa"
-                  stackId="a"
-                  fill="#0D9488"
-                  radius={[4, 4, 0, 0]}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <>
+            <ChartLegend items={CATEGORIES.map((c) => ({ label: c.label, color: c.color }))} />
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }} barCategoryGap="28%">
+                  <CartesianGrid vertical={false} stroke={GRID_STROKE} />
+                  <XAxis dataKey="year" {...axisProps} />
+                  <YAxis
+                    {...axisProps}
+                    width={48}
+                    tickFormatter={(v: number) =>
+                      metric === 'award' ? `${Math.round(v / 1e12)} T` : `${Math.round(v / 1000)} rb`
+                    }
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(0,0,0,0.04)' }}
+                    content={<ChartTooltip format={fmt} title={(l) => `Tahun ${l}`} total />}
+                  />
+                  {CATEGORIES.map((c, i) => (
+                    <Bar
+                      key={c.key}
+                      dataKey={c.key}
+                      name={c.label}
+                      stackId="a"
+                      fill={c.color}
+                      stroke="#fff"
+                      strokeWidth={1}
+                      radius={i === CATEGORIES.length - 1 ? [4, 4, 0, 0] : 0}
+                      isAnimationActive={false}
+                    />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <AboutData notes={statsQuery.data?.notes}>
+              <p>
+                Kategori 2020 tidak andal di sumber (sebagian besar berlabel placeholder). Tahun ≤2013, 2024, dan
+                2025 tidak ditampilkan karena datanya sangat sedikit.
+              </p>
+              <OcdsAttribution />
+            </AboutData>
+          </>
         )}
+      </Section>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <span>
-            *2020: kategori sumber tidak dapat diandalkan (69.300 dari 75.768 tender berlabel
-            placeholder &quot;kgr_nama&quot;).{' '}
-            {include2024 ? '†2024: data sangat terbatas/tidak lengkap. ' : ''}
-            Data ≤2013 dan 2025 disembunyikan karena hanya beberapa baris.
-          </span>
-        </div>
-
-        <DataNotes notes={statsQuery.data?.notes} />
-      </section>
-
-      {/* Latest RUP feed */}
-      <section className="panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">Paket RUP terbaru (SiRUP)</h2>
-          <button
-            type="button"
-            onClick={() => navigateTo('rup')}
-            className="text-xs font-medium text-blue-600 hover:text-blue-700"
-          >
-            Lihat semua RUP
-          </button>
-        </div>
-
-        {rupQuery.data?.coverage && (
-          <div className="border-b border-slate-200 px-5 py-3">
-            <RupCoverageStrip coverage={rupQuery.data.coverage} />
-          </div>
-        )}
-
+      <Section
+        title="Paket rencana terbaru"
+        action={
+          <Button variant="ghost" size="sm" onClick={() => navigateTo('rup')}>
+            Semua RUP
+            <ArrowRight />
+          </Button>
+        }
+      >
         {rupQuery.loading ? (
-          <SkeletonRows rows={4} />
+          <SkeletonRows rows={5} />
         ) : rupQuery.error ? (
           <div className="p-5">
             <ErrorPanel error={rupQuery.error} onRetry={rupQuery.reload} />
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <ul className="divide-y border-t">
             {(rupQuery.data?.data ?? []).map((pkg) => (
-              <button
-                key={pkg.kode_rup}
-                type="button"
-                onClick={() => navigateTo('rup', pkg.kode_rup)}
-                className="flex w-full flex-col gap-2 px-5 py-3.5 text-left hover:bg-slate-50 transition-colors sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Tag tone="blue">TA {pkg.tahun_anggaran}</Tag>
-                    {pkg.metode && <Tag>{pkg.metode}</Tag>}
-                    {parseSumberDana(pkg.sumber_dana).map((sd) => (
-                      <Tag key={sd} tone="sky">
-                        {sd}
-                      </Tag>
-                    ))}
+              <li key={pkg.kode_rup}>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('rup', pkg.kode_rup)}
+                  className="flex w-full items-center justify-between gap-4 px-5 py-3 text-left transition-colors hover:bg-muted/50"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">{pkg.nama_paket ?? `Paket ${pkg.kode_rup}`}</div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {pkg.institution.name ?? 'Instansi tidak tercatat'} · TA {pkg.tahun_anggaran}
+                    </div>
                   </div>
-                  <div className="mt-1 truncate text-sm font-medium text-slate-900">
-                    {pkg.nama_paket ?? `Paket ${pkg.kode_rup}`}
+                  <div className="shrink-0 text-right">
+                    <div className="text-sm font-medium tabular-nums">{formatCompactRupiah(pkg.pagu)}</div>
+                    <div className="text-xs text-muted-foreground">pagu</div>
                   </div>
-                  <div className="mt-0.5 truncate text-xs text-slate-500">
-                    {pkg.institution.name ?? 'Instansi tidak tercatat'}
-                    {pkg.satker.name ? ` · ${pkg.satker.name}` : ''}
-                    {pkg.lokasi ? ` · ${pkg.lokasi}` : ''}
-                  </div>
-                </div>
-                <div className="shrink-0 sm:text-right">
-                  <div className="text-sm font-semibold text-slate-900 tabular-nums">
-                    {formatCompactRupiah(pkg.pagu)}
-                  </div>
-                  <div className="text-[11px] text-slate-500">Pagu (rencana)</div>
-                </div>
-              </button>
+                </button>
+              </li>
             ))}
+          </ul>
+        )}
+        {rupQuery.data?.coverage && (
+          <div className="border-t px-5 py-3">
+            <AboutData title="Cakupan RUP">
+              <RupCoverageStrip coverage={rupQuery.data.coverage} />
+            </AboutData>
           </div>
         )}
-      </section>
-
-      <OcdsAttribution />
+      </Section>
     </div>
   );
 }

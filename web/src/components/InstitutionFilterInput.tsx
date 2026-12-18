@@ -126,7 +126,7 @@ export function InstitutionFilterInput({
         }}
         placeholder={placeholder}
         aria-label="Filter instansi"
-        className="control-input w-full pl-8 pr-7 text-xs"
+        className="control-input w-full pl-8 pr-7 text-sm"
       />
       {(text || value) && (
         <button
@@ -140,7 +140,7 @@ export function InstitutionFilterInput({
       )}
 
       {open && text.trim().length > 0 && text.trim() !== selectedName && (
-        <div className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-border bg-card shadow-lg">
+        <div className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-lg border bg-popover shadow-lg animate-fade-up">
           {loading ? (
             <div className="px-3 py-2.5 text-xs text-muted-foreground">Mencari instansi...</div>
           ) : options.length > 0 ? (

@@ -1,364 +1,269 @@
 import { useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ExternalLink,
-  MessageSquare,
-  RotateCcw,
-  Search,
-} from 'lucide-react';
-import {
-  FIXTURE_SAMPLE_LINKS,
-  getRupDetail,
-  getRupFacets,
-  getRupList,
-} from '../services/apiClient';
+import { ArrowRight, ExternalLink, MessageSquare, Search, SlidersHorizontal, X } from 'lucide-react';
+import { FIXTURE_SAMPLE_LINKS, getRupDetail, getRupFacets, getRupList } from '../services/apiClient';
 import { useApiQuery, useDebouncedValue } from '../hooks/useApi';
-import {
-  formatCompactRupiah,
-  formatDateWib,
-  formatMonthYear,
-  formatNumber,
-  formatRupiah,
-  parseSumberDana,
-} from '../services/formatters';
+import { formatCompactRupiah, formatDateWib, formatMonthYear, formatNumber, formatRupiah } from '../services/formatters';
 import { navigateTo } from '../services/router';
 import { RUP_JENIS_OPTIONS, RUP_METODE_OPTIONS } from '../types/api';
 import { InstitutionFilterInput } from '../components/InstitutionFilterInput';
 import {
+  AboutData,
   Button,
-  DataNotes,
   EmptyState,
   ErrorPanel,
   FixturePartialBanner,
+  Input,
+  PageHeader,
+  PageSkeleton,
   PaginationBar,
-  ProvenanceLine,
   RupCoverageStrip,
+  Section,
   SkeletonRows,
+  Stat,
+  StatGrid,
   Tag,
 } from '../components/ui';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
+import { Label } from '../components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/ui/collapsible';
 
-export function RupPage({
-  kodeRup,
-  params,
-}: {
-  kodeRup: string | null;
-  params: URLSearchParams;
-}) {
+const ALL = 'all';
+const v = (x: string) => (x === ALL ? '' : x);
+
+export function RupPage({ kodeRup, params }: { kodeRup: string | null; params: URLSearchParams }) {
   if (kodeRup) return <RupDetailView kodeRup={kodeRup} />;
   return <RupListView params={params} />;
+}
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: Array<{ value: string; label: string }>;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Semua</SelectItem>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
 }
 
 function RupListView({ params }: { params: URLSearchParams }) {
   const [q, setQ] = useState(params.get('q') ?? '');
   const [institution, setInstitution] = useState(params.get('institution') ?? '');
-  const [year, setYear] = useState(params.get('year') ?? '');
-  const [jenis, setJenis] = useState(params.get('jenis_pengadaan') ?? '');
-  const [metode, setMetode] = useState(params.get('metode') ?? '');
+  const [year, setYear] = useState(params.get('year') || ALL);
+  const [jenis, setJenis] = useState(params.get('jenis_pengadaan') || ALL);
+  const [metode, setMetode] = useState(params.get('metode') || ALL);
   const [provinsi, setProvinsi] = useState(params.get('provinsi') ?? '');
-  const [sumberDana, setSumberDana] = useState(params.get('sumber_dana') ?? '');
+  const [sumberDana, setSumberDana] = useState(params.get('sumber_dana') || ALL);
   const [sort, setSort] = useState<'newest' | 'pagu_desc'>('newest');
-  const [directKode, setDirectKode] = useState('');
   const [offset, setOffset] = useState(0);
   const [limit, setLimit] = useState(20);
 
   const debouncedQ = useDebouncedValue(q, 300);
-  const qTooShort = debouncedQ.trim().length === 1;
+  const trimmed = debouncedQ.trim();
+  const isCode = /^\d{5,}$/.test(q.trim());
+  const qParam = trimmed.length >= 2 && !/^\d{5,}$/.test(trimmed) ? trimmed : undefined;
 
-  const facetsQuery = useApiQuery(
-    () => getRupFacets({ year, institution, provinsi }),
-    [year, institution, provinsi]
-  );
+  const facetsQuery = useApiQuery(() => getRupFacets({ year: v(year), institution, provinsi }), [year, institution, provinsi]);
   const facets = facetsQuery.data?.data;
-
   const listQuery = useApiQuery(
     () =>
       getRupList({
-        q: qTooShort ? undefined : debouncedQ,
+        q: qParam,
         institution,
-        year,
-        jenis_pengadaan: jenis,
-        metode,
+        year: v(year),
+        jenis_pengadaan: v(jenis),
+        metode: v(metode),
         provinsi,
-        sumber_dana: sumberDana,
+        sumber_dana: v(sumberDana),
         sort,
         limit,
         offset,
       }),
-    [debouncedQ, qTooShort, institution, year, jenis, metode, provinsi, sumberDana, sort, limit, offset]
+    [qParam, institution, year, jenis, metode, provinsi, sumberDana, sort, limit, offset]
   );
 
-  const handleDirectLookup = (e: React.FormEvent) => {
-    e.preventDefault();
-    const digits = directKode.replace(/\D/g, '');
-    if (digits.length > 0) {
-      navigateTo('rup', digits);
-    }
+  const extraCount = [jenis, metode, sumberDana].filter((x) => x !== ALL).length;
+  const anyFilter = !!(q || institution || provinsi) || year !== ALL || extraCount > 0;
+  const set = <T,>(fn: (x: T) => void) => (x: T) => {
+    fn(x);
+    setOffset(0);
   };
-
   const reset = () => {
     setQ('');
     setInstitution('');
-    setYear('');
-    setJenis('');
-    setMetode('');
+    setYear(ALL);
+    setJenis(ALL);
+    setMetode(ALL);
     setProvinsi('');
-    setSumberDana('');
+    setSumberDana(ALL);
     setSort('newest');
     setOffset(0);
-    navigateTo('rup');
   };
+  const rows = listQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          Rencana Pengadaan (RUP)
-        </h1>
+    <div>
+      <PageHeader title="Rencana pengadaan" description="Paket RUP dari SiRUP, tahun anggaran 2026–2027." />
 
-        <form onSubmit={handleDirectLookup} className="flex items-center gap-2">
-          <input
-            type="text"
-            inputMode="numeric"
-            value={directKode}
-            onChange={(e) => setDirectKode(e.target.value)}
-            placeholder="Buka kode RUP (mis. 43480353)"
-            aria-label="Buka langsung kode RUP"
-            className="control-input w-56 px-3 text-xs"
-          />
-          <Button type="submit" size="default" className="text-xs">
-            Cek Detail
-          </Button>
-        </form>
-      </div>
-
-      {listQuery.data?.coverage && <RupCoverageStrip coverage={listQuery.data.coverage} />}
-
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[210px] max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative max-w-xs min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
             type="search"
             value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setOffset(0);
+            onChange={(e) => set(setQ)(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && isCode) navigateTo('rup', q.trim());
             }}
-            placeholder="Cari nama paket (min. 2 huruf)..."
+            placeholder="Nama paket atau kode RUP"
             aria-label="Cari paket RUP"
-            className="control-input w-full pl-9 pr-3"
+            className="bg-background pl-9"
           />
         </div>
-        <InstitutionFilterInput
-          value={institution}
-          onChange={(code) => {
-            setInstitution(code);
-            setOffset(0);
-          }}
-          placeholder="Cari instansi..."
-        />
-        <select
-          value={year}
-          onChange={(e) => {
-            setYear(e.target.value);
-            setOffset(0);
-          }}
-          aria-label="Filter tahun anggaran"
-          className="control-input px-2.5"
-        >
-          <option value="">Semua TA</option>
-          <option value="2027">TA 2027</option>
-          <option value="2026">TA 2026</option>
-        </select>
-        <select
-          value={jenis}
-          onChange={(e) => {
-            setJenis(e.target.value);
-            setOffset(0);
-          }}
-          aria-label="Filter jenis pengadaan"
-          className="control-input px-2.5"
-        >
-          <option value="">Semua Jenis</option>
-          {facets && facets.jenis_pengadaan.length > 0
-            ? facets.jenis_pengadaan.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.value} ({formatNumber(opt.count)})
-                </option>
-              ))
-            : RUP_JENIS_OPTIONS.map((j) => (
-                <option key={j} value={j}>
-                  {j}
-                </option>
-              ))}
-        </select>
-        <select
-          value={metode}
-          onChange={(e) => {
-            setMetode(e.target.value);
-            setOffset(0);
-          }}
-          aria-label="Filter metode pemilihan"
-          className="control-input px-2.5"
-        >
-          <option value="">Semua Metode</option>
-          {facets && facets.metode.length > 0
-            ? facets.metode.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.value} ({formatNumber(opt.count)})
-                </option>
-              ))
-            : RUP_METODE_OPTIONS.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-        </select>
-        {facets && facets.sumber_dana.length > 0 && (
-          <select
-            value={sumberDana}
-            onChange={(e) => {
-              setSumberDana(e.target.value);
-              setOffset(0);
-            }}
-            aria-label="Filter sumber dana"
-            className="control-input px-2.5"
-          >
-            <option value="">Semua Sumber Dana</option>
-            {facets.sumber_dana.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.value} ({formatNumber(opt.count)})
-              </option>
-            ))}
-          </select>
+        <InstitutionFilterInput value={institution} onChange={set(setInstitution)} placeholder="Instansi" />
+        <Select value={year} onValueChange={set(setYear)}>
+          <SelectTrigger className="w-32 bg-background" aria-label="Tahun anggaran">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Semua TA</SelectItem>
+            <SelectItem value="2027">TA 2027</SelectItem>
+            <SelectItem value="2026">TA 2026</SelectItem>
+          </SelectContent>
+        </Select>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="bg-background">
+              <SlidersHorizontal />
+              Filter lain
+              {extraCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">{extraCount}</span>}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-72 space-y-3">
+            <FilterSelect
+              label="Jenis pengadaan"
+              value={jenis}
+              onChange={set(setJenis)}
+              options={
+                facets?.jenis_pengadaan.length
+                  ? facets.jenis_pengadaan.map((o) => ({ value: o.value, label: `${o.value} (${formatNumber(o.count)})` }))
+                  : RUP_JENIS_OPTIONS.map((j) => ({ value: j, label: j }))
+              }
+            />
+            <FilterSelect
+              label="Metode pemilihan"
+              value={metode}
+              onChange={set(setMetode)}
+              options={
+                facets?.metode.length
+                  ? facets.metode.map((o) => ({ value: o.value, label: `${o.value} (${formatNumber(o.count)})` }))
+                  : RUP_METODE_OPTIONS.map((m) => ({ value: m, label: m }))
+              }
+            />
+            {facets && facets.sumber_dana.length > 0 && (
+              <FilterSelect
+                label="Sumber dana"
+                value={sumberDana}
+                onChange={set(setSumberDana)}
+                options={facets.sumber_dana.map((o) => ({ value: o.value, label: `${o.value} (${formatNumber(o.count)})` }))}
+              />
+            )}
+          </PopoverContent>
+        </Popover>
+        <Select value={sort} onValueChange={(x) => set(setSort)(x as 'newest' | 'pagu_desc')}>
+          <SelectTrigger className="w-36 bg-background" aria-label="Urutan">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="newest">Terbaru</SelectItem>
+            <SelectItem value="pagu_desc">Pagu terbesar</SelectItem>
+          </SelectContent>
+        </Select>
+        {provinsi && (
+          <Tag tone="blue" className="h-8 px-2.5">
+            {provinsi}
+            <button type="button" onClick={() => set(setProvinsi)('')} aria-label="Hapus filter provinsi">
+              <X className="size-3.5" />
+            </button>
+          </Tag>
         )}
-        <select
-          value={sort}
-          onChange={(e) => {
-            setSort(e.target.value as 'newest' | 'pagu_desc');
-            setOffset(0);
-          }}
-          aria-label="Urutkan"
-          className="control-input px-2.5"
-        >
-          <option value="newest">Terbaru (kode RUP)</option>
-          <option value="pagu_desc">Pagu terbesar</option>
-        </select>
-        {(q || institution || year || jenis || metode || provinsi || sumberDana) && (
-          <button
-            type="button"
-            onClick={reset}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Atur ulang
-          </button>
+        {anyFilter && (
+          <Button variant="ghost" size="sm" onClick={reset}>
+            Hapus filter
+          </Button>
         )}
       </div>
 
-      {qTooShort && (
-        <p className="text-xs text-amber-700">Ketik minimal 2 karakter untuk mencari nama paket.</p>
-      )}
-      {provinsi && (
-        <div className="flex items-center gap-2 text-xs text-slate-600">
+      {isCode && (
+        <button
+          type="button"
+          onClick={() => navigateTo('rup', q.trim())}
+          className="mb-4 flex w-full items-center justify-between rounded-lg border border-primary/30 bg-blue-50 px-4 py-2.5 text-left text-sm"
+        >
           <span>
-            Menyaring lokasi provinsi: <strong className="text-slate-900">{provinsi}</strong>
+            Buka paket RUP <span className="font-mono font-medium">{q.trim()}</span>
           </span>
-          <button
-            type="button"
-            onClick={() => {
-              setProvinsi('');
-              setOffset(0);
-            }}
-            className="text-blue-600 underline"
-          >
-            Hapus filter provinsi
-          </button>
-        </div>
+          <ArrowRight className="size-4 text-primary" />
+        </button>
       )}
 
-      <div className="panel overflow-hidden">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         {listQuery.loading ? (
-          <SkeletonRows rows={6} />
+          <SkeletonRows rows={8} />
         ) : listQuery.error ? (
           <div className="p-5">
             <ErrorPanel error={listQuery.error} onRetry={listQuery.reload} />
           </div>
-        ) : (listQuery.data?.data.length ?? 0) === 0 ? (
-          <EmptyState
-            title="Paket RUP tidak ditemukan"
-            description="Cakupan RUP di API bersifat parsial. Gunakan kotak 'Buka kode RUP' di kanan atas untuk mengecek kode RUP langsung ke SiRUP."
-          />
+        ) : rows.length === 0 ? (
+          <EmptyState title="Paket tidak ditemukan" description="Cakupan RUP di PRISM parsial. Ketik kode RUP untuk membukanya langsung dari SiRUP." />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 whitespace-nowrap">
-                    <th className="px-4 py-3 min-w-[270px]">Paket RUP</th>
-                    <th className="px-3.5 py-3">Instansi & Satker</th>
-                    <th className="px-3.5 py-3">Jenis & Metode</th>
-                    <th className="px-3.5 py-3">Lokasi</th>
-                    <th className="px-3.5 py-3">Dana</th>
-                    <th className="px-4 py-3 text-right">Pagu (Rencana)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {listQuery.data!.data.map((pkg) => (
-                    <tr
-                      key={pkg.kode_rup}
-                      onClick={() => navigateTo('rup', pkg.kode_rup)}
-                      className="cursor-pointer hover:bg-blue-50/40 transition-colors"
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="font-medium text-slate-900 line-clamp-2">
-                          {pkg.nama_paket ?? `Paket ${pkg.kode_rup}`}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                          <span>TA {pkg.tahun_anggaran}</span>
-                          {pkg.pemilihan_month && (
-                            <span>· Pemilihan {formatMonthYear(pkg.pemilihan_month)}</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3.5 py-3.5 text-xs">
-                        <div className="font-medium text-slate-900">
-                          {pkg.institution.name ?? 'Tidak tercatat'}
-                        </div>
-                        {pkg.satker.name && (
-                          <div className="text-slate-500 line-clamp-1">{pkg.satker.name}</div>
-                        )}
-                      </td>
-                      <td className="px-3.5 py-3.5 text-xs whitespace-nowrap">
-                        <div className="text-slate-800 font-medium">{pkg.jenis_pengadaan ?? '-'}</div>
-                        <div className="text-slate-500">{pkg.metode ?? '-'}</div>
-                      </td>
-                      <td className="px-3.5 py-3.5 text-xs text-slate-600 max-w-[180px]">
-                        <div className="line-clamp-2">
-                          {pkg.lokasi_provinsi
-                            ? `${pkg.lokasi_provinsi}${pkg.lokasi_kabkota ? `, ${pkg.lokasi_kabkota}` : ''}`
-                            : (pkg.lokasi ?? '-')}
-                        </div>
-                      </td>
-                      <td className="px-3.5 py-3.5">
-                        <div className="flex flex-wrap gap-1">
-                          {parseSumberDana(pkg.sumber_dana).map((sd) => (
-                            <Tag key={sd} tone="sky">
-                              {sd}
-                            </Tag>
-                          ))}
-                          {pkg.is_pdn && <Tag tone="emerald">PDN</Tag>}
-                          {pkg.is_umk && <Tag tone="blue">UMK</Tag>}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                        {formatCompactRupiah(pkg.pagu)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-5">Paket</TableHead>
+                  <TableHead className="hidden md:table-cell">Metode</TableHead>
+                  <TableHead className="pr-5 text-right">Pagu</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((pkg) => (
+                  <TableRow key={pkg.kode_rup} className="cursor-pointer" onClick={() => navigateTo('rup', pkg.kode_rup)}>
+                    <TableCell className="max-w-0 pl-5 whitespace-normal">
+                      <div className="line-clamp-1 font-medium">{pkg.nama_paket ?? `Paket ${pkg.kode_rup}`}</div>
+                      <div className="line-clamp-1 text-xs text-muted-foreground">
+                        {pkg.institution.name ?? 'Instansi tidak tercatat'} · TA {pkg.tahun_anggaran}
+                        {pkg.lokasi_provinsi ? ` · ${pkg.lokasi_provinsi}` : ''}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden w-44 text-[13px] text-muted-foreground md:table-cell">{pkg.metode ?? '-'}</TableCell>
+                    <TableCell className="w-28 pr-5 text-right font-medium tabular-nums">{formatCompactRupiah(pkg.pagu)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
             <PaginationBar
               total={listQuery.data!.meta.total}
               limit={limit}
@@ -373,44 +278,26 @@ function RupListView({ params }: { params: URLSearchParams }) {
         )}
       </div>
 
-      <p className="text-xs text-slate-500">
-        Catatan: data RUP tidak dijumlahkan sebagai total RUP resmi instansi karena cakupannya
-        parsial (untuk total resmi 2025, buka halaman Profil Instansi). Pada urutan &quot;Terbaru&quot;,
-        sekelompok paket berkode ~965 juta selalu berada di urutan teratas karena penomoran sumber
-        SiRUP.
-      </p>
-      <DataNotes notes={listQuery.data?.notes} />
+      <AboutData className="mt-4" notes={listQuery.data?.notes}>
+        {listQuery.data?.coverage && <RupCoverageStrip coverage={listQuery.data.coverage} />}
+        <p>
+          Pagu adalah rencana, bukan kontrak atau realisasi. Data RUP di PRISM parsial, jadi jangan dijumlahkan sebagai total resmi
+          instansi.
+        </p>
+      </AboutData>
     </div>
   );
 }
 
 function RupDetailView({ kodeRup }: { kodeRup: string }) {
   const detailQuery = useApiQuery(() => getRupDetail(kodeRup), [kodeRup]);
+  const back = { label: 'Daftar RUP', onClick: () => navigateTo('rup') };
 
-  if (detailQuery.loading) {
-    return (
-      <div className="space-y-4">
-        <div className="text-xs text-slate-500">
-          Mengambil detail RUP {kodeRup} (permintaan pertama ke SiRUP dapat memakan waktu hingga ~3
-          detik)...
-        </div>
-        <div className="panel">
-          <SkeletonRows rows={6} />
-        </div>
-      </div>
-    );
-  }
-
+  if (detailQuery.loading) return <PageSkeleton />;
   if (detailQuery.error || !detailQuery.data) {
     return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => navigateTo('rup')}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke daftar RUP
-        </button>
+      <div>
+        <PageHeader title={`Paket RUP ${kodeRup}`} back={back} />
         <ErrorPanel error={detailQuery.error!} onRetry={detailQuery.reload} />
       </div>
     );
@@ -422,38 +309,19 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
 
   if (res.detail_status === 'not_found' && !pkg) {
     return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => navigateTo('rup')}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke daftar RUP
-        </button>
-        <div className="panel">
+      <div>
+        <PageHeader title={`Paket RUP ${res.kode_rup}`} back={back} />
+        <Section>
           <EmptyState
-            title={`Paket RUP ${res.kode_rup} tidak ditemukan di SiRUP`}
-            description="Pastikan kode RUP benar (angka saja), atau coba contoh yang tersedia pada data 17 Des 2026."
+            title="Kode RUP tidak ditemukan di SiRUP"
+            description="Pastikan kodenya benar (angka saja)."
             action={
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigateTo('rup', FIXTURE_SAMPLE_LINKS.rupWithOcds)}
-                  className="rounded-md bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700"
-                >
-                  Contoh 43480353 (terhubung OCDS)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('rup', FIXTURE_SAMPLE_LINKS.rupNew)}
-                  className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Contoh 69436151 (TA 2027)
-                </button>
-              </div>
+              <Button variant="outline" size="sm" onClick={() => navigateTo('rup', FIXTURE_SAMPLE_LINKS.rupWithOcds)}>
+                Lihat contoh paket
+              </Button>
             }
           />
-        </div>
+        </Section>
       </div>
     );
   }
@@ -461,287 +329,162 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
   const title = d?.nama_paket ?? pkg?.nama_paket ?? `Paket RUP ${res.kode_rup}`;
   const totalPagu = d?.total_pagu ?? pkg?.pagu ?? null;
   const ta = d?.tahun_anggaran ?? pkg?.tahun_anggaran ?? null;
+  const schedule: Array<[string, { mulai: string | null; akhir: string | null } | null | undefined]> = d
+    ? [
+        ['Pemilihan', d.jadwal_pemilihan],
+        ['Kontrak', d.jadwal_kontrak],
+        ['Pemanfaatan', d.pemanfaatan],
+      ]
+    : [];
 
   return (
     <div className="space-y-6">
-      <button
-        type="button"
-        onClick={() => navigateTo('rup')}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke daftar RUP
-      </button>
-
-      {res._fixturePartial && (
-        <FixturePartialBanner
-          sampleHint={
-            <>
-              Coba contoh lengkap:{' '}
-              <button
-                type="button"
-                onClick={() => navigateTo('rup', FIXTURE_SAMPLE_LINKS.rupWithOcds)}
-                className="underline font-semibold"
-              >
-                43480353 (terhubung OCDS)
-              </button>{' '}
-              atau{' '}
-              <button
-                type="button"
-                onClick={() => navigateTo('rup', FIXTURE_SAMPLE_LINKS.rupNew)}
-                className="underline font-semibold"
-              >
-                69436151 (TA 2027)
-              </button>
-              .
-            </>
-          }
-        />
-      )}
-
-      {res.detail_status === 'stale' && d?.fetched_at && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-          Detail terakhir diambil {formatDateWib(d.fetched_at, true)}.
-        </div>
-      )}
-
-      {res.detail_status === 'unavailable' && !res._fixturePartial && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-          <span>Detail SiRUP belum tersedia saat ini; menampilkan ringkasan tersimpan.</span>
-          <button
-            type="button"
-            onClick={detailQuery.reload}
-            className="font-semibold underline shrink-0"
-          >
-            Coba lagi
-          </button>
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-2 max-w-3xl">
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        back={back}
+        eyebrow={
+          <>
             {ta && <Tag tone="blue">TA {ta}</Tag>}
             {(d?.is_pdn ?? pkg?.is_pdn) && <Tag tone="emerald">PDN</Tag>}
-            {(d?.is_umk ?? pkg?.is_umk) && <Tag tone="blue">UMK</Tag>}
+            {(d?.is_umk ?? pkg?.is_umk) && <Tag>UMK</Tag>}
             {d?.pra_dipa && <Tag tone="amber">Pra-DIPA</Tag>}
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
-          <ProvenanceLine provenance={pkg?.provenance} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              navigateTo('forum', null, {
-                new: '1',
-                entity_type: 'rup',
-                entity_id: res.kode_rup,
-                entity_label: title,
-              })
-            }
-          >
-            <MessageSquare className="h-3.5 w-3.5" /> Diskusikan
+          </>
+        }
+        title={title}
+        description={d?.kldi_name ?? pkg?.institution.name ?? undefined}
+        actions={
+          <>
+            <Button variant="outline" size="sm" asChild>
+              <a href={res.links.sirup} target="_blank" rel="noreferrer">
+                SiRUP
+                <ExternalLink />
+              </a>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigateTo('forum', null, { new: '1', entity_type: 'rup', entity_id: res.kode_rup, entity_label: title })}
+            >
+              <MessageSquare />
+              Diskusikan
+            </Button>
+          </>
+        }
+      />
+
+      {res._fixturePartial && <FixturePartialBanner />}
+      {res.detail_status === 'unavailable' && !res._fixturePartial && (
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <span>SiRUP sedang tidak bisa dihubungi; menampilkan ringkasan tersimpan.</span>
+          <Button size="sm" variant="outline" onClick={detailQuery.reload}>
+            Coba lagi
           </Button>
-          <a
-            href={res.links.sirup}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-xs hover:bg-primary/90"
-          >
-            Lihat di SiRUP <ExternalLink className="h-3.5 w-3.5" />
-          </a>
         </div>
-      </div>
-
-      {/* Key figures */}
-      <dl className="panel grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div className="p-5">
-          <dt className="text-xs text-slate-500">Total Pagu (rencana)</dt>
-          <dd
-            className="mt-1 text-xl font-bold text-slate-900 tabular-nums"
-            title={formatRupiah(totalPagu)}
-          >
-            {formatCompactRupiah(totalPagu)}
-          </dd>
-          <dd className="mt-0.5 text-xs text-slate-500">Bukan nilai kontrak atau realisasi</dd>
-        </div>
-        <div className="p-5">
-          <dt className="text-xs text-slate-500">Metode Pemilihan</dt>
-          <dd className="mt-1 text-base font-semibold text-slate-900">
-            {d?.metode_pemilihan ?? pkg?.metode ?? '-'}
-          </dd>
-          <dd className="mt-0.5 text-xs text-slate-500">Volume: {d?.volume ?? '-'}</dd>
-        </div>
-        <div className="p-5">
-          <dt className="text-xs text-slate-500">Tanggal Diumumkan</dt>
-          <dd className="mt-1 text-base font-semibold text-slate-900">
-            {d?.tanggal_umumkan ?? '-'}
-          </dd>
-          <dd className="mt-0.5 text-xs text-slate-500">
-            {d?.fetched_at ? `Diambil ${formatDateWib(d.fetched_at, true)}` : ''}
-          </dd>
-        </div>
-      </dl>
-
-      {/* OCDS cross-link when available */}
-      {(res.ocds.plan || res.ocds.tenders.length > 0) && (
-        <section className="panel overflow-hidden">
-          <div className="border-b border-slate-200 bg-blue-50/60 px-5 py-3.5">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Tautan ke data Tender (OCDS ICW)
-            </h2>
-            <p className="text-xs text-slate-600">
-              Paket RUP ini terhubung melalui kode RUP resmi ke data tender historis.
-            </p>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {res.ocds.tenders.map((t) => (
-              <button
-                key={t.ocid}
-                type="button"
-                onClick={() => navigateTo('tender', t.ocid)}
-                className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-slate-50"
-              >
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-blue-700 hover:underline">
-                    {t.title ?? 'Detail Tender'}
-                  </div>
-                </div>
-                <div className="shrink-0 text-right">
-                  <div className="text-sm font-semibold text-slate-900 tabular-nums">
-                    {formatCompactRupiah(t.award_value)}
-                  </div>
-                  <div className="text-[11px] text-slate-500">Nilai penetapan pemenang</div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
       )}
 
-      {/* Detailed specs & schedules */}
+      <StatGrid className="lg:grid-cols-3">
+        <Stat label="Pagu" value={formatCompactRupiah(totalPagu)} tone="primary" hint={formatRupiah(totalPagu)} info="Rencana anggaran paket. Bukan nilai kontrak atau realisasi." />
+        <Stat label="Metode pemilihan" value={<span className="text-lg">{d?.metode_pemilihan ?? pkg?.metode ?? '-'}</span>} hint={d?.volume ? `Volume ${d.volume}` : undefined} />
+        <Stat
+          label="Diumumkan"
+          value={<span className="text-lg">{d?.tanggal_umumkan ?? '-'}</span>}
+          hint={pkg?.pemilihan_month ? `Pemilihan ${formatMonthYear(pkg.pemilihan_month)}` : undefined}
+        />
+      </StatGrid>
+
+      {res.ocds.tenders.length > 0 && (
+        <Section title="Tender terkait" description="Terhubung lewat kode RUP ke data tender OCDS.">
+          <ul className="divide-y border-t">
+            {res.ocds.tenders.map((t) => (
+              <li key={t.ocid}>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('tender', t.ocid)}
+                  className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left hover:bg-muted/50"
+                >
+                  <span className="line-clamp-1 text-sm font-medium text-primary">{t.title ?? 'Detail tender'}</span>
+                  <span className="shrink-0 text-sm tabular-nums">{formatCompactRupiah(t.award_value)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       {d && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
-          <section className="panel p-5 space-y-5 lg:col-span-7">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Uraian Pekerjaan</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
-                {d.uraian ?? 'Tidak ada uraian.'}
-              </p>
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Spesifikasi</h2>
-              <pre className="mt-1.5 whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-700">
-                {d.spesifikasi ?? 'Tidak ada spesifikasi.'}
-              </pre>
-            </div>
+        <div className="grid items-start gap-4 lg:grid-cols-[1fr_340px]">
+          <Section title="Uraian pekerjaan" bodyClassName="px-5 pb-5 space-y-4">
+            <p className="text-sm leading-relaxed whitespace-pre-line">{d.uraian ?? 'Tidak ada uraian.'}</p>
+            {d.spesifikasi && <More label="Spesifikasi">{<pre className="font-sans text-sm leading-relaxed whitespace-pre-wrap">{d.spesifikasi}</pre>}</More>}
             {d.sumber_dana.length > 0 && (
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 mb-2">Rincian Sumber Dana</h2>
-                <div className="overflow-x-auto border border-slate-200 rounded-md">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
-                        <th className="px-3 py-2">Sumber & MAK</th>
-                        <th className="px-3 py-2">TA</th>
-                        <th className="px-3 py-2 text-right">Pagu</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {d.sumber_dana.map((sd, i) => (
-                        <tr key={i}>
-                          <td className="px-3 py-2">
-                            <div className="font-medium text-slate-900">{sd.sumber_dana ?? '-'}</div>
-                            {sd.mak && <div className="font-mono text-[11px] text-slate-500">{sd.mak}</div>}
-                          </td>
-                          <td className="px-3 py-2">{sd.tahun_anggaran ?? '-'}</td>
-                          <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                            {formatRupiah(sd.pagu)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </section>
-
-          <aside className="panel p-5 space-y-5 lg:col-span-5">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Instansi & Satker</h2>
-              <dl className="mt-2 space-y-2 text-xs">
-                <div>
-                  <dt className="text-slate-500">K/L/PD</dt>
-                  <dd className="font-medium text-slate-900 text-sm">
-                    {pkg?.institution.code ? (
-                      <button
-                        type="button"
-                        onClick={() => navigateTo('instansi', pkg.institution.code)}
-                        className="text-blue-700 hover:underline text-left"
-                      >
-                        {d.kldi_name ?? pkg.institution.name}
-                      </button>
-                    ) : (
-                      (d.kldi_name ?? '-')
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Satuan Kerja</dt>
-                  <dd className="text-slate-800">{d.satker_name ?? pkg?.satker.name ?? '-'}</dd>
-                </div>
-              </dl>
-            </div>
-
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Lokasi</h2>
-              {d.lokasi.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-500">-</p>
-              ) : (
-                <ul className="mt-2 space-y-2 text-xs text-slate-700">
-                  {d.lokasi.map((loc, i) => (
-                    <li key={i} className="rounded-md bg-slate-50 border border-slate-200 p-2.5">
-                      <div className="font-medium text-slate-900">
-                        {[loc.provinsi, loc.kabupaten_kota].filter(Boolean).join(', ') || '-'}
-                      </div>
-                      {loc.detail && <div className="mt-0.5 text-slate-600">{loc.detail}</div>}
+              <More label={`Sumber dana (${d.sumber_dana.length})`}>
+                <ul className="space-y-2 text-sm">
+                  {d.sumber_dana.map((sd, i) => (
+                    <li key={i} className="flex items-baseline justify-between gap-3">
+                      <span>
+                        {sd.sumber_dana ?? '-'}
+                        {sd.mak && <span className="ml-2 font-mono text-xs text-muted-foreground">{sd.mak}</span>}
+                      </span>
+                      <span className="shrink-0 tabular-nums">{formatRupiah(sd.pagu)}</span>
                     </li>
                   ))}
                 </ul>
+              </More>
+            )}
+          </Section>
+
+          <Section bodyClassName="divide-y">
+            <div className="space-y-1 px-5 py-4">
+              <div className="text-xs text-muted-foreground">Instansi</div>
+              {pkg?.institution.code ? (
+                <button type="button" onClick={() => navigateTo('instansi', pkg.institution.code)} className="text-left text-sm font-medium text-primary hover:underline">
+                  {d.kldi_name ?? pkg.institution.name}
+                </button>
+              ) : (
+                <div className="text-sm font-medium">{d.kldi_name ?? '-'}</div>
+              )}
+              <div className="text-sm text-muted-foreground">{d.satker_name ?? pkg?.satker.name ?? ''}</div>
+            </div>
+            <div className="space-y-1 px-5 py-4">
+              <div className="text-xs text-muted-foreground">Lokasi</div>
+              {d.lokasi.length === 0 ? (
+                <div className="text-sm">-</div>
+              ) : (
+                d.lokasi.slice(0, 3).map((loc, i) => (
+                  <div key={i} className="text-sm">
+                    {[loc.kabupaten_kota, loc.provinsi].filter(Boolean).join(', ') || '-'}
+                    {loc.detail && <div className="text-xs text-muted-foreground">{loc.detail}</div>}
+                  </div>
+                ))
               )}
             </div>
-
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Jadwal Rencana</h2>
-              <dl className="mt-2 divide-y divide-slate-100 text-xs">
-                {[
-                  ['Pemilihan', d.jadwal_pemilihan],
-                  ['Pelaksanaan kontrak', d.jadwal_kontrak],
-                  ['Pemanfaatan barang/jasa', d.pemanfaatan],
-                ].map(([label, range]) => {
-                  const r = range as { mulai: string | null; akhir: string | null } | null;
-                  return (
-                    <div key={String(label)} className="flex justify-between gap-2 py-2">
-                      <dt className="text-slate-500">{String(label)}</dt>
-                      <dd className="font-medium text-slate-900 text-right">
-                        {r?.mulai || r?.akhir
-                          ? `${r.mulai ?? '-'} s.d. ${r.akhir ?? '-'}`
-                          : '-'}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
+            <div className="space-y-2 px-5 py-4">
+              <div className="text-xs text-muted-foreground">Jadwal rencana</div>
+              {schedule.map(([label, r]) => (
+                <div key={label} className="flex justify-between gap-3 text-sm">
+                  <span className="text-muted-foreground">{label}</span>
+                  <span className="text-right">{r?.mulai || r?.akhir ? `${r.mulai ?? '?'} – ${r.akhir ?? '?'}` : '-'}</span>
+                </div>
+              ))}
             </div>
-          </aside>
+          </Section>
         </div>
       )}
 
-      <DataNotes notes={res.notes} />
+      <AboutData notes={res.notes} provenance={pkg?.provenance}>
+        {d?.fetched_at && <p>Detail diambil dari SiRUP {formatDateWib(d.fetched_at, true)}.</p>}
+      </AboutData>
     </div>
+  );
+}
+
+function More({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <Collapsible className="group/more border-t pt-3">
+      <CollapsibleTrigger className="inline-flex items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground">
+        {label}
+        <ArrowRight className="size-3.5 transition-transform group-data-[state=open]/more:rotate-90" aria-hidden="true" />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-3 data-[state=open]:animate-fade-up">{children}</CollapsibleContent>
+    </Collapsible>
   );
 }
