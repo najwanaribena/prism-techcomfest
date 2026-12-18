@@ -21,7 +21,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
   return (
     <div className="min-h-screen bg-page">
       <header className="mx-auto flex h-14 max-w-3xl items-center justify-between px-5">
-        <a href="/" className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
+        <a href="/" className="flex items-baseline gap-2 text-[17px] font-semibold tracking-tight">
           <BrandMark size={30} />
           Prism
         </a>

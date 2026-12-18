@@ -35,7 +35,7 @@ export { BrandMark };
 
 export function Brand({ onClick }: { onClick?: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-2 rounded-md">
+    <button type="button" onClick={onClick} className="flex items-baseline gap-2 rounded-md">
       <BrandMark size={30} />
       <span className="text-[17px] font-semibold tracking-tight">Prism</span>
     </button>
