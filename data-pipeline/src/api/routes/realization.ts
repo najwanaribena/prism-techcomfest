@@ -9,6 +9,14 @@ import { ensureDetailLive } from '../../pipelines/inaproc/live-detail.ts';
 import type { Sql } from '../../db/client.ts';
 import { parseLokasi, textOrNull } from '../../pipelines/inaproc/dashboard-parse.ts';
 import { inaprocDetailUrl } from '../../pipelines/inaproc/realisasi-parse.ts';
+import {
+  JENIS_INSTANSI_OPTIONS,
+  parseInstitutionCodes,
+  parseJenisInstansiKinds,
+  parseTahunJamakFilter,
+  resolveRealisasiSort,
+  splitFilterList,
+} from '../../pipelines/inaproc/realization-filters.ts';
 import { ErrorSchema, PageMetaSchema, PaginationQuery } from '../schemas.ts';
 
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
@@ -129,6 +137,8 @@ const LineSchema = z
     total_nilai: z.number().nullable(),
     nilai_pdn: z.number().nullable(),
     nilai_umk: z.number().nullable(),
+    is_tahun_jamak: z.boolean().nullable(),
+    informasi_tahun_jamak: z.string().nullable(),
     inaproc_url: z.string().nullable(),
     provenance: z.object({
       source_id: z.literal('inaproc'),
@@ -169,6 +179,8 @@ function toLine(r: Record<string, any>): z.infer<typeof LineSchema> {
     total_nilai: num(r.total_nilai),
     nilai_pdn: num(r.nilai_pdn),
     nilai_umk: num(r.nilai_umk),
+    is_tahun_jamak: typeof r.is_tahun_jamak === 'boolean' ? r.is_tahun_jamak : null,
+    informasi_tahun_jamak: r.informasi_tahun_jamak ?? null,
     inaproc_url: inaprocDetailUrl(r.sumber_transaksi, r.kode_paket, r.year),
     provenance: {
       source_id: 'inaproc',
@@ -196,6 +208,88 @@ async function readCoverage(sql: Sql, code?: string) {
 }
 
 const Group = z.object({ value: z.string().nullable(), orders: z.number().int(), lines: z.number().int(), total_nilai: z.number().nullable() });
+
+function realisasiWhere(sql: Sql, p: Record<string, any>) {
+  const institutions = parseInstitutionCodes(p.institution);
+  const kinds = parseJenisInstansiKinds(p.jenis_instansi);
+  const satkers = splitFilterList(p.satker);
+  const sources = splitFilterList(p.sumber_transaksi);
+  const funds = splitFilterList(p.sumber_dana);
+  const methods = splitFilterList(p.metode_pengadaan);
+  const statuses = splitFilterList(p.status_paket ?? p.status);
+  const jenisPengadaan = splitFilterList(p.jenis_pengadaan);
+  const tahapan = splitFilterList(p.tahapan_pengadaan);
+  const tahunJamak = parseTahunJamakFilter(p.is_tahun_jamak);
+  const paketQuery = (p.search_paket ?? p.q ?? '').trim();
+  const penyediaQuery = (p.search_penyedia ?? p.supplier ?? '').trim();
+  const rupCodes = splitFilterList(p.search_kode_rup);
+  if (p.kode_rup && !rupCodes.includes(p.kode_rup)) rupCodes.push(p.kode_rup);
+  const like = (value: string) => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+
+  return sql`where true
+    ${p.year ? sql`and l.year = ${p.year}` : sql``}
+    ${institutions.length ? sql`and l.institution_code = any(${institutions}::text[])` : sql``}
+    ${kinds.length ? sql`and i.kind = any(${kinds}::text[])` : sql``}
+    ${satkers.length ? sql`and l.satker_code = any(${satkers}::text[])` : sql``}
+    ${sources.length ? sql`and l.sumber_transaksi = any(${sources}::text[])` : sql``}
+    ${
+      funds.length
+        ? sql`and exists (
+            select 1 from unnest(regexp_split_to_array(regexp_replace(coalesce(l.sumber_dana, ''), ';', ',', 'g'), ',')) as _sd(v)
+            where btrim(_sd.v) = any(${funds}::text[])
+          )`
+        : sql``
+    }
+    ${methods.length ? sql`and l.metode_pengadaan = any(${methods}::text[])` : sql``}
+    ${statuses.length ? sql`and l.status_paket = any(${statuses}::text[])` : sql``}
+    ${jenisPengadaan.length ? sql`and l.jenis_pengadaan = any(${jenisPengadaan}::text[])` : sql``}
+    ${tahapan.length ? sql`and l.tahapan_pengadaan = any(${tahapan}::text[])` : sql``}
+    ${tahunJamak !== null ? sql`and l.is_tahun_jamak = ${tahunJamak}` : sql``}
+    ${paketQuery ? sql`and l.nama ilike ${like(paketQuery)}` : sql``}
+    ${penyediaQuery ? sql`and l.supplier_name ilike ${like(penyediaQuery)}` : sql``}
+    ${p.search_kode ? sql`and l.kode_paket = ${String(p.search_kode)}` : sql``}
+    ${rupCodes.length ? sql`and l.kode_rups && ${rupCodes}::text[]` : sql``}
+    ${p.kode_paket ? sql`and l.kode_paket = ${p.kode_paket}` : sql``}
+    ${p.min_nilai !== undefined ? sql`and l.total_nilai >= ${p.min_nilai}` : sql``}
+    ${p.max_nilai !== undefined ? sql`and l.total_nilai <= ${p.max_nilai}` : sql``}`;
+}
+
+function realisasiOrder(sql: Sql, p: Record<string, any>) {
+  const sort = resolveRealisasiSort(p);
+  const dir = sort.direction === 'asc' ? sql`asc` : sql`desc`;
+  return sql`${sql(sort.column)} ${dir} nulls last, l.id`;
+}
+
+const RealizationFilterFields = {
+  institution: z.string().trim().max(2000).optional().openapi({ example: 'D142', description: 'Kode K/L/PD; pisahkan dengan koma untuk beberapa nilai' }),
+  year: z.coerce.number().int().min(2018).max(2100).optional(),
+  jenis_instansi: z.string().trim().max(300).optional().openapi({ description: 'Kode jenis instansi (1=Kementerian, 2=Lembaga, 3=Provinsi, 4=Kabupaten, 5=Kota) atau nama kind; pisahkan koma' }),
+  satker: z.string().trim().max(2000).optional().openapi({ description: 'Kode satuan kerja; pisahkan koma' }),
+  sumber_transaksi: z.string().trim().max(1000).optional().openapi({ description: 'Nama sumber transaksi; pisahkan koma untuk beberapa nilai' }),
+  sumber_dana: z.string().trim().max(500).optional().openapi({ description: 'Sumber dana; pisahkan koma; cocok dengan token dalam nilai multi-sumber (mis. APBD;APBDP)' }),
+  metode_pengadaan: z.string().trim().max(500).optional().openapi({ description: 'Metode pengadaan; pisahkan koma' }),
+  status: z.string().trim().max(500).optional().openapi({ description: 'Alias lama untuk status_paket' }),
+  status_paket: z.string().trim().max(500).optional().openapi({ description: 'Status paket; pisahkan koma' }),
+  jenis_pengadaan: z.string().trim().max(500).optional().openapi({ description: 'Jenis pengadaan; pisahkan koma' }),
+  tahapan_pengadaan: z.string().trim().max(500).optional().openapi({ description: 'Tahapan pengadaan; pisahkan koma' }),
+  is_tahun_jamak: z.enum(['Ya', 'No', 'Tidak', 'true', 'false', '1', '0']).optional().openapi({ description: 'Tahun jamak: Ya/No (dashboard) atau true/false' }),
+  q: z.string().trim().min(2).max(100).optional().openapi({ description: 'Cari nama paket/barang (alias search_paket)' }),
+  search_paket: z.string().trim().min(2).max(100).optional().openapi({ description: 'Cari nama paket/barang' }),
+  search_kode: z.string().trim().min(1).max(80).optional().openapi({ description: 'Cari kode paket persis' }),
+  search_kode_rup: z.string().trim().min(1).max(200).optional().openapi({ description: 'Satu atau beberapa kode RUP persis; pisahkan koma' }),
+  search_penyedia: z.string().trim().min(2).max(100).optional().openapi({ description: 'Cari bagian nama penyedia (alias supplier)' }),
+  supplier: z.string().trim().min(2).max(100).optional().openapi({ description: 'Cari bagian nama penyedia' }),
+  kode_paket: z.string().max(80).optional(),
+  kode_rup: z.string().regex(/^\d{1,12}$/).optional(),
+  min_nilai: z.coerce.number().min(0).optional(),
+  max_nilai: z.coerce.number().min(0).optional(),
+  sort_by: z.enum(['nama_paket', 'total_nilai', 'nilai_pdn', 'nilai_umk', 'nilai_pagu']).optional().openapi({ description: 'Kolom urutan; default total_nilai' }),
+  sort_dir: z.enum(['asc', 'desc']).optional().openapi({ description: 'Arah urutan; default desc' }),
+  order: z.enum(['nilai_desc', 'nilai_asc']).optional().openapi({ description: 'Alias lama untuk urutan total_nilai' }),
+};
+
+const ValueCountSchema = z.object({ value: z.string(), count: z.number().int() });
+const LabeledCountSchema = z.object({ value: z.string(), label: z.string(), count: z.number().int() });
 
 export function realizationRoutes(sql: Sql) {
   const app = new OpenAPIHono();
@@ -241,24 +335,192 @@ export function realizationRoutes(sql: Sql) {
   app.openapi(
     createRoute({
       method: 'get',
+      path: '/realization/facets',
+      tags: ['Realization (INAPROC)'],
+      summary: 'Values and counts for the INAPROC Realisasi filters (dropdown options)',
+      description:
+        'Options are computed from the loaded inaproc_realisasi_lines rows (see /realization/coverage). ' +
+        'Counts are row counts. For satker, pass institution; status_paket can be narrowed with sumber_transaksi. ' +
+        'eselon is not present in the INAPROC CSV export and is returned empty.',
+      request: {
+        query: z.object({
+          year: z.coerce.number().int().min(2018).max(2100).optional(),
+          jenis_instansi: z.string().trim().max(300).optional(),
+          institution: z.string().trim().max(2000).optional().openapi({ description: 'Kode K/L/PD (pisahkan koma) — narrows satker options' }),
+          sumber_transaksi: z.string().trim().max(1000).optional().openapi({ description: 'Narrows status_paket options (pisahkan koma)' }),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'Filter options',
+          content: {
+            'application/json': {
+              schema: z.object({
+                data: z.object({
+                  tahun: z.array(z.object({ value: z.number().int(), count: z.number().int() })),
+                  jenis_instansi: z.array(z.object({ value: z.string(), kind: z.string(), label: z.string(), count: z.number().int() })),
+                  instansi: z.array(z.object({ value: z.string(), label: z.string(), name_in_source: z.string().nullable(), count: z.number().int() })),
+                  satker: z.array(LabeledCountSchema),
+                  sumber_transaksi: z.array(ValueCountSchema),
+                  sumber_dana: z.array(ValueCountSchema),
+                  metode_pengadaan: z.array(ValueCountSchema),
+                  jenis_pengadaan: z.array(ValueCountSchema),
+                  status_paket: z.array(ValueCountSchema),
+                  tahun_jamak: z.array(z.object({ value: z.string(), label: z.string(), count: z.number().int() })),
+                  eselon: z.array(LabeledCountSchema),
+                }),
+                notes: z.array(z.string()),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    async (c) => {
+      const q = c.req.valid('query');
+      const year = q.year;
+      const kinds = parseJenisInstansiKinds(q.jenis_instansi);
+      const insts = parseInstitutionCodes(q.institution);
+      const sources = splitFilterList(q.sumber_transaksi);
+      const base = (opts: { inst?: boolean; sumber?: boolean } = {}) => sql`where true
+        ${year ? sql`and l.year = ${year}` : sql``}
+        ${kinds.length ? sql`and i.kind = any(${kinds}::text[])` : sql``}
+        ${opts.inst && insts.length ? sql`and l.institution_code = any(${insts}::text[])` : sql``}
+        ${opts.sumber && sources.length ? sql`and l.sumber_transaksi = any(${sources}::text[])` : sql``}`;
+      const from = sql`from inaproc_realisasi_lines l left join institutions i on i.code = l.institution_code`;
+
+      const [years, jenisRows, instRows, satkerRows, sumberRows, fundRows, methodRows, jenisPengRows, statusRows, jamakRows] =
+        await Promise.all([
+          sql`select l.year as value, count(*)::int as count from inaproc_realisasi_lines l group by 1 order by 1 desc`,
+          sql`select i.kind as kind, count(*)::int as count from inaproc_realisasi_lines l left join institutions i on i.code = l.institution_code
+              where true ${year ? sql`and l.year = ${year}` : sql``} and i.kind is not null group by 1`,
+          sql`select l.institution_code as value, coalesce(i.name, l.institution_name) as label, l.institution_name as name_in_source, count(*)::int as count
+              ${from} ${base()} and l.institution_code is not null group by 1, 2, 3 order by 2`,
+          insts.length
+            ? sql`select l.satker_code as value, min(l.satker_name) as label, count(*)::int as count
+                  ${from} ${base({ inst: true })} and l.satker_code is not null group by 1 order by 2`
+            : Promise.resolve([]),
+          sql`select l.sumber_transaksi as value, count(*)::int as count ${from} ${base({ inst: true })}
+              and l.sumber_transaksi is not null group by 1 order by 2 desc, 1`,
+          sql`select btrim(s.value) as value, count(*)::int as count
+              from (select regexp_split_to_table(regexp_replace(coalesce(l.sumber_dana, ''), ';', ',', 'g'), ',') as value
+                    ${from} ${base({ inst: true })}) s
+              where btrim(s.value) <> '' group by 1 order by 2 desc, 1`,
+          sql`select l.metode_pengadaan as value, count(*)::int as count ${from} ${base({ inst: true })}
+              and l.metode_pengadaan is not null and l.metode_pengadaan <> '' group by 1 order by 2 desc, 1`,
+          sql`select l.jenis_pengadaan as value, count(*)::int as count ${from} ${base({ inst: true })}
+              and l.jenis_pengadaan is not null and l.jenis_pengadaan <> '' group by 1 order by 2 desc, 1`,
+          sql`select l.status_paket as value, count(*)::int as count ${from} ${base({ inst: true, sumber: true })}
+              and l.status_paket is not null and l.status_paket <> '' group by 1 order by 2 desc, 1`,
+          sql`select l.is_tahun_jamak as value, count(*)::int as count ${from} ${base({ inst: true })}
+              group by 1`,
+        ]);
+
+      const jenisCounts = new Map<string, number>();
+      for (const row of jenisRows as any[]) jenisCounts.set(String(row.kind), Number(row.count));
+      const tahunJamakCounts = new Map<string, number>();
+      for (const row of jamakRows as any[]) tahunJamakCounts.set(String(row.value), Number(row.count));
+      const pairs = (rows: any[]) => rows.map((r) => ({ value: String(r.value), count: Number(r.count) }));
+      const labeled = (rows: any[]) => rows.map((r) => ({ value: String(r.value), label: String(r.label ?? r.value), count: Number(r.count) }));
+
+      return c.json(
+        {
+          data: {
+            tahun: (years as any[]).map((r) => ({ value: Number(r.value), count: Number(r.count) })),
+            jenis_instansi: JENIS_INSTANSI_OPTIONS.map((opt) => ({
+              value: opt.value,
+              kind: opt.kind,
+              label: opt.label,
+              count: jenisCounts.get(opt.kind) ?? 0,
+            })),
+            instansi: (instRows as any[]).map((r) => ({
+              value: String(r.value),
+              label: String(r.label),
+              name_in_source: r.name_in_source ?? null,
+              count: Number(r.count),
+            })),
+            satker: labeled(satkerRows as any[]),
+            sumber_transaksi: pairs(sumberRows as any[]),
+            sumber_dana: pairs(fundRows as any[]),
+            metode_pengadaan: pairs(methodRows as any[]),
+            jenis_pengadaan: pairs(jenisPengRows as any[]),
+            status_paket: pairs(statusRows as any[]),
+            tahun_jamak: [
+              { value: 'Ya', label: 'Ya', count: tahunJamakCounts.get('true') ?? 0 },
+              { value: 'No', label: 'Tidak', count: tahunJamakCounts.get('false') ?? 0 },
+            ],
+            eselon: [],
+          },
+          notes: REALIZATION_NOTES,
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/realization/summary',
+      tags: ['Realization (INAPROC)'],
+      summary: 'Filtered totals for INAPROC Realisasi rows',
+      description: 'Totals over the rows matching the same filters as GET /realization.',
+      request: { query: z.object(RealizationFilterFields) },
+      responses: {
+        200: {
+          description: 'Summary',
+          content: {
+            'application/json': {
+              schema: z.object({
+                data: z.object({
+                  rows: z.number().int().openapi({ description: 'Number of matching order lines (registry rows)' }),
+                  orders: z.number().int().openapi({ description: 'Distinct (sumber_transaksi, kode_paket) pairs' }),
+                  total_nilai: z.number().nullable(),
+                  nilai_pdn: z.number().nullable(),
+                  nilai_umk: z.number().nullable(),
+                  nilai_pagu: z.number().nullable(),
+                }),
+                notes: z.array(z.string()),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    async (c) => {
+      const p = c.req.valid('query');
+      const where = realisasiWhere(sql, p);
+      const [tot] = await sql`
+        select count(*)::int as rows, count(distinct (l.sumber_transaksi, l.kode_paket))::int as orders,
+               sum(l.total_nilai) as total_nilai, sum(l.nilai_pdn) as nilai_pdn, sum(l.nilai_umk) as nilai_umk,
+               sum(l.nilai_pagu) as nilai_pagu
+        from inaproc_realisasi_lines l left join institutions i on i.code = l.institution_code ${where}`;
+      return c.json(
+        {
+          data: {
+            rows: tot?.rows ?? 0,
+            orders: tot?.orders ?? 0,
+            total_nilai: num(tot?.total_nilai),
+            nilai_pdn: num(tot?.nilai_pdn),
+            nilai_umk: num(tot?.nilai_umk),
+            nilai_pagu: num(tot?.nilai_pagu),
+          },
+          notes: REALIZATION_NOTES,
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: '/realization',
       tags: ['Realization (INAPROC)'],
       summary: 'Search INAPROC Realisasi packages and order lines',
       description: REALIZATION_NOTES.map((n) => `- ${n}`).join('\n'),
       request: {
-        query: PaginationQuery.extend({
-          institution: z.string().regex(/^[A-Z]{1,3}\d{1,5}$/).optional().openapi({ example: 'D142' }),
-          year: z.coerce.number().int().min(2018).max(2100).optional(),
-          sumber_transaksi: z.string().max(80).optional().openapi({ example: 'E-Katalog Versi 5.0' }),
-          q: z.string().trim().min(2).max(100).optional().openapi({ description: 'Words in the package or item name' }),
-          supplier: z.string().trim().min(2).max(100).optional().openapi({ description: 'Part of the supplier name' }),
-          status: z.string().max(80).optional(),
-          kode_paket: z.string().max(60).optional(),
-          kode_rup: z.string().regex(/^\d{1,12}$/).optional(),
-          min_nilai: z.coerce.number().min(0).optional(),
-          max_nilai: z.coerce.number().min(0).optional(),
-          order: z.enum(['nilai_desc', 'nilai_asc']).default('nilai_desc'),
-        }),
+        query: PaginationQuery.extend(RealizationFilterFields),
       },
       responses: {
         200: {
@@ -273,25 +535,16 @@ export function realizationRoutes(sql: Sql) {
     }),
     async (c) => {
       const p = c.req.valid('query');
-      const where = sql`
-        where true
-        ${p.institution ? sql`and l.institution_code = ${p.institution}` : sql``}
-        ${p.year ? sql`and l.year = ${p.year}` : sql``}
-        ${p.sumber_transaksi ? sql`and l.sumber_transaksi = ${p.sumber_transaksi}` : sql``}
-        ${p.q ? sql`and l.nama ilike ${'%' + p.q.replace(/[\\%_]/g, '\\$&') + '%'}` : sql``}
-        ${p.supplier ? sql`and l.supplier_name ilike ${'%' + p.supplier.replace(/[\\%_]/g, '\\$&') + '%'}` : sql``}
-        ${p.status ? sql`and l.status_paket = ${p.status}` : sql``}
-        ${p.kode_paket ? sql`and l.kode_paket = ${p.kode_paket}` : sql``}
-        ${p.kode_rup ? sql`and l.kode_rups @> ${[p.kode_rup]}::text[]` : sql``}
-        ${p.min_nilai !== undefined ? sql`and l.total_nilai >= ${p.min_nilai}` : sql``}
-        ${p.max_nilai !== undefined ? sql`and l.total_nilai <= ${p.max_nilai}` : sql``}`;
-      const order = p.order === 'nilai_asc' ? sql`l.total_nilai asc nulls last, l.id` : sql`l.total_nilai desc nulls last, l.id`;
+      const where = realisasiWhere(sql, p);
+      const order = realisasiOrder(sql, p);
       const [rows, [count]] = await Promise.all([
         sql`
           select l.*, f.file_name, f.downloaded_at
-          from inaproc_realisasi_lines l join inaproc_realisasi_files f on f.sha256 = l.file_sha256
+          from inaproc_realisasi_lines l
+          left join institutions i on i.code = l.institution_code
+          join inaproc_realisasi_files f on f.sha256 = l.file_sha256
           ${where} order by ${order} limit ${p.limit} offset ${p.offset}`,
-        sql`select count(*)::int as total from inaproc_realisasi_lines l ${where}`,
+        sql`select count(*)::int as total from inaproc_realisasi_lines l left join institutions i on i.code = l.institution_code ${where}`,
       ]);
       return c.json(
         { data: rows.map(toLine), meta: { total: count!.total, limit: p.limit, offset: p.offset }, notes: REALIZATION_NOTES },

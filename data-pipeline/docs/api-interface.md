@@ -640,12 +640,58 @@ interface RealizationLine {
   total_nilai: number | null;       // nilai tercatat paket/baris, BUKAN harga satuan
   nilai_pdn: number | null;
   nilai_umk: number | null;
+  is_tahun_jamak: boolean | null;
+  informasi_tahun_jamak: string | null;
   inaproc_url: string | null;       // halaman paket di data.inaproc.id (rincian barang e-Katalog 6.0 ada di sana)
   provenance: { source_id: 'inaproc'; file_name: string; downloaded_at: string | null; ingestion_run_id: number };
 }
 
-// GET /realization?institution=D142&year=2025&sumber_transaksi=&q=beton&supplier=&status=&kode_paket=&kode_rup=&min_nilai=&max_nilai=&order=nilai_desc|nilai_asc&limit=&offset=
+// GET /realization
+// Filter sama dengan dashboard data.inaproc.id/realisasi; parameter multi menerima nilai dipisah koma.
+//   institution=D142, tahun=2025, jenis_instansi=4 (atau kind: kabupaten), satker=<kode>,
+//   sumber_transaksi=E-Katalog Versi 6.0, sumber_dana=APBD, metode_pengadaan=E-Purchasing,
+//   status_paket=PAKET SELESAI (alias lama: status), jenis_pengadaan=Barang, tahapan_pengadaan=Kontrak,
+//   is_tahun_jamak=Ya|No|true|false,
+//   q/search_paket=<kata nama paket>, search_kode=<kode paket persis>, search_kode_rup=<kode RUP persis, pisah koma>,
+//   search_penyedia/supplier=<bagian nama penyedia>, kode_paket=, kode_rup=, min_nilai=, max_nilai=,
+//   sort_by=nama_paket|total_nilai|nilai_pdn|nilai_umk|nilai_pagu, sort_dir=asc|desc,
+//   order=nilai_desc|nilai_asc (alias lama untuk total_nilai), limit=, offset=
+// Catatan: eselon dan kd_penyedia tidak tersedia di ekspor CSV INAPROC (tidak ada di skema kita).
 type RealizationList = Page<RealizationLine> & { notes: string[] };
+
+// GET /realization/facets?year=&jenis_instansi=&institution=&sumber_transaksi=
+// Opsi dropdown + jumlah baris (count) dari data yang sudah dimuat. satker hanya diisi bila institution diberikan;
+// status_paket bisa dipersempit dengan sumber_transaksi; eselon selalu [] (tidak ada di CSV).
+interface RealizationFacets {
+  data: {
+    tahun: { value: number; count: number }[];
+    jenis_instansi: { value: string; kind: string; label: string; count: number }[]; // value: 1..5
+    instansi: { value: string; label: string; name_in_source: string | null; count: number }[];
+    satker: { value: string; label: string; count: number }[];
+    sumber_transaksi: { value: string; count: number }[];
+    sumber_dana: { value: string; count: number }[];
+    metode_pengadaan: { value: string; count: number }[];
+    jenis_pengadaan: { value: string; count: number }[];
+    status_paket: { value: string; count: number }[];
+    tahun_jamak: { value: 'Ya' | 'No'; label: string; count: number }[];
+    eselon: { value: string; label: string; count: number }[];
+  };
+  notes: string[];
+}
+
+// GET /realization/summary?<filter yang sama dengan /realization>
+// Total baris/paket/nilai untuk kartu ringkasan di atas tabel.
+interface RealizationSummary {
+  data: {
+    rows: number;                    // jumlah baris cocok (sama dengan meta.total di /realization)
+    orders: number;                  // distinct (sumber_transaksi, kode_paket)
+    total_nilai: number | null;
+    nilai_pdn: number | null;
+    nilai_umk: number | null;
+    nilai_pagu: number | null;
+  };
+  notes: string[];
+}
 
 interface RealizationGroup { value: string | null; orders: number; lines: number; total_nilai: number | null }
 // GET /institutions/{code}/realization?year=   (year default: tahun terbaru yang dimuat)
