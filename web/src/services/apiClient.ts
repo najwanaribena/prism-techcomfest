@@ -28,6 +28,7 @@ import type {
   InstitutionRealizationResponse,
   RealizationCoverageResponse,
   HarvestRequestResponse,
+  HarvestProvisionalRowsResponse,
   RealizationDetailResponse,
   RealizationListResponse,
 } from '../types/api';
@@ -547,4 +548,16 @@ export async function requestHarvest(body: HarvestRequestBody): Promise<HarvestR
 
 export async function getHarvestRequest(id: number): Promise<HarvestRequestResponse> {
   return fetchJson<HarvestRequestResponse>(`/realization/harvest-requests/${id}`, undefined, 0);
+}
+
+/** Rows captured so far by a running table harvest (provisional), paged in dashboard order. */
+export async function getHarvestRequestRows(
+  id: number,
+  params: { offset: number; limit: number }
+): Promise<HarvestProvisionalRowsResponse> {
+  return fetchJson<HarvestProvisionalRowsResponse>(
+    `/realization/harvest-requests/${id}/rows`,
+    { offset: params.offset, limit: Math.min(params.limit, 100) },
+    0
+  );
 }

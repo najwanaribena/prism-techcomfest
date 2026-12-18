@@ -1,17 +1,24 @@
-import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
-import { getInstitutionRealization, invalidateApiCache } from '../services/apiClient';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowRight, Loader2 } from 'lucide-react';
+import {
+  getHarvestRequestRows,
+  getInstitutionRealization,
+  getRealizationList,
+  invalidateApiCache,
+} from '../services/apiClient';
 import { useApiQuery } from '../hooks/useApi';
 import {
   formatCompactRupiah,
   formatDateWib,
   formatNumber,
   formatRatioPercent,
+  formatRupiah,
   sumberTransaksiTone,
 } from '../services/formatters';
 import { navigateTo } from '../services/router';
-import type { RealizationGroup } from '../types/api';
-import { AboutData, Button, EmptyState, ErrorPanel, Section, SkeletonRows, StatsSkeleton, Tag } from './ui';
+import type { HarvestProvisionalRow, HarvestRequest, RealizationGroup } from '../types/api';
+import { AboutData, Button, EmptyState, ErrorPanel, PaginationBar, Section, Skeleton, SkeletonRows, Tag } from './ui';
+import { Progress } from './ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { ShareBars, SERIES } from './charts';
@@ -51,9 +58,10 @@ export function InstitutionRealizationSection({ code }: { code: string }) {
   if (query.loading) {
     return (
       <div className="space-y-4">
-        <StatsSkeleton />
-        <Section title="Realisasi per paket">
-          <SkeletonRows rows={4} />
+        <SummarySkeleton />
+        <StatsBlocksSkeleton />
+        <Section title="Daftar paket">
+          <SkeletonRows rows={5} />
         </Section>
       </div>
     );
@@ -62,20 +70,30 @@ export function InstitutionRealizationSection({ code }: { code: string }) {
 
   const d = query.data!.data;
   if (!d.loaded) {
-    const busy = harvest.state.kind !== 'unavailable' && harvest.state.kind !== 'idle';
-    return busy ? (
-      <HarvestStatusPanel state={harvest.state} onRetry={harvest.retry} kind="scope" />
-    ) : (
-      <Section>
-        <EmptyState
-          title="Realisasi instansi ini belum tersedia"
-          action={
-            <Button variant="outline" size="sm" onClick={() => navigateTo('realisasi')}>
-              Lihat instansi yang sudah ada
-            </Button>
-          }
-        />
-      </Section>
+    if (harvest.state.kind === 'failed') return <HarvestStatusPanel state={harvest.state} onRetry={harvest.retry} kind="scope" />;
+    if (harvest.state.kind === 'idle' || harvest.state.kind === 'unavailable') {
+      return (
+        <Section>
+          <EmptyState
+            title="Realisasi instansi ini belum tersedia"
+            action={
+              <Button variant="outline" size="sm" onClick={() => navigateTo('realisasi')}>
+                Lihat instansi yang sudah ada
+              </Button>
+            }
+          />
+        </Section>
+      );
+    }
+    // Loading from INAPROC: the table pages through rows captured so far; stats wait for the
+    // complete, validated table.
+    const request = harvest.state.kind === 'waiting' ? harvest.state.request : null;
+    return (
+      <div className="space-y-4">
+        <HarvestSummary request={request} />
+        <StatsBlocksSkeleton />
+        <ProvisionalTable request={request} />
+      </div>
     );
   }
 
@@ -168,6 +186,8 @@ export function InstitutionRealizationSection({ code }: { code: string }) {
         </Section>
       )}
 
+      <PackagesTable key={`${code}-${d.year}`} code={code} year={d.year} />
+
       <AboutData notes={query.data!.notes}>
         <p>
           Sumber: tabel Realisasi di dashboard data.inaproc.id
@@ -177,5 +197,205 @@ export function InstitutionRealizationSection({ code }: { code: string }) {
         {d.pdn_share !== null && <p>Porsi produk dalam negeri di data ini: {formatRatioPercent(d.pdn_share)}.</p>}
       </AboutData>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------------------------------- */
+
+function SummarySkeleton({ children }: { children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-baseline gap-3">
+        <Skeleton className="h-7 w-36" />
+        <Skeleton className="h-4 w-52" />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Summary row while the table is fetched: skeleton figures plus a small percentage bar. */
+function HarvestSummary({ request }: { request: HarvestRequest | null }) {
+  const progress = request?.progress ?? null;
+  const share = progress?.rows_total ? Math.min(progress.rows_captured / progress.rows_total, 1) : null;
+  const queued = request?.status === 'queued' && (request.queue_position ?? 0) > 1;
+  return (
+    <SummarySkeleton>
+      <div className="w-full max-w-xs space-y-1.5 sm:w-64" role="status" aria-live="polite">
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden="true" />
+            {queued ? `Antrean ke-${formatNumber(request!.queue_position!)}` : 'Memuat dari INAPROC'}
+          </span>
+          {share !== null && <span className="font-medium text-foreground tabular-nums">{Math.floor(share * 100)}%</span>}
+        </div>
+        <Progress value={share === null ? 0 : share * 100} className="h-1.5" />
+      </div>
+    </SummarySkeleton>
+  );
+}
+
+function StatsBlocksSkeleton() {
+  const bars = (n: number) => (
+    <div className="space-y-4 px-5 pb-5">
+      {Array.from({ length: n }).map((_, i) => (
+        <div key={i} className="space-y-2">
+          <div className="flex justify-between gap-4">
+            <Skeleton className="h-3.5" style={{ width: `${40 - i * 6}%` }} />
+            <Skeleton className="h-3.5 w-20" />
+          </div>
+          <Skeleton className="h-1.5" style={{ width: `${90 - i * 22}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div className="grid gap-4 lg:grid-cols-2" aria-busy="true">
+      <Section title="Sumber transaksi">{bars(3)}</Section>
+      <Section title="Jenis pengadaan">{bars(3)}</Section>
+    </div>
+  );
+}
+
+function PackageRows({
+  rows,
+}: {
+  rows: Array<{ key: string; nama: string; sub: string; sumber: string | null; nilai: number | null; onClick?: () => void }>;
+}) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="pl-5">Paket / barang</TableHead>
+          <TableHead className="hidden sm:table-cell">Sumber</TableHead>
+          <TableHead className="pr-5 text-right">Nilai tercatat</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r) => (
+          <TableRow key={r.key} className={r.onClick ? 'cursor-pointer' : undefined} onClick={r.onClick}>
+            <TableCell className="max-w-0 pl-5 whitespace-normal">
+              <div className="line-clamp-1 font-medium">{r.nama}</div>
+              <div className="line-clamp-1 text-xs text-muted-foreground">{r.sub}</div>
+            </TableCell>
+            <TableCell className="hidden w-44 sm:table-cell">
+              {r.sumber ? <Tag tone={sumberTransaksiTone(r.sumber)}>{r.sumber}</Tag> : '-'}
+            </TableCell>
+            <TableCell className="w-28 pr-5 text-right font-medium tabular-nums sm:w-36" title={formatRupiah(r.nilai)}>
+              {formatCompactRupiah(r.nilai)}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+/** Rows captured so far by the running harvest; paging stops at the last loaded row. */
+function ProvisionalTable({ request }: { request: HarvestRequest | null }) {
+  const [offset, setOffset] = useState(0);
+  const [limit, setLimit] = useState(20);
+  const [rows, setRows] = useState<HarvestProvisionalRow[] | null>(null);
+  const id = request?.id ?? null;
+  const loaded = request?.progress?.rows_captured ?? 0;
+  const total = request?.progress?.rows_total ?? null;
+  // Refetch when the page changes, or when the current page was still filling up.
+  const onPage = Math.max(0, Math.min(loaded - offset, limit));
+
+  useEffect(() => {
+    if (id === null || onPage === 0) return;
+    let cancelled = false;
+    getHarvestRequestRows(id, { offset, limit })
+      .then((res) => {
+        if (!cancelled && res.data.length > 0) setRows(res.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [id, offset, limit, onPage]);
+
+  return (
+    <Section
+      title="Daftar paket"
+      description={
+        loaded > 0
+          ? `${formatNumber(loaded)}${total ? ` dari ${formatNumber(total)}` : ''} baris sudah termuat · sementara, belum divalidasi`
+          : undefined
+      }
+    >
+      {rows === null || loaded === 0 ? (
+        <SkeletonRows rows={5} />
+      ) : (
+        <>
+          <PackageRows
+            rows={rows.map((r, i) => ({
+              key: `${r.kode_paket ?? ''}-${offset + i}`,
+              nama: r.nama_paket ?? '-',
+              sub: [r.nama_penyedia, r.nama_satuan_kerja].filter(Boolean).join(' · ') || 'Penyedia tidak tercatat',
+              sumber: r.sumber_transaksi ?? null,
+              nilai: typeof r.total_nilai === 'number' ? r.total_nilai : null,
+            }))}
+          />
+          <PaginationBar
+            total={loaded}
+            limit={limit}
+            offset={offset}
+            onChangeOffset={setOffset}
+            onChangeLimit={(next) => {
+              setLimit(next);
+              setOffset(0);
+            }}
+          />
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** Packages of the loaded table (official rows). */
+function PackagesTable({ code, year }: { code: string; year: number | null }) {
+  const [offset, setOffset] = useState(0);
+  const [limit, setLimit] = useState(20);
+  const list = useApiQuery(
+    () => getRealizationList({ institution: code, year: year ?? undefined, limit, offset }),
+    [code, year, limit, offset]
+  );
+  const rows = list.data?.data ?? [];
+  return (
+    <Section title="Daftar paket" description={list.data ? `${formatNumber(list.data.meta.total)} baris, nilai terbesar dulu` : undefined}>
+      {list.loading ? (
+        <SkeletonRows rows={5} />
+      ) : list.error ? (
+        <div className="px-5 pb-5">
+          <ErrorPanel error={list.error} onRetry={list.reload} />
+        </div>
+      ) : rows.length === 0 ? (
+        <EmptyState title="Tidak ada paket" />
+      ) : (
+        <>
+          <PackageRows
+            rows={rows.map((r) => ({
+              key: String(r.id),
+              nama: r.nama,
+              sub: [r.supplier_name ?? 'Penyedia tidak tercatat', r.satker.name].filter(Boolean).join(' · '),
+              sumber: r.sumber_transaksi,
+              nilai: r.total_nilai,
+              onClick: () => navigateTo('realisasi', r.kode_paket),
+            }))}
+          />
+          <PaginationBar
+            total={list.data!.meta.total}
+            limit={limit}
+            offset={offset}
+            onChangeOffset={setOffset}
+            onChangeLimit={(next) => {
+              setLimit(next);
+              setOffset(0);
+            }}
+          />
+        </>
+      )}
+    </Section>
   );
 }

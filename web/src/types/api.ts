@@ -609,6 +609,15 @@ export interface HarvestRequest {
   message: string | null;
 }
 
+/** One row captured so far by a running table harvest (provisional, not validated). */
+export type HarvestProvisionalRow = NonNullable<HarvestRequest['preview']>[number];
+
+export interface HarvestProvisionalRowsResponse {
+  data: HarvestProvisionalRow[];
+  meta: { loaded: number; rows_total: number | null; offset: number; limit: number; status: HarvestRequest['status'] };
+  notes: string[];
+}
+
 export interface HarvestRequestResponse {
   data: HarvestRequest;
   notes: string[];
