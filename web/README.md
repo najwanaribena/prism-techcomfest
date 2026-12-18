@@ -1,56 +1,67 @@
-# PRISM Web (`web/`)
+# PRISM Web
 
-Aplikasi web full-stack **PRISM** (*Public Resource Intelligence & Spending Monitor*) menggunakan **Next.js 15 App Router + React 19 + TypeScript + Tailwind CSS + Recharts + PostgreSQL (`postgres`)**.
+Aplikasi web PRISM: tampilan, akun, dan forum.
 
-> PRISM adalah lapisan analisis di atas data publik, bukan marketplace dan bukan alat menuduh. Seluruh halaman data pengadaan dan bacaan forum tetap terbuka tanpa login.
+Stack: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, Recharts, PostgreSQL.
 
-## Arsitektur
+## Cara kerja
 
-- **Proxy Data API (`/api/prism/[...path]`):** meneruskan request `GET` ke PRISM Data API (`../data-pipeline`) dari sisi server dengan menyisipkan header `X-API-Key`. `PRISM_API_KEY` tidak pernah dikirim ke browser.
-- **Database web terpisah (`prism_web`):** hanya menyimpan akun (`users`), sesi (`sessions`), dan forum diskusi (`forum_topics`, `forum_comments`). Web tidak pernah membaca database `data-pipeline` secara langsung; topik forum yang terkait data hanya menyimpan kunci resmi (`code`, `ocid`, `kode_rup`, `supplier_id`).
-- **Autentikasi (`/api/auth/*`):** hash kata sandi memakai `crypto.scrypt` bawaan Node + verifikasi `timingSafeEqual`, dan sesi memakai token acak (di-hash SHA-256) di PostgreSQL dengan cookie `HttpOnly; SameSite=Lax` (tanpa Redis).
+- **Data pengadaan** hanya diambil lewat Data API ([`../data-pipeline`](../data-pipeline)), melalui proxy `/api/prism/*`. API key tetap di server dan tidak pernah dikirim ke browser.
+- **Database sendiri** (`prism_web`) khusus untuk akun, sesi, dan forum. Web tidak pernah membaca database Data API.
+- **Halaman publik** bisa dibuka tanpa login. Login hanya dibutuhkan untuk menulis di forum.
 
-## Menjalankan Secara Lokal
+## Menjalankan
+
+**Dengan Docker** (jalankan `data-pipeline` lebih dulu):
 
 ```bash
-cd web
-cp .env.example .env
-# Isi API_BASE_URL, PRISM_API_KEY, dan DATABASE_URL (Postgres lokal / Neon / Supabase)
+cp .env.example .env            # isi WEB_DB_PASSWORD dan PRISM_API_KEY
+docker compose up -d --build    # http://localhost:3000
+```
+
+**Tanpa Docker:**
+
+```bash
+cp .env.example .env            # isi API_BASE_URL, PRISM_API_KEY, DATABASE_URL
 npm install
 npm run db:migrate
-npm run dev
+npm run dev                     # http://localhost:3000
 ```
 
-Buka `http://localhost:3000`. *(Jika `DATABASE_URL` belum diisi, seluruh halaman data pengadaan publik tetap dapat dibuka; hanya login/signup dan forum yang memerlukan `DATABASE_URL`.)*
+Tanpa `DATABASE_URL`, halaman data tetap jalan. Hanya login dan forum yang mati.
 
-## Menjalankan dengan Docker Compose (Mini PC)
+Opsional di `.env`:
 
-Pastikan `data-pipeline/` sudah berjalan lebih dulu (agar jaringan Docker `prism` sudah dibuat):
+- `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`: tombol "Masuk dengan Google".
+- `RESEND_API_KEY`: mengirim kode verifikasi email. Kalau kosong, kode dicetak di log server.
 
-```bash
-cd web
-cp .env.example .env   # isi WEB_DB_PASSWORD dan PRISM_API_KEY (API_BASE_URL default http://api:8000/v1)
-docker compose up -d --build
-```
+## Perintah
 
-Web berjalan di `http://127.0.0.1:3000` (`web-db` Postgres di `127.0.0.1:5435`).
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Server development |
+| `npm run build` | Build produksi |
+| `npm run typecheck` | Cek tipe TypeScript |
+| `npm run db:migrate` | Jalankan migrasi database (`db/migrations/`) |
+| `npm run db:seed` | Isi forum dengan diskusi contoh, berlabel "Contoh" |
+| `node db/seed.mjs --clear` | Hapus semua diskusi contoh |
 
-## Endpoint Backend Web (`/api/*`)
+## Endpoint
 
-| Endpoint | Akses | Fungsi |
-| --- | --- | --- |
-| `GET /api/prism/[...path]` | Publik | Proxy read-only ke PRISM Data API (`X-API-Key` di server) |
-| `POST /api/auth/signup` | Publik | Registrasi akun baru (`name`, `email`, `password` min. 8 karakter) |
-| `POST /api/auth/login` | Publik | Masuk dengan email & kata sandi |
-| `POST /api/auth/logout` | Sesi | Keluar dan hapus sesi |
-| `GET /api/auth/me` | Publik | Cek pengguna yang sedang masuk |
-| `GET /api/forum/topics` | Publik | Daftar topik diskusi (filter `category`, `entity_type`, `entity_id`, `q`, paging) |
-| `POST /api/forum/topics` | Login | Buat topik baru (opsional ditautkan ke kode instansi/tender/RUP/penyedia) |
-| `GET /api/forum/topics/[id]` | Publik | Detail topik beserta komentar |
-| `DELETE /api/forum/topics/[id]` | Pemilik | Hapus topik milik sendiri |
-| `POST /api/forum/topics/[id]/comments` | Login | Tambah komentar pada topik |
-| `DELETE /api/forum/topics/[id]/comments/[commentId]` | Pemilik | Hapus komentar milik sendiri |
+| Endpoint | Fungsi |
+|---|---|
+| `/api/prism/*` | Proxy ke Data API |
+| `/api/auth/signup`, `login`, `logout`, `me` | Daftar, masuk, keluar, cek sesi |
+| `/api/auth/verify-email`, `resend-verification` | Verifikasi email dengan kode 6 digit |
+| `/api/auth/google/start`, `callback` | Masuk dengan Google |
+| `/api/auth/account` | Ubah atau hapus akun |
+| `/api/forum/topics` | Daftar dan buat topik |
+| `/api/forum/topics/[id]` | Detail dan hapus topik |
+| `/api/forum/topics/[id]/comments` | Balas topik |
+| `/api/forum/topics/[id]/vote`, `.../comments/[commentId]/vote` | Vote topik dan balasan |
+| `/api/forum/images` | Unggah gambar forum |
+| `/api/geo/provinces`, `/api/geo/kabkota/[provinceKey]` | Batas wilayah untuk peta |
 
 ## Atribusi
 
-Data tender: OCDS Indonesia oleh Indonesia Corruption Watch / opentender.net, lisensi [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+Data tender dari OCDS Indonesia oleh Indonesia Corruption Watch / opentender.net, berlisensi [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
