@@ -409,7 +409,7 @@ export async function harvestInaprocDashboard(sql: Sql, args: string[]) {
   );
 }
 
-interface DetailCandidate {
+export interface DetailCandidate {
   kode_paket: string;
   year: number;
   institution_code: string | null;
@@ -424,7 +424,7 @@ interface DetailJobCounters {
   notes: string[];
 }
 
-async function storeCapturedDetail(
+export async function storeCapturedDetail(
   sql: Sql,
   runId: number,
   candidate: DetailCandidate,

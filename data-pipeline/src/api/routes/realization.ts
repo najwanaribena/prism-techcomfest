@@ -5,6 +5,7 @@
 //   GET /v1/realization/{kode_paket}/detail     captured package detail (E-Katalog 6.0 items, Tender detail + schedule)
 //   GET /v1/institutions/{code}/realization     per-institution summary for one year
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { ensureDetailLive } from '../../pipelines/inaproc/live-detail.ts';
 import type { Sql } from '../../db/client.ts';
 import { parseLokasi, textOrNull } from '../../pipelines/inaproc/dashboard-parse.ts';
 import { inaprocDetailUrl } from '../../pipelines/inaproc/realisasi-parse.ts';
@@ -23,6 +24,7 @@ export const REALIZATION_NOTES = [
 
 export const REALIZATION_DETAIL_NOTES = [
   'Package details are captured from the public detail view of data.inaproc.id. Only some packages have a detail response; a null kind means it has not been captured yet.',
+  'A missing detail of a loaded E-Katalog 6.0 or Tender package is fetched from data.inaproc.id while this request is answered (at most ~4 s, de-duplicated and capped). If it is still missing (slow source or recent failure), retry shortly or queue it with POST /v1/realization/harvest-requests.',
   'ekatalog detail exists for E-Katalog 6.0 orders and lists the ordered items with quantity, unit price and subtotal (transaction values, not catalogue display prices). E-Katalog 5.0 / Non Tender detail responses return detail=null at the source.',
   'tender detail exists for Tender sources: the source detail fields and the tender schedule (jadwal) when present.',
   'Unit prices and quantities here come from the detail response; a Realisasi table row alone only has the recorded package/line value (total_nilai).',
@@ -469,6 +471,8 @@ export function realizationRoutes(sql: Sql) {
     }),
     async (c) => {
       const { kode_paket } = c.req.valid('param');
+      // A missing detail of a loaded E-Katalog 6.0 / Tender package is fetched now (≤ ~4 s).
+      await ensureDetailLive(sql, kode_paket);
       const rows = await sql<Record<string, any>[]>`
         select id, kode_paket, detail_kind, sumber_transaksi, year, institution_code, has_detail,
                detail, jadwal, source_url, fetched_at, ingestion_run_id

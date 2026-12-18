@@ -58,7 +58,9 @@ export class RateLimiter {
  * the on-demand SiRUP detail, and harvest requests (which queue INAPROC harvests).
  */
 export const isLiveRoute = (path: string) =>
-  /^\/v1\/rup\/\d+$/.test(path) || path === '/v1/realization/harvest-requests';
+  /^\/v1\/rup\/\d+$/.test(path) ||
+  /^\/v1\/realization\/[A-Za-z0-9_-]+\/detail$/.test(path) ||
+  path === '/v1/realization/harvest-requests';
 
 /**
  * Cache-Control for a successful response, by how often the data behind it changes. Routes may set

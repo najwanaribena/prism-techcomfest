@@ -687,7 +687,9 @@ interface RealizationCoverageRow {
 **Detail per paket (opsional, hasil `inaproc:harvest-details`):**
 
 ```ts
-// GET /realization/{kode_paket}/detail → selalu 200; ekatalog/tender null = belum ditangkap
+// GET /realization/{kode_paket}/detail → selalu 200; ekatalog/tender null = belum ditangkap.
+// Detail yang belum ada (paket E-Katalog 6.0/Tender yang sudah dimuat) diambil live dari INAPROC saat request ini dijawab
+// (biasanya < 1 dtk, maks ~4 dtk; rate limit `live`). Kalau masih null, coba lagi sebentar atau antrekan lewat harvest-requests.
 type DetailProvenance = { source_id: 'inaproc'; source_url: string; fetched_at: string; ingestion_run_id: number };
 interface EkatalogItemDetail {
   line_no: number; order_id: string | null; kode_produk: string | null; nama_produk: string | null;
@@ -769,6 +771,7 @@ interface HarvestRequest {
 | `/tenders` tanpa filter, urut nilai, atau pencarian judul `q` | 100–400 ms |
 | `/rup` | 10–50 ms |
 | `/rup/{kode}` pertama kali (ambil langsung dari SiRUP) | 0,5–3 detik; berikutnya ~5 ms |
+| `/realization/{kode_paket}/detail` yang detailnya belum ada (ambil langsung dari INAPROC) | ~0,5 detik, maks ~4 detik; berikutnya 5–20 ms |
 
 - Kotak pencarian: debounce sekitar 300 ms. `/tenders`, `/suppliers`, dan `/rup` menolak `q` yang kurang dari 2 huruf (400). `/institutions` menerima 1 huruf.
 - Halaman detail RUP: tampilkan skeleton saat loading. Request pertama bisa memakan sampai 3 detik.
