@@ -6,7 +6,7 @@ import {
   appOrigin,
   exchangeCode,
   googleConfig,
-  safeReturnHash,
+  safeReturnPath,
   type OAuthState,
 } from '../../../../../lib/google-oauth';
 
@@ -30,9 +30,9 @@ function accountName(name: string | null, email: string): string {
 export async function GET(request: NextRequest) {
   const origin = appOrigin(request);
   const saved = readState(request.cookies.get(OAUTH_COOKIE_NAME)?.value);
-  const back = safeReturnHash(saved?.back);
+  const back = safeReturnPath(saved?.back);
   const fail = (code: string) => {
-    const res = NextResponse.redirect(`${origin}/#/masuk?galat=${code}&kembali=${encodeURIComponent(back)}`);
+    const res = NextResponse.redirect(`${origin}/masuk?galat=${code}&kembali=${encodeURIComponent(back)}`);
     res.cookies.set(OAUTH_COOKIE_NAME, '', { path: '/api/auth/google', maxAge: 0 });
     return res;
   };
@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
     if (!user) return fail('google_akun'); // email already tied to another Google account
 
     const { rawToken, expiresAt } = await createSession(user.id);
-    const res = NextResponse.redirect(`${origin}/${back}`);
+    const res = NextResponse.redirect(`${origin}${back}`);
     res.cookies.set(OAUTH_COOKIE_NAME, '', { path: '/api/auth/google', maxAge: 0 });
     attachSessionCookie(res, rawToken, expiresAt, origin);
     return res;

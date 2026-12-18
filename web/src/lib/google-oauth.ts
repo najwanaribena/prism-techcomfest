@@ -29,9 +29,16 @@ export function redirectUri(origin: string): string {
   return `${origin}/api/auth/google/callback`;
 }
 
-/** Only in-app hash routes are allowed as the page to return to (no open redirect). */
-export function safeReturnHash(value: string | null | undefined): string {
-  if (!value || !/^#\/[\w\-/?=&%.~+]*$/.test(value) || /^#\/(masuk|daftar)\b/.test(value)) return '#/dashboard';
+/** Only same-origin in-app paths are allowed as the page to return to (no open redirect). */
+export function safeReturnPath(value: string | null | undefined): string {
+  if (
+    !value ||
+    !/^\/(?!\/)[\w\-/?=&%.~+]*$/.test(value) ||
+    value.startsWith('/api/') ||
+    /^\/(masuk|daftar)(\/|\?|$)/.test(value)
+  ) {
+    return '/dashboard';
+  }
   return value;
 }
 

@@ -16,7 +16,7 @@ export function ContactLink() {
   );
 }
 
-/** Plain server-rendered page for the privacy policy and terms (real paths, not #/ routes). */
+/** Plain server-rendered page for the privacy policy and terms (server-rendered, outside the client app). */
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="min-h-screen bg-page">

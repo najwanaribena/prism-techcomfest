@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { parseHashRoute, type ParsedRoute } from './services/router';
+import { NAVIGATE_EVENT, buildPath, parseHashRoute, parseRoute, type ParsedRoute } from './services/router';
 import { DashboardLayout } from './components/DashboardLayout';
 import { PageSkeleton } from './components/ui';
 
@@ -50,12 +50,23 @@ function LandingLoadingFallback() {
 }
 
 export default function App() {
-  const [route, setRoute] = useState<ParsedRoute>(() => parseHashRoute(window.location.hash));
+  const [route, setRoute] = useState<ParsedRoute>(() => {
+    // Old links (/#/realisasi/123) move to the path form (/realisasi/123) without a reload.
+    if (window.location.hash.startsWith('#/')) {
+      const legacy = parseHashRoute(window.location.hash);
+      window.history.replaceState(null, '', buildPath(legacy.section, legacy.id, Object.fromEntries(legacy.params)));
+    }
+    return parseRoute(window.location.pathname, window.location.search);
+  });
 
   useEffect(() => {
-    const onHashChange = () => setRoute(parseHashRoute(window.location.hash));
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    const onLocationChange = () => setRoute(parseRoute(window.location.pathname, window.location.search));
+    window.addEventListener('popstate', onLocationChange);
+    window.addEventListener(NAVIGATE_EVENT, onLocationChange);
+    return () => {
+      window.removeEventListener('popstate', onLocationChange);
+      window.removeEventListener(NAVIGATE_EVENT, onLocationChange);
+    };
   }, []);
 
   if (route.section === 'masuk' || route.section === 'daftar') {

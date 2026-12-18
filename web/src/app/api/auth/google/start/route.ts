@@ -6,16 +6,16 @@ import {
   authorizationUrl,
   googleConfig,
   newOAuthState,
-  safeReturnHash,
+  safeReturnPath,
 } from '../../../../../lib/google-oauth';
 
-// GET /api/auth/google/start?kembali=#/forum → redirect to Google's account chooser.
+// GET /api/auth/google/start?kembali=/forum → redirect to Google's account chooser.
 export async function GET(request: NextRequest) {
   const origin = appOrigin(request);
-  const back = safeReturnHash(request.nextUrl.searchParams.get('kembali'));
+  const back = safeReturnPath(request.nextUrl.searchParams.get('kembali'));
   const cfg = googleConfig();
   if (!cfg) {
-    return NextResponse.redirect(`${origin}/#/masuk?galat=google_off&kembali=${encodeURIComponent(back)}`);
+    return NextResponse.redirect(`${origin}/masuk?galat=google_off&kembali=${encodeURIComponent(back)}`);
   }
   const state = newOAuthState(back);
   const res = NextResponse.redirect(authorizationUrl(cfg.clientId, origin, state));

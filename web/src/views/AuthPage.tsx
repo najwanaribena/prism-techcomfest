@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { ApiClientError } from '../services/apiClient';
-import { navigateTo } from '../services/router';
+import { navigateTo, navigateToPath, safeReturnPath } from '../services/router';
 import { Brand, Button, Input } from '../components/ui';
 import { Label } from '../components/ui/label';
 
@@ -27,9 +27,7 @@ function GoogleLogo() {
 }
 
 function goBack(target: string | null) {
-  const hash = target && target.startsWith('#/') && !/^#\/(masuk|daftar)\b/.test(target) ? target : '#/dashboard';
-  window.location.hash = hash;
-  window.scrollTo({ top: 0 });
+  navigateToPath(safeReturnPath(target));
 }
 
 export function AuthPage({ mode, params }: { mode: 'masuk' | 'daftar'; params: URLSearchParams }) {
@@ -37,7 +35,7 @@ export function AuthPage({ mode, params }: { mode: 'masuk' | 'daftar'; params: U
   const back = params.get('kembali');
   const reason = params.get('alasan');
   const googleError = GOOGLE_ERRORS[params.get('galat') ?? ''] ?? null;
-  const googleHref = `/api/auth/google/start?kembali=${encodeURIComponent(back ?? '#/dashboard')}`;
+  const googleHref = `/api/auth/google/start?kembali=${encodeURIComponent(safeReturnPath(back))}`;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
