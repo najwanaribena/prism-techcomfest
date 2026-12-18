@@ -20,6 +20,8 @@ ENV HOSTNAME="0.0.0.0"
 
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+# Standalone output does not include public/ (logos, geo, auth images, llms.txt): copy it explicitly.
+COPY --from=builder /app/public ./public
 COPY --from=builder /app/db ./db
 COPY --from=deps /app/node_modules/postgres ./node_modules/postgres
 
