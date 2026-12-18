@@ -26,6 +26,9 @@ import type {
   TenderYearStatsResponse,
   TopSuppliersResponse,
   InstitutionRealizationResponse,
+  LiveRealizationFacetsResponse,
+  LiveRealizationListResponse,
+  LiveRealizationSummaryResponse,
   RealizationCoverageResponse,
   HarvestRequestResponse,
   HarvestProvisionalRowsResponse,
@@ -505,10 +508,113 @@ export async function getInstitutionRealization(
   );
 }
 
-export async function getRealizationDetail(kodePaket: string): Promise<RealizationDetailResponse> {
+export async function getRealizationDetail(
+  kodePaket: string,
+  opts: { year?: number | string; sumber_transaksi?: string } = {}
+): Promise<RealizationDetailResponse> {
   return fetchJson<RealizationDetailResponse>(
     `/realization/${encodeURIComponent(kodePaket.trim())}/detail`,
-    undefined,
+    {
+      year: opts.year || undefined,
+      sumber_transaksi: opts.sumber_transaksi || undefined,
+    },
+    300_000
+  );
+}
+
+export type LiveRealizationSortBy =
+  | ''
+  | 'nama_paket'
+  | 'total_nilai'
+  | 'nilai_pdn'
+  | 'nilai_umk'
+  | 'nilai_pagu';
+
+export interface LiveRealizationQuery {
+  year?: number | string;
+  jenis_instansi?: string;
+  institution?: string;
+  satker?: string;
+  sumber_transaksi?: string;
+  sumber_dana?: string;
+  metode_pengadaan?: string;
+  status_paket?: string;
+  is_tahun_jamak?: string;
+  search_paket?: string;
+  search_penyedia?: string;
+  search_kode?: string;
+  search_kode_rup?: string;
+  sort_by?: LiveRealizationSortBy;
+  sort_dir?: 'asc' | 'desc';
+  limit?: number;
+  page?: number;
+  cursor?: string | null;
+}
+
+function buildLiveRealizationParams(params: LiveRealizationQuery, includePagination: boolean) {
+  const clean = (v?: string) => (v && v.trim() ? v.trim() : undefined);
+  return {
+    year: params.year || undefined,
+    jenis_instansi: clean(params.jenis_instansi),
+    institution: clean(params.institution),
+    satker: clean(params.satker),
+    sumber_transaksi: clean(params.sumber_transaksi),
+    sumber_dana: clean(params.sumber_dana),
+    metode_pengadaan: clean(params.metode_pengadaan),
+    status_paket: clean(params.status_paket),
+    is_tahun_jamak: clean(params.is_tahun_jamak),
+    search_paket: clean(params.search_paket),
+    search_penyedia: clean(params.search_penyedia),
+    search_kode: clean(params.search_kode),
+    search_kode_rup: clean(params.search_kode_rup),
+    sort_by: params.sort_by || undefined,
+    sort_dir: params.sort_by ? (params.sort_dir ?? 'desc') : undefined,
+    ...(includePagination
+      ? {
+          limit: params.limit ?? 20,
+          page: params.page && params.page > 1 ? params.page : undefined,
+          cursor: params.page && params.page > 1 ? clean(params.cursor ?? undefined) : undefined,
+        }
+      : {}),
+  };
+}
+
+export async function getRealizationLiveList(
+  params: LiveRealizationQuery = {}
+): Promise<LiveRealizationListResponse> {
+  return fetchJson<LiveRealizationListResponse>(
+    '/realization/live',
+    buildLiveRealizationParams(params, true),
+    60_000
+  );
+}
+
+export async function getRealizationLiveSummary(
+  params: LiveRealizationQuery = {}
+): Promise<LiveRealizationSummaryResponse> {
+  return fetchJson<LiveRealizationSummaryResponse>(
+    '/realization/live/summary',
+    buildLiveRealizationParams(params, false),
+    60_000
+  );
+}
+
+export async function getRealizationLiveFacets(
+  params: {
+    year?: number | string;
+    jenis_instansi?: string;
+    institution?: string;
+    sumber_transaksi?: string;
+  } = {}
+): Promise<LiveRealizationFacetsResponse> {
+  return fetchJson<LiveRealizationFacetsResponse>(
+    '/realization/live/facets',
+    {
+      year: params.year || undefined,
+      jenis_instansi: params.jenis_instansi || undefined,
+      institution: params.institution || undefined,
+      sumber_transaksi: params.sumber_transaksi || undefined,
+    },
     300_000
   );
 }

@@ -1,22 +1,42 @@
-import { useMemo, useState } from 'react';
-import { Building2, ChevronDown, ExternalLink, MessageSquare, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  getRealizationCoverage,
+  Building2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  MessageSquare,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import {
+  getInstitutionDetail,
+  getInstitutions,
   getRealizationDetail,
   getRealizationList,
+  getRealizationLiveFacets,
+  getRealizationLiveList,
+  getRealizationLiveSummary,
   invalidateApiCache,
+  type LiveRealizationSortBy,
 } from '../services/apiClient';
 import { useApiQuery, useDebouncedValue } from '../hooks/useApi';
 import {
   formatCompactRupiah,
   formatDateWib,
+  formatInstitutionKind,
   formatNumber,
   formatPercent,
   formatRupiah,
   sumberTransaksiTone,
 } from '../services/formatters';
 import { navigateTo } from '../services/router';
-import type { RealizationCoverageRow, RealizationDetailResponse, RealizationLine } from '../types/api';
+import type {
+  LiveRealizationLine,
+  RealizationDetailResponse,
+  RealizationLine,
+} from '../types/api';
 import {
   AboutData,
   Button,
@@ -25,7 +45,6 @@ import {
   Input,
   PageHeader,
   PageSkeleton,
-  PaginationBar,
   Section,
   SkeletonRows,
   Stat,
@@ -37,199 +56,616 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/ui/collapsible';
 import { MarketplaceCompare, isMarketplaceComparable } from '../components/MarketplaceCompare';
 import { HarvestStatusPanel, useHarvestRequest } from '../components/InaprocHarvestStatus';
+import { MultiSelectFilter, type MultiSelectOption } from '../components/MultiSelectFilter';
 
 /** Sources whose package detail can be captured from data.inaproc.id (same list as the Data API). */
 const EKATALOG_DETAIL_SOURCES = ['E-Katalog Versi 6.0'];
 const TENDER_DETAIL_SOURCES = ['Tender', 'Tender Versi 5', 'Tender v5', 'SPSE ICB'];
 const ALL = 'all';
 
-export function RealisasiPage({ kodePaket, params }: { kodePaket: string | null; params: URLSearchParams }) {
-  if (kodePaket) return <PackageDetailView kodePaket={kodePaket} />;
-  return (
-    <RealizationListView
-      initialInstitution={params.get('institution') ?? ''}
-      initialYear={params.get('year') ?? ''}
-      initialQuery={params.get('q') ?? ''}
-      initialSupplier={params.get('supplier') ?? ''}
-    />
-  );
-}
-
-/* ------------------------------------------------------------------------------------------ */
-/* List                                                                                       */
-/* ------------------------------------------------------------------------------------------ */
-
-function institutionOptionsOf(rows: RealizationCoverageRow[]) {
-  const map = new Map<string, { name: string; total: number }>();
-  for (const r of rows) {
-    const code = r.institution.code ?? r.institution.name_in_source;
-    const cur = map.get(code) ?? { name: r.institution.name ?? r.institution.name_in_source, total: 0 };
-    cur.total += r.total_nilai ?? 0;
-    map.set(code, cur);
+function currentJakartaYear(): number {
+  try {
+    const y = Number(
+      new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric' }).format(new Date())
+    );
+    if (Number.isInteger(y) && y >= 2022) return y;
+  } catch {
+    // fall through
   }
-  return [...map.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
+  return new Date().getFullYear();
 }
 
-function RealizationListView({
-  initialInstitution,
-  initialYear,
-  initialQuery,
-  initialSupplier,
-}: {
-  initialInstitution: string;
-  initialYear: string;
-  initialQuery: string;
-  initialSupplier: string;
-}) {
-  const [institution, setInstitution] = useState(initialInstitution || ALL);
-  const [sumber, setSumber] = useState(ALL);
-  const [q, setQ] = useState(initialQuery);
-  const [supplier, setSupplier] = useState(initialSupplier);
-  const [order, setOrder] = useState<'nilai_desc' | 'nilai_asc'>('nilai_desc');
-  const [offset, setOffset] = useState(0);
-  const [limit, setLimit] = useState(20);
-  const year = initialYear;
-  const debouncedQ = useDebouncedValue(q, 350);
-  const debouncedSupplier = useDebouncedValue(supplier, 350);
+function splitParam(raw: string | null): string[] {
+  if (!raw) return [];
+  return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
+}
 
-  const coverageQuery = useApiQuery(() => getRealizationCoverage(), []);
+export function RealisasiPage({ kodePaket, params }: { kodePaket: string | null; params: URLSearchParams }) {
+  if (kodePaket) {
+    const yearParam = params.get('year') ?? params.get('tahun') ?? '';
+    const sumberParam = params.get('sumber') ?? params.get('sumber_transaksi') ?? '';
+    return <PackageDetailView kodePaket={kodePaket} hintYear={yearParam} hintSumber={sumberParam} />;
+  }
+  return <RealizationListView initialParams={params} />;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* List (on the fly from INAPROC, default current year)                                       */
+/* ------------------------------------------------------------------------------------------ */
+
+const DEFAULT_JENIS_OPTIONS: MultiSelectOption[] = [
+  { value: '1', label: 'KEMENTERIAN' },
+  { value: '2', label: 'LEMBAGA' },
+  { value: '3', label: 'PROVINSI' },
+  { value: '4', label: 'KABUPATEN' },
+  { value: '5', label: 'KOTA' },
+];
+
+function RealizationListView({ initialParams }: { initialParams: URLSearchParams }) {
+  const defaultYear = useMemo(() => currentJakartaYear(), []);
+  const initYearRaw = initialParams.get('year') ?? initialParams.get('tahun') ?? '';
+  const initYear = /^\d{4}$/.test(initYearRaw) ? initYearRaw : String(defaultYear);
+
+  const [year, setYear] = useState(initYear);
+  const [jenisInstansi, setJenisInstansi] = useState<string[]>(() =>
+    splitParam(initialParams.get('jenis_instansi') ?? initialParams.get('jenis'))
+  );
+  const [instansi, setInstansi] = useState<string[]>(() =>
+    splitParam(initialParams.get('institution') ?? initialParams.get('instansi'))
+  );
+  const [satker, setSatker] = useState<string[]>(() => splitParam(initialParams.get('satker')));
+  const [sumberTransaksi, setSumberTransaksi] = useState<string[]>(() =>
+    splitParam(initialParams.get('sumber_transaksi') ?? initialParams.get('sumber'))
+  );
+  const [sumberDana, setSumberDana] = useState<string[]>(() => splitParam(initialParams.get('sumber_dana')));
+  const [metodePengadaan, setMetodePengadaan] = useState<string[]>(() =>
+    splitParam(initialParams.get('metode_pengadaan'))
+  );
+  const [statusPaket, setStatusPaket] = useState<string[]>(() =>
+    splitParam(initialParams.get('status_paket') ?? initialParams.get('status'))
+  );
+  const [tahunJamak, setTahunJamak] = useState<string>(
+    () => initialParams.get('is_tahun_jamak') ?? initialParams.get('tahun_jamak') ?? ALL
+  );
+
+  // Pencarian paket
+  const [searchPenyedia, setSearchPenyedia] = useState(
+    () => initialParams.get('search_penyedia') ?? initialParams.get('supplier') ?? ''
+  );
+  const [searchPaket, setSearchPaket] = useState(
+    () => initialParams.get('search_paket') ?? initialParams.get('q') ?? ''
+  );
+  const [searchKode, setSearchKode] = useState(
+    () => initialParams.get('search_kode') ?? initialParams.get('kode_paket') ?? ''
+  );
+  const [searchKodeRup, setSearchKodeRup] = useState(
+    () => initialParams.get('search_kode_rup') ?? initialParams.get('kode_rup') ?? ''
+  );
+
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(() =>
+    Boolean(
+      initialParams.get('jenis_instansi') ||
+        initialParams.get('jenis') ||
+        initialParams.get('satker') ||
+        initialParams.get('sumber_dana') ||
+        initialParams.get('metode_pengadaan') ||
+        initialParams.get('status_paket') ||
+        initialParams.get('status') ||
+        initialParams.get('is_tahun_jamak') ||
+        initialParams.get('search_kode') ||
+        initialParams.get('search_kode_rup') ||
+        initialParams.get('kode_rup')
+    )
+  );
+
+  // Sort & cursor pagination
+  const [sortBy, setSortBy] = useState<LiveRealizationSortBy>('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [limit, setLimit] = useState<number>(20);
+  const [cursorStack, setCursorStack] = useState<Array<string | null>>([null]);
+
+  // Remote search for Instansi when Jenis Instansi is not selected yet (so users can still pick any K/L/PD)
+  const [instSearch, setInstSearch] = useState('');
+  const debouncedInstSearch = useDebouncedValue(instSearch, 250);
+  const [remoteInstOptions, setRemoteInstOptions] = useState<MultiSelectOption[]>([]);
+  const [remoteInstLoading, setRemoteInstLoading] = useState(false);
+  const [knownInstLabels, setKnownInstLabels] = useState<Map<string, string>>(() => new Map());
+
+  const debouncedPenyedia = useDebouncedValue(searchPenyedia, 400);
+  const debouncedPaket = useDebouncedValue(searchPaket, 400);
+  const debouncedKode = useDebouncedValue(searchKode, 400);
+  const debouncedKodeRup = useDebouncedValue(searchKodeRup, 400);
+
+  const resetPaging = () => setCursorStack([null]);
+
+  const jenisCsv = jenisInstansi.join(',');
+  const instCsv = instansi.join(',');
+  const satkerCsv = satker.join(',');
+  const sumberCsv = sumberTransaksi.join(',');
+  const danaCsv = sumberDana.join(',');
+  const metodeCsv = metodePengadaan.join(',');
+  const statusCsv = statusPaket.join(',');
+  const jamakVal = tahunJamak === ALL ? '' : tahunJamak;
+
+  const page = cursorStack.length;
+  const cursor = cursorStack[cursorStack.length - 1] ?? null;
+
+  // Resolve display labels for any pre-selected institution codes (e.g. from /instansi/D142 -> "Semua paket")
+  useEffect(() => {
+    const missing = instansi.filter((code) => !knownInstLabels.has(code));
+    if (missing.length === 0) return;
+    let cancelled = false;
+    void Promise.all(
+      missing.map(async (code) => {
+        try {
+          const detail = await getInstitutionDetail(code);
+          return [code, detail.name] as const;
+        } catch {
+          return null;
+        }
+      })
+    ).then((pairs) => {
+      if (cancelled) return;
+      const updates = pairs.filter((p): p is readonly [string, string] => p !== null);
+      if (updates.length === 0) return;
+      setKnownInstLabels((prev) => {
+        const next = new Map(prev);
+        for (const [k, v] of updates) next.set(k, v);
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [instansi, knownInstLabels]);
+
+  // Remote institution search when Jenis Instansi is empty
+  useEffect(() => {
+    if (jenisInstansi.length > 0) return;
+    const term = debouncedInstSearch.trim();
+    if (!term) {
+      setRemoteInstOptions([]);
+      setRemoteInstLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setRemoteInstLoading(true);
+    getInstitutions({ q: term, limit: 25 })
+      .then((res) => {
+        if (cancelled) return;
+        const opts = res.data.map((i) => ({
+          value: i.code,
+          label: i.name,
+          hint: `${i.code} · ${formatInstitutionKind(i.kind)}`,
+        }));
+        setRemoteInstOptions(opts);
+        setKnownInstLabels((prev) => {
+          const next = new Map(prev);
+          for (const i of res.data) next.set(i.code, i.name);
+          return next;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteInstOptions([]);
+      })
+      .finally(() => {
+        if (!cancelled) setRemoteInstLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedInstSearch, jenisInstansi.length]);
+
+  const facetsQuery = useApiQuery(
+    () =>
+      getRealizationLiveFacets({
+        year,
+        jenis_instansi: jenisCsv,
+        institution: instCsv,
+        sumber_transaksi: sumberCsv,
+      }),
+    [year, jenisCsv, instCsv, sumberCsv]
+  );
+
+  const filterParams = useMemo(
+    () => ({
+      year,
+      jenis_instansi: jenisCsv,
+      institution: instCsv,
+      satker: satkerCsv,
+      sumber_transaksi: sumberCsv,
+      sumber_dana: danaCsv,
+      metode_pengadaan: metodeCsv,
+      status_paket: statusCsv,
+      is_tahun_jamak: jamakVal,
+      search_penyedia: debouncedPenyedia,
+      search_paket: debouncedPaket,
+      search_kode: debouncedKode,
+      search_kode_rup: debouncedKodeRup,
+    }),
+    [
+      year,
+      jenisCsv,
+      instCsv,
+      satkerCsv,
+      sumberCsv,
+      danaCsv,
+      metodeCsv,
+      statusCsv,
+      jamakVal,
+      debouncedPenyedia,
+      debouncedPaket,
+      debouncedKode,
+      debouncedKodeRup,
+    ]
+  );
+
+  const summaryQuery = useApiQuery(
+    () => getRealizationLiveSummary(filterParams),
+    [filterParams]
+  );
+
   const listQuery = useApiQuery(
     () =>
-      getRealizationList({
-        institution: institution === ALL ? '' : institution,
-        year,
-        sumber_transaksi: sumber === ALL ? '' : sumber,
-        q: debouncedQ,
-        supplier: debouncedSupplier,
-        order,
+      getRealizationLiveList({
+        ...filterParams,
+        sort_by: sortBy,
+        sort_dir: sortDir,
         limit,
-        offset,
+        page,
+        cursor,
       }),
-    [institution, year, sumber, debouncedQ, debouncedSupplier, order, limit, offset]
+    [filterParams, sortBy, sortDir, limit, page, cursor]
   );
 
-  const institutions = useMemo(() => institutionOptionsOf(coverageQuery.data?.data ?? []), [coverageQuery.data]);
-  const sumberOptions = useMemo(
-    () => [...new Set((coverageQuery.data?.data ?? []).map((r) => r.sumber_transaksi))].sort(),
-    [coverageQuery.data]
+  const facets = facetsQuery.data?.data;
+  const yearOptions = useMemo(() => {
+    const base = facets?.tahun ?? [defaultYear + 1, defaultYear, defaultYear - 1, defaultYear - 2, defaultYear - 3, 2022];
+    const numYear = Number(year);
+    const set = new Set<number>(base);
+    if (Number.isInteger(numYear)) set.add(numYear);
+    return [...set].sort((a, b) => b - a);
+  }, [facets?.tahun, defaultYear, year]);
+
+  const jenisOptions: MultiSelectOption[] = useMemo(
+    () => facets?.jenis_instansi.map((j) => ({ value: j.value, label: j.label })) ?? DEFAULT_JENIS_OPTIONS,
+    [facets?.jenis_instansi]
   );
-  const reset = () => setOffset(0);
-  const hasFilters = institution !== ALL || sumber !== ALL || !!q || !!supplier;
+
+  const instansiOptions: MultiSelectOption[] = useMemo(() => {
+    if (jenisInstansi.length > 0) {
+      return (facets?.instansi ?? []).map((o) => ({ value: o.value, label: o.label, hint: o.value }));
+    }
+    return remoteInstOptions;
+  }, [jenisInstansi.length, facets?.instansi, remoteInstOptions]);
+
+  const instansiLabelMap = useMemo(() => {
+    const map = new Map(knownInstLabels);
+    for (const o of facets?.instansi ?? []) map.set(o.value, o.label);
+    return map;
+  }, [knownInstLabels, facets?.instansi]);
+
+  const extraFilterCount =
+    jenisInstansi.length +
+    satker.length +
+    sumberDana.length +
+    metodePengadaan.length +
+    statusPaket.length +
+    (tahunJamak !== ALL ? 1 : 0) +
+    (searchPenyedia.trim() ? 1 : 0) +
+    (searchKode.trim() ? 1 : 0) +
+    (searchKodeRup.trim() ? 1 : 0);
+
+  const hasFilters =
+    year !== String(defaultYear) ||
+    instansi.length > 0 ||
+    sumberTransaksi.length > 0 ||
+    !!searchPaket.trim() ||
+    extraFilterCount > 0;
+
+  const resetAllFilters = () => {
+    setYear(String(defaultYear));
+    setJenisInstansi([]);
+    setInstansi([]);
+    setSatker([]);
+    setSumberTransaksi([]);
+    setSumberDana([]);
+    setMetodePengadaan([]);
+    setStatusPaket([]);
+    setTahunJamak(ALL);
+    setSearchPenyedia('');
+    setSearchPaket('');
+    setSearchKode('');
+    setSearchKodeRup('');
+    setInstSearch('');
+    setSortBy('');
+    setSortDir('desc');
+    resetPaging();
+  };
+
+  const sortSelectValue = sortBy ? `${sortBy}:${sortDir}` : 'default';
+  const handleSortSelect = (value: string) => {
+    resetPaging();
+    if (value === 'default') {
+      setSortBy('');
+      setSortDir('desc');
+      return;
+    }
+    const [col, dir] = value.split(':') as [LiveRealizationSortBy, 'asc' | 'desc'];
+    setSortBy(col);
+    setSortDir(dir ?? 'desc');
+  };
+
   const rows = listQuery.data?.data ?? [];
-  const totals = coverageQuery.data?.totals;
+  const meta = listQuery.data?.meta;
+  const summary = summaryQuery.data?.data;
+  const totalRows = meta?.total ?? summary?.jumlah_paket ?? 0;
+  const startRow = totalRows === 0 ? 0 : (page - 1) * limit + 1;
+  const endRow = totalRows === 0 ? 0 : Math.min(startRow + rows.length - 1, totalRows);
 
   return (
     <div>
-      <PageHeader
-        title="Realisasi"
-        description="Pesanan dan paket yang benar-benar terjadi, dari dashboard INAPROC."
-      />
+      <PageHeader title="Realisasi" description="Belanja barang dan jasa pemerintah dari INAPROC." />
 
-      <StatGrid className="mb-6 lg:grid-cols-3">
-        <Stat label="Instansi tersedia" value={formatNumber(totals?.institutions)} loading={coverageQuery.loading} />
-        <Stat label="Baris pesanan" value={formatNumber(totals?.rows)} loading={coverageQuery.loading} />
+      <StatGrid className="mb-6 sm:grid-cols-2">
+        <Stat label="Jumlah paket" value={formatNumber(summary?.jumlah_paket ?? meta?.total)} loading={summaryQuery.loading && !summary} />
         <Stat
-          label="Nilai tercatat"
-          value={formatCompactRupiah(totals?.total_nilai ?? null)}
+          label="Total nilai"
+          value={formatCompactRupiah(summary?.total_nilai ?? null)}
           tone="primary"
-          loading={coverageQuery.loading}
-          info="Nilai paket atau baris pesanan yang tercatat di INAPROC. Bukan harga satuan dan bukan nilai kontrak."
+          loading={summaryQuery.loading && !summary}
+          hint={
+            summary?.total_nilai !== null && summary?.total_nilai !== undefined
+              ? formatRupiah(summary.total_nilai)
+              : undefined
+          }
+          info="Nilai paket atau pesanan yang tercatat di INAPROC. Bukan harga satuan dan bukan nilai kontrak."
         />
       </StatGrid>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      {/* Baris filter utama */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative max-w-xs min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             type="search"
-            value={q}
+            value={searchPaket}
             onChange={(e) => {
-              setQ(e.target.value);
-              reset();
+              setSearchPaket(e.target.value);
+              resetPaging();
             }}
             placeholder="Cari paket atau barang"
             aria-label="Cari paket atau barang"
             className="bg-background pl-9"
           />
         </div>
+
         <Select
-          value={institution}
+          value={year}
           onValueChange={(v) => {
-            setInstitution(v);
-            reset();
+            setYear(v);
+            resetPaging();
           }}
         >
-          <SelectTrigger className="w-56 bg-background" aria-label="Instansi">
+          <SelectTrigger className="w-24 bg-background" aria-label="Tahun anggaran">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>Semua instansi</SelectItem>
-            {institutions.map(([code, v]) => (
-              <SelectItem key={code} value={code}>
-                {v.name}
+            {yearOptions.map((y) => (
+              <SelectItem key={y} value={String(y)}>
+                {y}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <Select
-          value={sumber}
-          onValueChange={(v) => {
-            setSumber(v);
-            reset();
+
+        <MultiSelectFilter
+          hideLabel
+          className="w-52"
+          label="Instansi"
+          placeholder="Semua instansi"
+          options={instansiOptions}
+          selected={instansi}
+          loading={jenisInstansi.length > 0 ? facetsQuery.loading : remoteInstLoading}
+          searchable
+          searchQuery={jenisInstansi.length === 0 ? instSearch : undefined}
+          onSearchQueryChange={jenisInstansi.length === 0 ? setInstSearch : undefined}
+          searchPlaceholder="Cari instansi…"
+          emptyText={jenisInstansi.length > 0 ? 'Tidak ditemukan.' : 'Ketik nama instansi untuk mencari.'}
+          labelMap={instansiLabelMap}
+          onChange={(next) => {
+            setInstansi(next);
+            setSatker([]);
+            resetPaging();
           }}
-        >
-          <SelectTrigger className="w-48 bg-background" aria-label="Sumber transaksi">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Semua sumber</SelectItem>
-            {sumberOptions.map((s) => (
-              <SelectItem key={s} value={s}>
-                {s}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={order}
-          onValueChange={(v) => {
-            setOrder(v as 'nilai_desc' | 'nilai_asc');
-            reset();
+        />
+
+        <MultiSelectFilter
+          hideLabel
+          className="w-48"
+          label="Sumber transaksi"
+          placeholder="Semua sumber"
+          options={facets?.sumber_transaksi ?? []}
+          selected={sumberTransaksi}
+          loading={facetsQuery.loading && !facets}
+          searchPlaceholder="Cari sumber…"
+          onChange={(next) => {
+            setSumberTransaksi(next);
+            setStatusPaket([]);
+            resetPaging();
           }}
+        />
+
+        <Button
+          variant="outline"
+          className="bg-background"
+          onClick={() => setMoreFiltersOpen((v) => !v)}
+          aria-expanded={moreFiltersOpen}
         >
+          <SlidersHorizontal />
+          Filter lain
+          {extraFilterCount > 0 && (
+            <span className="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground tabular-nums">
+              {extraFilterCount}
+            </span>
+          )}
+        </Button>
+
+        <Select value={sortSelectValue} onValueChange={handleSortSelect}>
           <SelectTrigger className="w-40 bg-background" aria-label="Urutan">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="nilai_desc">Nilai terbesar</SelectItem>
-            <SelectItem value="nilai_asc">Nilai terkecil</SelectItem>
+            <SelectItem value="default">Urutan bawaan</SelectItem>
+            <SelectItem value="total_nilai:desc">Nilai terbesar</SelectItem>
+            <SelectItem value="total_nilai:asc">Nilai terkecil</SelectItem>
+            <SelectItem value="nilai_pagu:desc">Pagu terbesar</SelectItem>
+            <SelectItem value="nilai_pdn:desc">PDN terbesar</SelectItem>
+            <SelectItem value="nilai_umk:desc">UMK terbesar</SelectItem>
+            <SelectItem value="nama_paket:asc">Nama A–Z</SelectItem>
           </SelectContent>
         </Select>
-        {supplier && (
+
+        {searchPenyedia && !moreFiltersOpen && (
           <Tag tone="blue" className="h-8 px-2.5">
-            Penyedia: {supplier}
-            <button type="button" onClick={() => setSupplier('')} aria-label="Hapus filter penyedia">
+            Penyedia: {searchPenyedia}
+            <button
+              type="button"
+              onClick={() => {
+                setSearchPenyedia('');
+                resetPaging();
+              }}
+              aria-label="Hapus filter penyedia"
+            >
               <X className="size-3.5" />
             </button>
           </Tag>
         )}
+
         {hasFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setInstitution(ALL);
-              setSumber(ALL);
-              setQ('');
-              setSupplier('');
-              reset();
-            }}
-          >
+          <Button variant="ghost" size="sm" onClick={resetAllFilters}>
             Hapus filter
           </Button>
         )}
       </div>
 
+      {/* Panel filter lanjutan (buka jika dibutuhkan) */}
+      {moreFiltersOpen && (
+        <div className="mb-4 rounded-xl border bg-card p-4 shadow-xs">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <MultiSelectFilter
+              label="Jenis instansi"
+              placeholder="Semua jenis"
+              options={jenisOptions}
+              selected={jenisInstansi}
+              searchable={false}
+              onChange={(next) => {
+                setJenisInstansi(next);
+                setSatker([]);
+                resetPaging();
+              }}
+            />
+            <MultiSelectFilter
+              label="Satuan kerja"
+              placeholder={instansi.length === 0 ? 'Pilih instansi dahulu' : 'Semua satuan kerja'}
+              options={facets?.satker ?? []}
+              selected={satker}
+              disabled={instansi.length === 0}
+              loading={instansi.length > 0 && facetsQuery.loading}
+              searchPlaceholder="Cari satuan kerja…"
+              onChange={(next) => {
+                setSatker(next);
+                resetPaging();
+              }}
+            />
+            <MultiSelectFilter
+              label="Sumber dana"
+              placeholder="Semua sumber dana"
+              options={facets?.sumber_dana ?? []}
+              selected={sumberDana}
+              loading={facetsQuery.loading && !facets}
+              onChange={(next) => {
+                setSumberDana(next);
+                resetPaging();
+              }}
+            />
+            <MultiSelectFilter
+              label="Metode pengadaan"
+              placeholder="Semua metode"
+              options={facets?.metode_pengadaan ?? []}
+              selected={metodePengadaan}
+              loading={facetsQuery.loading && !facets}
+              onChange={(next) => {
+                setMetodePengadaan(next);
+                resetPaging();
+              }}
+            />
+            <MultiSelectFilter
+              label="Status paket"
+              placeholder={sumberTransaksi.length === 0 ? 'Pilih sumber dahulu' : 'Semua status'}
+              options={facets?.status_paket ?? []}
+              selected={statusPaket}
+              disabled={sumberTransaksi.length === 0}
+              loading={sumberTransaksi.length > 0 && facetsQuery.loading}
+              onChange={(next) => {
+                setStatusPaket(next);
+                resetPaging();
+              }}
+            />
+            <div className="min-w-0 space-y-1.5">
+              <span className="block text-xs font-medium text-muted-foreground">Tahun jamak</span>
+              <Select
+                value={tahunJamak}
+                onValueChange={(v) => {
+                  setTahunJamak(v);
+                  resetPaging();
+                }}
+              >
+                <SelectTrigger className="w-full bg-background" aria-label="Tahun jamak">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>Semua</SelectItem>
+                  <SelectItem value="Ya">Ya</SelectItem>
+                  <SelectItem value="No">Tidak</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <SearchField
+              label="Penyedia"
+              value={searchPenyedia}
+              onChange={(v) => {
+                setSearchPenyedia(v);
+                resetPaging();
+              }}
+              placeholder="Nama penyedia"
+            />
+            <SearchField
+              label="Kode paket"
+              value={searchKode}
+              onChange={(v) => {
+                setSearchKode(v);
+                resetPaging();
+              }}
+              placeholder="Kode paket"
+            />
+            <SearchField
+              label="Kode RUP"
+              value={searchKodeRup}
+              onChange={(v) => {
+                setSearchKodeRup(v);
+                resetPaging();
+              }}
+              placeholder="Kode RUP"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Tabel */}
       <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         {listQuery.loading ? (
           <SkeletonRows rows={8} />
@@ -238,7 +674,17 @@ function RealizationListView({
             <ErrorPanel error={listQuery.error} onRetry={listQuery.reload} />
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState title="Tidak ada paket yang cocok" description="Coba kata kunci lain atau hapus filter." />
+          <EmptyState
+            title="Tidak ada paket yang cocok"
+            description="Coba kata kunci lain atau ubah filter."
+            action={
+              hasFilters ? (
+                <Button variant="outline" size="sm" onClick={resetAllFilters}>
+                  Hapus filter
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <>
             <Table>
@@ -246,52 +692,144 @@ function RealizationListView({
                 <TableRow>
                   <TableHead className="pl-5">Paket / barang</TableHead>
                   <TableHead className="hidden sm:table-cell">Sumber</TableHead>
+                  <TableHead className="hidden text-right lg:table-cell">Pagu</TableHead>
                   <TableHead className="pr-5 text-right">Nilai tercatat</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((row) => (
-                  <RealizationRow key={row.id} row={row} />
+                  <LiveRealizationRowItem key={row.id} row={row} />
                 ))}
               </TableBody>
             </Table>
-            <PaginationBar
-              total={listQuery.data!.meta.total}
-              limit={limit}
-              offset={offset}
-              onChangeOffset={setOffset}
-              onChangeLimit={(next) => {
-                setLimit(next);
-                reset();
-              }}
-            />
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-xs text-muted-foreground">
+              <div className="tabular-nums">
+                {formatNumber(startRow)}–{formatNumber(endRow)} dari {formatNumber(totalRows)}
+              </div>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={String(limit)}
+                  onValueChange={(v) => {
+                    setLimit(Number(v));
+                    resetPaging();
+                  }}
+                >
+                  <SelectTrigger size="sm" className="w-24 bg-background text-xs" aria-label="Baris per halaman">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="20">20 / hal</SelectItem>
+                    <SelectItem value="50">50 / hal</SelectItem>
+                    <SelectItem value="100">100 / hal</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setCursorStack((s) => (s.length > 1 ? s.slice(0, -1) : s))}
+                >
+                  <ChevronLeft />
+                  Sebelumnya
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!meta?.has_more || !meta?.next_cursor}
+                  onClick={() => {
+                    if (meta?.has_more && meta.next_cursor) {
+                      setCursorStack((s) => [...s, meta.next_cursor]);
+                    }
+                  }}
+                >
+                  Berikutnya
+                  <ChevronRight />
+                </Button>
+              </div>
+            </div>
           </>
         )}
       </div>
 
-      <AboutData className="mt-4" notes={listQuery.data?.notes ?? coverageQuery.data?.notes}>
+      <AboutData className="mt-4" notes={listQuery.data?.notes ?? summaryQuery.data?.notes}>
         <p>
-          Realisasi dimuat per instansi per tahun. Paket yang tidak muncul berarti instansinya belum dimuat, bukan tidak ada
-          belanja. Buka profil instansi lain untuk mengambil datanya dari INAPROC.
+          Sumber: data.inaproc.id. Nilai tercatat bukan harga satuan dan bukan nilai kontrak; nilai pagu adalah rencana
+          anggaran dan sering 0 pada baris katalog.
         </p>
       </AboutData>
     </div>
   );
 }
 
-function RealizationRow({ row }: { row: RealizationLine }) {
+function SearchField({
+  value,
+  onChange,
+  placeholder,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  label: string;
+}) {
   return (
-    <TableRow className="cursor-pointer" onClick={() => navigateTo('realisasi', row.kode_paket)}>
+    <div className="min-w-0 space-y-1.5">
+      <span className="block text-xs font-medium text-muted-foreground">{label}</span>
+      <div className="relative">
+        <Input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          aria-label={label}
+          className="h-9 bg-background pr-7 text-sm"
+        />
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            aria-label={`Hapus ${label}`}
+            className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LiveRealizationRowItem({ row }: { row: LiveRealizationLine }) {
+  return (
+    <TableRow
+      className="cursor-pointer"
+      onClick={() =>
+        navigateTo('realisasi', row.kode_paket, {
+          year: row.year,
+          sumber: row.sumber_transaksi,
+        })
+      }
+    >
       <TableCell className="max-w-0 pl-5 whitespace-normal">
         <div className="line-clamp-1 font-medium">{row.nama}</div>
         <div className="line-clamp-1 text-xs text-muted-foreground">
           {row.supplier_name ?? 'Penyedia tidak tercatat'} · {row.institution.name_in_source}
         </div>
       </TableCell>
-      <TableCell className="hidden w-44 sm:table-cell">
+      <TableCell className="hidden w-48 whitespace-normal sm:table-cell">
         <Tag tone={sumberTransaksiTone(row.sumber_transaksi)}>{row.sumber_transaksi}</Tag>
       </TableCell>
-      <TableCell className="w-28 pr-5 text-right font-medium tabular-nums sm:w-36" title={formatRupiah(row.total_nilai)}>
+      <TableCell
+        className="hidden w-32 text-right text-xs text-muted-foreground tabular-nums lg:table-cell"
+        title={formatRupiah(row.nilai_pagu)}
+      >
+        {row.nilai_pagu && row.nilai_pagu > 0 ? formatCompactRupiah(row.nilai_pagu) : '-'}
+      </TableCell>
+      <TableCell
+        className="w-28 pr-5 text-right font-medium tabular-nums sm:w-36"
+        title={formatRupiah(row.total_nilai)}
+      >
         {formatCompactRupiah(row.total_nilai)}
       </TableCell>
     </TableRow>
@@ -299,10 +837,14 @@ function RealizationRow({ row }: { row: RealizationLine }) {
 }
 
 /* ------------------------------------------------------------------------------------------ */
-/* Package detail                                                                             */
+/* Package detail (works for both stored DB rows and on-the-fly INAPROC packages)             */
 /* ------------------------------------------------------------------------------------------ */
 
-function sumOf(lines: RealizationLine[], pick: (l: RealizationLine) => number | null): number | null {
+type AnyRealizationLine = (RealizationLine | LiveRealizationLine) & {
+  provenance?: RealizationLine['provenance'];
+};
+
+function sumOf(lines: AnyRealizationLine[], pick: (l: AnyRealizationLine) => number | null): number | null {
   let total = 0;
   let any = false;
   for (const l of lines) {
@@ -315,21 +857,81 @@ function sumOf(lines: RealizationLine[], pick: (l: RealizationLine) => number | 
   return any ? total : null;
 }
 
-function PackageDetailView({ kodePaket }: { kodePaket: string }) {
-  const linesQuery = useApiQuery(
-    () => getRealizationList({ kode_paket: kodePaket, limit: 100, order: 'nilai_desc' }),
-    [kodePaket]
-  );
-  const detailQuery = useApiQuery(() => getRealizationDetail(kodePaket), [kodePaket]);
+async function fetchPackageLinesWithLiveFallback(
+  kodePaket: string,
+  hintYear: string
+): Promise<{
+  lines: AnyRealizationLine[];
+  mode: 'stored' | 'live';
+  fetchedAt: string | null;
+  notes: string[];
+}> {
+  // 1. Check local DB first (instant & includes multi-line stored orders).
+  const stored = await getRealizationList({ kode_paket: kodePaket, limit: 100, order: 'nilai_desc' });
+  if (stored.data.length > 0) {
+    return {
+      lines: stored.data,
+      mode: 'stored',
+      fetchedAt: stored.data[0]?.provenance.downloaded_at ?? null,
+      notes: stored.notes,
+    };
+  }
 
-  // Detail not captured yet for a source that has one: fetch it from INAPROC right away.
-  const sumberForDetail = linesQuery.data?.data[0]?.sumber_transaksi ?? null;
+  // 2. Fallback: fetch on the fly from INAPROC by kode_paket.
+  const curYear = currentJakartaYear();
+  const yearsToTry = /^\d{4}$/.test(hintYear)
+    ? [Number(hintYear)]
+    : [curYear, curYear - 1, curYear - 2];
+
+  let lastNotes: string[] = [];
+  for (const y of yearsToTry) {
+    const live = await getRealizationLiveList({ year: y, search_kode: kodePaket, limit: 100 });
+    lastNotes = live.notes;
+    const exact = live.data.filter((r) => r.kode_paket === kodePaket);
+    if (exact.length > 0) {
+      return {
+        lines: exact,
+        mode: 'live',
+        fetchedAt: live.provenance.fetched_at,
+        notes: live.notes,
+      };
+    }
+  }
+  return { lines: [], mode: 'live', fetchedAt: null, notes: lastNotes };
+}
+
+function PackageDetailView({
+  kodePaket,
+  hintYear,
+  hintSumber,
+}: {
+  kodePaket: string;
+  hintYear: string;
+  hintSumber: string;
+}) {
+  const linesQuery = useApiQuery(
+    () => fetchPackageLinesWithLiveFallback(kodePaket, hintYear),
+    [kodePaket, hintYear]
+  );
+
+  const firstLine = linesQuery.data?.lines[0] ?? null;
+  const resolvedYear = firstLine?.year ?? (/^\d{4}$/.test(hintYear) ? Number(hintYear) : undefined);
+  const resolvedSumber = firstLine?.sumber_transaksi ?? (hintSumber || undefined);
+
+  const detailQuery = useApiQuery(
+    () => getRealizationDetail(kodePaket, { year: resolvedYear, sumber_transaksi: resolvedSumber }),
+    [kodePaket, resolvedYear, resolvedSumber]
+  );
+
+  // Queue fallback only applies when the package is stored in DB and live detail fetch couldn't complete.
   const capturedDetail = detailQuery.data?.data ?? null;
+  const isStored = linesQuery.data?.mode === 'stored';
   const detailMissing =
-    !!sumberForDetail &&
+    isStored &&
+    !!resolvedSumber &&
     !!capturedDetail &&
-    ((EKATALOG_DETAIL_SOURCES.includes(sumberForDetail) && !capturedDetail.ekatalog) ||
-      (TENDER_DETAIL_SOURCES.includes(sumberForDetail) && !capturedDetail.tender));
+    ((EKATALOG_DETAIL_SOURCES.includes(resolvedSumber) && !capturedDetail.ekatalog) ||
+      (TENDER_DETAIL_SOURCES.includes(resolvedSumber) && !capturedDetail.tender));
   const detailHarvest = useHarvestRequest(detailMissing ? { kode_paket: kodePaket } : null, () => {
     invalidateApiCache(`/realization/${encodeURIComponent(kodePaket)}/detail`);
     detailQuery.reload();
@@ -347,13 +949,16 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
     );
   }
 
-  const lines = [...(linesQuery.data?.data ?? [])].sort((a, b) => a.line.no - b.line.no);
+  const lines = [...(linesQuery.data?.lines ?? [])].sort((a, b) => a.line.no - b.line.no);
   if (lines.length === 0) {
     return (
       <div>
         <PageHeader title="Paket tidak ditemukan" back={back} />
         <Section>
-          <EmptyState title={`Paket ${kodePaket} belum ada di PRISM`} />
+          <EmptyState
+            title={`Paket ${kodePaket} tidak ditemukan`}
+            description="Pastikan kode paket dan tahun anggaran sesuai dengan data di INAPROC."
+          />
         </Section>
       </div>
     );
@@ -363,6 +968,7 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
   const multiLine = first.line.of > 1;
   const totalNilai = sumOf(lines, (l) => l.total_nilai);
   const totalPdn = sumOf(lines, (l) => l.nilai_pdn);
+  const totalUmk = sumOf(lines, (l) => l.nilai_umk);
   const totalPagu = sumOf(lines, (l) => l.nilai_pagu);
   const pdnShare = totalNilai && totalPdn !== null ? (totalPdn / totalNilai) * 100 : null;
   const kodeRups = [...new Set(lines.flatMap((l) => l.kode_rups))];
@@ -380,6 +986,7 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
           <>
             <Tag tone={sumberTransaksiTone(first.sumber_transaksi)}>{first.sumber_transaksi}</Tag>
             <Tag>{first.year}</Tag>
+            {first.is_tahun_jamak && <Tag tone="amber">Tahun jamak</Tag>}
           </>
         }
         title={title}
@@ -428,7 +1035,11 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
           info="Nilai paket/pesanan yang tercatat di INAPROC. Bukan harga satuan dan bukan nilai kontrak."
         />
         <Stat label="Produk dalam negeri" value={formatPercent(pdnShare)} tone="good" hint={formatCompactRupiah(totalPdn)} />
-        <Stat label="Penyedia" value={<span className="line-clamp-1 text-base">{first.supplier_name ?? 'Tidak tercatat'}</span>} hint={first.metode_pengadaan ?? undefined} />
+        <Stat
+          label="Penyedia"
+          value={<span className="line-clamp-1 text-base">{first.supplier_name ?? 'Tidak tercatat'}</span>}
+          hint={first.metode_pengadaan ?? undefined}
+        />
       </StatGrid>
 
       {/* The API fetches a missing detail live (usually < 1 s); the queue is only a fallback. */}
@@ -437,15 +1048,16 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
           <SkeletonRows rows={3} />
         </Section>
       )}
-      {harvesting && (
-        <HarvestStatusPanel state={detailHarvest.state} onRetry={detailHarvest.retry} kind="detail" />
-      )}
+      {harvesting && <HarvestStatusPanel state={detailHarvest.state} onRetry={detailHarvest.retry} kind="detail" />}
 
       <EkatalogItemsSection detail={detail} />
       <TenderDetailSection detail={detail} />
 
       {multiLine && (
-        <Section title={`Barang dalam pesanan (${formatNumber(lines.length)})`} info="Ekspor INAPROC mencatat satu baris per barang dengan nilai baris, tanpa jumlah dan harga satuan.">
+        <Section
+          title={`Barang dalam pesanan (${formatNumber(lines.length)})`}
+          info="Ekspor INAPROC mencatat satu baris per barang dengan nilai baris, tanpa jumlah dan harga satuan."
+        >
           <Table>
             <TableHeader>
               <TableRow>
@@ -456,7 +1068,7 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
             </TableHeader>
             <TableBody>
               {lines.map((l) => (
-                <TableRow key={l.id}>
+                <TableRow key={String(l.id)}>
                   <TableCell className="pl-5 text-xs text-muted-foreground tabular-nums">{l.line.no}</TableCell>
                   <TableCell className="whitespace-normal">{l.nama}</TableCell>
                   <TableCell className="pr-5 text-right tabular-nums">{formatRupiah(l.total_nilai)}</TableCell>
@@ -477,7 +1089,12 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
               {kodeRups.length === 0
                 ? '-'
                 : kodeRups.map((k) => (
-                    <button key={k} type="button" onClick={() => navigateTo('rup', k)} className="font-mono text-[13px] text-primary hover:underline">
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => navigateTo('rup', k)}
+                      className="font-mono text-[13px] text-primary hover:underline"
+                    >
                       {k}
                     </button>
                   ))}
@@ -490,6 +1107,17 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
             <InfoItem label="Tahapan" value={first.tahapan_pengadaan} />
             <InfoItem label="Sumber dana" value={first.sumber_dana} />
             <InfoItem label="Pagu di baris realisasi" value={totalPagu ? formatRupiah(totalPagu) : null} />
+            <InfoItem label="Nilai UMK" value={totalUmk ? formatRupiah(totalUmk) : null} />
+            <InfoItem
+              label="Tahun jamak"
+              value={
+                first.is_tahun_jamak === null || first.is_tahun_jamak === undefined
+                  ? null
+                  : first.is_tahun_jamak
+                    ? `Ya${first.informasi_tahun_jamak ? ` (${first.informasi_tahun_jamak})` : ''}`
+                    : 'Tidak'
+              }
+            />
             <InfoItem label="Nama instansi di sumber" value={first.institution.name_in_source} />
             <InfoItem label="Kode paket" value={first.kode_paket} />
           </dl>
@@ -499,8 +1127,13 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
       <AboutData notes={[...(linesQuery.data?.notes ?? []), ...(detailQuery.data?.notes ?? [])]}>
         <p>
           Sumber: tabel Realisasi data.inaproc.id
-          {first.provenance.downloaded_at ? `, diambil ${formatDateWib(first.provenance.downloaded_at, true)}` : ''}. Berkas{' '}
-          <span className="font-mono">{first.provenance.file_name}</span>.
+          {linesQuery.data?.fetchedAt ? `, diambil ${formatDateWib(linesQuery.data.fetchedAt, true)}` : ''}.
+          {first.provenance?.file_name && (
+            <>
+              {' '}
+              Berkas <span className="font-mono">{first.provenance.file_name}</span>.
+            </>
+          )}
         </p>
       </AboutData>
     </div>
@@ -556,31 +1189,31 @@ function EkatalogItemsSection({ detail }: { detail: RealizationDetailResponse['d
             const rowKey = `${it.line_no}-${it.kode_produk ?? ''}`;
             const comparable = isMarketplaceComparable(it.nama_kategori, it.harga_satuan) && !!it.nama_produk;
             return (
-                <TableRow key={rowKey}>
-                  <TableCell className="max-w-0 pl-5 whitespace-normal">
-                    <div className="line-clamp-2">{it.nama_produk ?? '-'}</div>
-                    <div className="line-clamp-1 text-xs text-muted-foreground">{it.nama_kategori ?? ''}</div>
-                  </TableCell>
-                  <TableCell className="w-20 text-right tabular-nums">{formatNumber(it.kuantitas)}</TableCell>
-                  <TableCell className="w-36 text-right tabular-nums">
-                    {formatRupiah(it.harga_satuan)}
-                    {it.harga_asli !== null && it.harga_satuan !== null && it.harga_asli !== it.harga_satuan && (
-                      <div className="text-xs text-muted-foreground line-through" title="Harga sebelum negosiasi">
-                        {formatRupiah(it.harga_asli)}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="w-36 text-right font-medium tabular-nums">{formatRupiah(it.subtotal)}</TableCell>
-                  <TableCell className="w-36 pr-5 text-right">
-                    {comparable ? (
-                      <MarketplaceCompare productName={it.nama_produk!} />
-                    ) : (
-                      <span className="text-xs text-muted-foreground" title="Jasa atau barang tanpa harga satuan tidak dibandingkan.">
-                        —
-                      </span>
-                    )}
-                  </TableCell>
-                </TableRow>
+              <TableRow key={rowKey}>
+                <TableCell className="max-w-0 pl-5 whitespace-normal">
+                  <div className="line-clamp-2">{it.nama_produk ?? '-'}</div>
+                  <div className="line-clamp-1 text-xs text-muted-foreground">{it.nama_kategori ?? ''}</div>
+                </TableCell>
+                <TableCell className="w-20 text-right tabular-nums">{formatNumber(it.kuantitas)}</TableCell>
+                <TableCell className="w-36 text-right tabular-nums">
+                  {formatRupiah(it.harga_satuan)}
+                  {it.harga_asli !== null && it.harga_satuan !== null && it.harga_asli !== it.harga_satuan && (
+                    <div className="text-xs text-muted-foreground line-through" title="Harga sebelum negosiasi">
+                      {formatRupiah(it.harga_asli)}
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="w-36 text-right font-medium tabular-nums">{formatRupiah(it.subtotal)}</TableCell>
+                <TableCell className="w-36 pr-5 text-right">
+                  {comparable ? (
+                    <MarketplaceCompare productName={it.nama_produk!} />
+                  ) : (
+                    <span className="text-xs text-muted-foreground" title="Jasa atau barang tanpa harga satuan tidak dibandingkan.">
+                      —
+                    </span>
+                  )}
+                </TableCell>
+              </TableRow>
             );
           })}
         </TableBody>

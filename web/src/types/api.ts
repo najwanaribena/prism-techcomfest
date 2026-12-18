@@ -464,6 +464,8 @@ export interface RealizationLine {
   total_nilai: number | null;
   nilai_pdn: number | null;
   nilai_umk: number | null;
+  is_tahun_jamak?: boolean | null;
+  informasi_tahun_jamak?: string | null;
   inaproc_url: string | null;
   provenance: {
     source_id: 'inaproc';
@@ -474,6 +476,86 @@ export interface RealizationLine {
 }
 
 export interface RealizationListResponse extends Page<RealizationLine> {
+  notes: string[];
+}
+
+export interface LiveRealizationLine {
+  id: string;
+  institution: { code: string | null; name_in_source: string };
+  satker: { name: string; code: string | null };
+  kode_paket: string;
+  kode_rups: string[];
+  year: number;
+  sumber_transaksi: string;
+  sumber_dana: string | null;
+  supplier_name: string | null;
+  metode_pengadaan: string | null;
+  jenis_pengadaan: string | null;
+  nama: string;
+  line: { no: number; of: number };
+  status_paket: string | null;
+  tahapan_pengadaan: string | null;
+  nilai_pagu: number | null;
+  total_nilai: number | null;
+  nilai_pdn: number | null;
+  nilai_umk: number | null;
+  is_tahun_jamak: boolean | null;
+  informasi_tahun_jamak: string | null;
+  inaproc_url: string | null;
+}
+
+export interface LiveRealizationProvenance {
+  source_id: 'inaproc';
+  source_url: string;
+  fetched_at: string;
+  mode: 'live';
+}
+
+export interface LiveRealizationListResponse {
+  data: LiveRealizationLine[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    has_more: boolean;
+    next_cursor: string | null;
+    year: number;
+    last_update: string | null;
+  };
+  provenance: LiveRealizationProvenance;
+  notes: string[];
+}
+
+export interface LiveRealizationSummaryResponse {
+  data: {
+    jumlah_paket: number;
+    total_nilai: number | null;
+    year: number;
+    last_update: string | null;
+  };
+  provenance: LiveRealizationProvenance;
+  notes: string[];
+}
+
+export interface LiveFacetOption {
+  value: string;
+  label: string;
+}
+
+export interface LiveRealizationFacetsResponse {
+  data: {
+    default_year: number;
+    tahun: number[];
+    jenis_instansi: Array<{ value: string; kind: string; label: string }>;
+    instansi: LiveFacetOption[];
+    satker: LiveFacetOption[];
+    sumber_transaksi: LiveFacetOption[];
+    sumber_dana: LiveFacetOption[];
+    metode_pengadaan: LiveFacetOption[];
+    status_paket: LiveFacetOption[];
+    tahun_jamak: LiveFacetOption[];
+    last_update: string | null;
+  };
   notes: string[];
 }
 
