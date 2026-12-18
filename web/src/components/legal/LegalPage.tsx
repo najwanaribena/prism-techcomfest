@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BrandMark } from '../BrandLogo';
 
 export const LEGAL_UPDATED = '18 Desember 2026';
 const REPO_ISSUES = 'https://github.com/najwanaribena/prism-techcomfest/issues';
@@ -20,7 +21,8 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
   return (
     <div className="min-h-screen bg-page">
       <header className="mx-auto flex h-14 max-w-3xl items-center justify-between px-5">
-        <a href="/" className="text-[15px] font-semibold tracking-tight">
+        <a href="/" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+          <BrandMark size={26} />
           PRISM
         </a>
         <nav className="flex gap-4 text-sm text-muted-foreground">

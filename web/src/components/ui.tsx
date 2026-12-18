@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BrandMark } from './BrandLogo';
 import {
   AlertCircle,
   AlertTriangle,
@@ -30,18 +31,7 @@ export { Skeleton } from './ui/skeleton';
 /* Brand                                                                                      */
 /* ------------------------------------------------------------------------------------------ */
 
-export function BrandMark({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
-      <rect width="28" height="28" rx="7" fill="#2370cd" />
-      <rect x="6" y="7" width="10" height="2.4" rx="1.2" fill="#FFFFFF" />
-      <rect x="6" y="12.2" width="7" height="2.4" rx="1.2" fill="#B6D5F8" />
-      <rect x="6" y="17.4" width="6" height="2.4" rx="1.2" fill="#B6D5F8" />
-      <circle cx="18.2" cy="16.2" r="4" stroke="#FFFFFF" strokeWidth="2.2" />
-      <path d="M21.2 19.2L23.4 21.4" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  );
-}
+export { BrandMark };
 
 export function Brand({ onClick }: { onClick?: () => void }) {
   return (
