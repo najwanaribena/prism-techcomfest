@@ -31,6 +31,8 @@ docker compose logs -f worker     # database kosong terisi otomatis dalam ±7 me
 - Dokumentasi API: http://localhost:8000/docs
 - Kontrak data untuk tim web: [`data-pipeline/docs/api-interface.md`](data-pipeline/docs/api-interface.md)
 - Arsitektur & deploy: [`data-pipeline/docs/architecture.md`](data-pipeline/docs/architecture.md)
+- Kamus data (arti kolom, keterisian, data yang tidak tersedia): [`data-pipeline/docs/data-dictionary.md`](data-pipeline/docs/data-dictionary.md)
+- Cakupan & keterbatasan per sumber: [`data-pipeline/docs/data-coverage.md`](data-pipeline/docs/data-coverage.md)
 
 ## Sumber data & lisensi
 
