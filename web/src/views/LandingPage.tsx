@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CalendarClock, FileText, Loader2, Map as MapIcon, Receipt, Shuffle } from 'lucide-react';
+import { ArrowRight, CalendarClock, FileText, Map as MapIcon, Receipt } from 'lucide-react';
 import {
-  getRandomInstitutionCode,
   getRealizationLiveSummary,
   getRupList,
   getYearlyTenderStats,
+  peekApiCache,
 } from '../services/apiClient';
+import type { RupListResponse, TenderYearStatsResponse } from '../types/api';
 import { useApiQuery } from '../hooks/useApi';
 import { formatCompactRupiah, formatNumber } from '../services/formatters';
 import { goToAuth, navigateTo, type SectionName } from '../services/router';
 import { useAuth } from '../hooks/useAuth';
 import { Brand, Button, OcdsAttribution, Skeleton } from '../components/ui';
-import { QuickSearch } from '../components/DashboardLayout';
+import { QuickSearch } from '../components/QuickSearch';
+import { AccountButton } from '../components/DashboardLayout';
+import { InstitutionLogo } from '../components/InstitutionLogo';
 
 interface Stage {
   step: number;
@@ -77,9 +80,24 @@ function yearRange(years: number[]): string {
   return uniq.length === 1 ? String(uniq[0]) : `${uniq[0]}–${uniq[uniq.length - 1]}`;
 }
 
+/** Shortcut row under the hero. Codes checked against /v1/institutions; logos from the app's logo manifest. */
+const FEATURED_INSTITUTIONS = [
+  { code: 'K10', label: 'Kemenkeu', name: 'Kementerian Keuangan' },
+  { code: 'K73', label: 'Kementerian PU', name: 'Kementerian Pekerjaan Umum' },
+  { code: 'K9', label: 'Kemenkes', name: 'Kementerian Kesehatan' },
+  { code: 'K58', label: 'Kemendikdasmen', name: 'Kementerian Pendidikan Dasar dan Menengah' },
+  { code: 'K26', label: 'Kemenhub', name: 'Kementerian Perhubungan' },
+  { code: 'K29', label: 'Kementan', name: 'Kementerian Pertanian' },
+  { code: 'K28', label: 'Kemhan', name: 'Kementerian Pertahanan' },
+  { code: 'K33', label: 'Kemensos', name: 'Kementerian Sosial' },
+  { code: 'D69', label: 'DKI Jakarta', name: 'Pemerintah Daerah Provinsi DKI Jakarta' },
+  { code: 'D95', label: 'Jawa Barat', name: 'Pemerintah Daerah Provinsi Jawa Barat' },
+  { code: 'D122', label: 'Jawa Tengah', name: 'Pemerintah Daerah Provinsi Jawa Tengah' },
+  { code: 'D158', label: 'Jawa Timur', name: 'Pemerintah Daerah Provinsi Jawa Timur' },
+] as const;
+
 export function LandingPage() {
-  const { user } = useAuth();
-  const [picking, setPicking] = useState(false);
+  const { user, loading: authLoading } = useAuth();
   const [scrolled, setScrolled] = useState(false);
 
   // Header is transparent at the top; it gets a background and bottom border once the page scrolls.
@@ -89,8 +107,18 @@ export function LandingPage() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-  const statsQuery = useApiQuery(() => getYearlyTenderStats(), []);
-  const rupQuery = useApiQuery(() => getRupList({ sort: 'newest', limit: 1 }), []);
+  const statsQuery = useApiQuery(
+    () => getYearlyTenderStats(),
+    [],
+    true,
+    peekApiCache<TenderYearStatsResponse>('/stats/tenders-yearly')
+  );
+  const rupQuery = useApiQuery(
+    () => getRupList({ sort: 'newest', limit: 1 }),
+    [],
+    true,
+    peekApiCache<RupListResponse>('/rup', { sort: 'newest', limit: 1, offset: 0 })
+  );
   // National, current-year figure straight from the INAPROC dashboard (all K/L/PD), not our loaded subset.
   const realQuery = useApiQuery(() => getRealizationLiveSummary(), []);
 
@@ -146,15 +174,6 @@ export function LandingPage() {
     },
   ];
 
-  const randomInstitution = async () => {
-    setPicking(true);
-    try {
-      navigateTo('instansi', await getRandomInstitutionCode());
-    } finally {
-      setPicking(false);
-    }
-  };
-
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header
@@ -165,7 +184,10 @@ export function LandingPage() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Brand onClick={() => navigateTo('landing')} />
           <div className="flex items-center gap-2">
-            {!user && (
+            {authLoading ? null : user ? (
+              // Logged in: avatar with the same account menu as the app header.
+              <AccountButton />
+            ) : (
               <Button
                 variant="ghost"
                 size="sm"
@@ -176,9 +198,6 @@ export function LandingPage() {
                 Masuk
               </Button>
             )}
-            <Button size="sm" onClick={() => navigateTo('dashboard')}>
-              Buka aplikasi
-            </Button>
           </div>
         </div>
       </header>
@@ -214,11 +233,41 @@ export function LandingPage() {
                 <MapIcon />
                 Lihat peta
               </Button>
-              <Button variant="outline" size="sm" onClick={randomInstitution} disabled={picking}>
-                {picking ? <Loader2 className="animate-spin" /> : <Shuffle />}
-                Instansi acak
+              <Button size="sm" onClick={() => navigateTo('dashboard')}>
+                Buka aplikasi
+                <ArrowRight />
               </Button>
             </div>
+          </div>
+        </section>
+
+        {/* Institution shortcuts: grey by default, full colour on hover. */}
+        <section>
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-8 gap-y-4 px-4 pt-6 pb-16 sm:px-6 sm:pb-24">
+            {FEATURED_INSTITUTIONS.map((inst) => (
+              <button
+                key={inst.code}
+                type="button"
+                onClick={() => navigateTo('instansi', inst.code)}
+                title={inst.name}
+                className="group inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <InstitutionLogo
+                  code={inst.code}
+                  name={inst.name}
+                  size="sm"
+                  className="border-0 bg-transparent opacity-60 grayscale transition duration-200 group-hover:opacity-100 group-hover:grayscale-0"
+                />
+                {inst.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => navigateTo('instansi')}
+              className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
+            >
+              dan instansi lainnya →
+            </button>
           </div>
         </section>
 
