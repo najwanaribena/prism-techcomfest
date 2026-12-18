@@ -67,6 +67,7 @@ export async function GET(request: NextRequest) {
       SELECT id FROM by_sub UNION ALL SELECT id FROM linked UNION ALL SELECT id FROM created
       LIMIT 1`;
     if (!user) return fail('google_akun'); // email already tied to another Google account
+    if (id.picture) await sql`UPDATE users SET avatar_url = ${id.picture} WHERE id = ${user.id}`;
 
     const { rawToken, expiresAt } = await createSession(user.id);
     const res = NextResponse.redirect(`${origin}${back}`);

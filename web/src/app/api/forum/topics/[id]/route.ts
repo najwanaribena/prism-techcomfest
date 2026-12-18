@@ -19,6 +19,8 @@ export async function GET(
         t.id,
         t.author_id,
         u.name AS author_name,
+        u.avatar_url AS author_avatar_url,
+        (u.email LIKE '%@demo.prism.local') AS author_is_demo,
         t.title,
         t.body,
         t.category,
@@ -50,6 +52,8 @@ export async function GET(
         c.parent_id,
         c.author_id,
         u.name AS author_name,
+        u.avatar_url AS author_avatar_url,
+        (u.email LIKE '%@demo.prism.local') AS author_is_demo,
         c.body,
         coalesce(v.vote_count, 0)::int AS vote_count,
         (${viewerId}::uuid IS NOT NULL AND EXISTS (

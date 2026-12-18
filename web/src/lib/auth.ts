@@ -82,7 +82,8 @@ export async function getSessionUser(): Promise<AuthUser | null> {
   const rows = await sql<AuthUser[]>`
     SELECT u.id, u.name, u.email, u.created_at,
            (u.password_hash IS NOT NULL) AS has_password,
-           (u.google_sub IS NOT NULL) AS has_google
+           (u.google_sub IS NOT NULL) AS has_google,
+           u.avatar_url
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ${tokenHash}

@@ -1,6 +1,10 @@
-// Seed dummy diskusi forum untuk pengembangan lokal (bukan data produksi).
-// Memakai tautan entitas nyata di PRISM; semua akun demo berdomain @demo.prism.local
-// dan bisa dibersihkan kapan saja dengan: node db/seed.mjs --clear
+// Seed diskusi CONTOH (DEMO / SYNTHETIC DATA) untuk forum, lokal maupun produksi.
+// - Semua akun demo berdomain @demo.prism.local; API menandai post/balasan mereka (author_is_demo)
+//   dan UI menampilkan label "Contoh", jadi tidak tercampur dengan diskusi pengguna sungguhan.
+// - Kata sandi akun demo acak dan tidak disimpan: tidak ada yang bisa masuk sebagai akun demo.
+// - Tautan entitas (instansi, paket, tender, RUP) nyata dan sudah dicek ke Data API; angka di teks
+//   dicek ke data PRISM (Kab. Tegal 2025: e-Katalog 5.0 + 6.0 ≈ 68% nilai tercatat).
+// - Idempoten (ON CONFLICT DO NOTHING). Hapus semuanya: node db/seed.mjs --clear
 import { randomBytes, scryptSync } from 'node:crypto';
 import postgres from 'postgres';
 
@@ -36,13 +40,13 @@ const DEMO_TOPICS = [
     entityType: 'instansi',
     entityId: 'D142',
     entityLabel: 'Pemerintah Daerah Kabupaten Tegal',
-    title: 'Komposisi belanja e-Katalog di Kab. Tegal makin dominan dibanding tender konvensional',
+    title: 'Di Kab. Tegal 2025, sekitar dua pertiga nilai tercatat lewat e-Katalog',
     body: [
-      'Baru cek profil realisasi **Kabupaten Tegal**. Porsi transaksi lewat **E-Katalog Versi 5.0 & 6.0** sekarang jauh lebih besar dibanding tender biasa.',
+      'Baru cek profil realisasi **Kabupaten Tegal** tahun 2025. Gabungan **E-Katalog Versi 5.0 dan 6.0** sekitar dua pertiga dari nilai tercatat, sedangkan lewat Tender kecil sekali.',
       '',
       '/instansi/D142',
       '',
-      'Menariknya, angka realisasi per paket di INAPROC juga cocok dengan total agregat resmi LKPP. Ada yang sudah bandingkan dengan kabupaten tetangga?',
+      'Total per paket di INAPROC juga hampir sama dengan angka realisasi LKPP (sekitar 101%). Ada yang sudah bandingkan dengan kabupaten tetangga?',
     ].join('\n'),
     createdAt: hoursAgo(2),
     votes: [0, 1, 2, 3, 4],
@@ -51,7 +55,7 @@ const DEMO_TOPICS = [
         id: '33333333-3333-4333-8333-333333333301',
         parentId: null,
         authorId: DEMO_USERS[1].id,
-        body: 'Setuju, trennya memang banyak pindah ke e-Purchasing sejak katalog lokal aktif. Enaknya di E-Katalog 6.0 rincian item dan harga satuannya bisa langsung dicek per produk.',
+        body: 'Datanya baru satu tahun, jadi belum bisa bilang ini tren. Tapi enaknya di E-Katalog 6.0 rincian item dan harga satuannya bisa langsung dicek per produk.',
         createdAt: hoursAgo(1.5),
         votes: [0, 2, 3],
       },
@@ -67,7 +71,7 @@ const DEMO_TOPICS = [
         id: '33333333-3333-4333-8333-333333333303',
         parentId: '33333333-3333-4333-8333-333333333302',
         authorId: DEMO_USERS[2].id,
-        body: 'Tetap perlu ingat ya, harga katalog biasanya sudah termasuk pajak, ongkir instansi, dan syarat garansi/TKDN, jadi bukan perbandingan 1:1 dengan marketplace ritel.',
+        body: 'Tetap perlu hati-hati ya, harga katalog bisa saja sudah termasuk pajak, ongkos kirim, atau syarat garansi/TKDN, jadi bukan perbandingan 1:1 dengan marketplace ritel.',
         createdAt: hoursAgo(0.7),
         votes: [0, 1, 3, 4],
       },
@@ -127,6 +131,14 @@ const DEMO_TOPICS = [
         createdAt: hoursAgo(11),
         votes: [0, 1],
       },
+      {
+        id: '33333333-3333-4333-8333-333333333308',
+        parentId: '33333333-3333-4333-8333-333333333305',
+        authorId: DEMO_USERS[1].id,
+        body: 'Setuju. Indikatornya cuma penanda **perlu ditinjau**, bukan kesimpulan. Konteks paketnya tetap harus dibaca.',
+        createdAt: hoursAgo(9),
+        votes: [4],
+      },
     ],
   },
   {
@@ -182,7 +194,98 @@ const DEMO_TOPICS = [
     ].join('\n'),
     createdAt: hoursAgo(40),
     votes: [0, 1, 2, 3, 4],
-    comments: [],
+    comments: [
+      {
+        id: '33333333-3333-4333-8333-333333333309',
+        parentId: null,
+        authorId: DEMO_USERS[2].id,
+        body: 'Makasih ringkasannya. Satu lagi: angka di kartu beranda juga dari sumber dan periode berbeda, makanya tidak dijumlahkan.',
+        createdAt: hoursAgo(36),
+        votes: [0, 4],
+      },
+    ],
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222206',
+    authorId: DEMO_USERS[1].id,
+    category: 'tender',
+    entityType: null,
+    entityId: null,
+    entityLabel: null,
+    title: 'Kenapa banyak tender 2014–2016 tidak punya instansi?',
+    body: [
+      'Waktu lihat arsip tender lama, banyak baris yang kolom instansinya kosong. Ini salah PRISM atau memang dari sumbernya?',
+    ].join('\n'),
+    createdAt: hoursAgo(52),
+    votes: [2, 3],
+    comments: [
+      {
+        id: '33333333-3333-4333-8333-333333333310',
+        parentId: null,
+        authorId: DEMO_USERS[4].id,
+        body: 'Dari sumbernya. Catatan di halaman Sumber data bilang pada data OCDS 2014–2016 instansinya kosong untuk banyak tender (sampai sekitar 75% per tahun). Jadi angka per instansi sebelum 2017 belum lengkap.',
+        createdAt: hoursAgo(50),
+        votes: [1, 2, 3],
+      },
+      {
+        id: '33333333-3333-4333-8333-333333333311',
+        parentId: '33333333-3333-4333-8333-333333333310',
+        authorId: DEMO_USERS[1].id,
+        body: 'Oh oke, berarti untuk bandingkan instansi lebih aman pakai 2017 ke atas.',
+        createdAt: hoursAgo(49),
+        votes: [4],
+      },
+    ],
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222207',
+    authorId: DEMO_USERS[3].id,
+    category: 'umum',
+    entityType: null,
+    entityId: null,
+    entityLabel: null,
+    title: 'Tips pakai halaman Peta',
+    body: [
+      'Klik provinsi untuk melihat kabupaten/kotanya, lalu klik daerahnya untuk membuka profil instansi. Ada tips lain?',
+      '',
+      '/peta',
+    ].join('\n'),
+    createdAt: hoursAgo(70),
+    votes: [0, 1],
+    comments: [
+      {
+        id: '33333333-3333-4333-8333-333333333312',
+        parentId: null,
+        authorId: DEMO_USERS[0].id,
+        body: 'Perhatikan juga keterangan periode dan sumber di bawah peta, supaya tidak salah membaca warnanya.',
+        createdAt: hoursAgo(68),
+        votes: [3],
+      },
+    ],
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222208',
+    authorId: DEMO_USERS[2].id,
+    category: 'umum',
+    entityType: null,
+    entityId: null,
+    entityLabel: null,
+    title: 'Usul fitur: pantau paket RUP baru per instansi',
+    body: [
+      'Bakal enak kalau bisa pilih beberapa instansi lalu lihat paket RUP terbarunya di satu tempat. Ada yang setuju?',
+    ].join('\n'),
+    createdAt: hoursAgo(90),
+    votes: [0, 1, 3, 4],
+    comments: [
+      {
+        id: '33333333-3333-4333-8333-333333333313',
+        parentId: null,
+        authorId: DEMO_USERS[4].id,
+        body: 'Setuju. Sementara ini saya buka halaman Rencana (RUP), filter instansinya, lalu urutkan dari yang terbaru.',
+        createdAt: hoursAgo(80),
+        votes: [2],
+      },
+    ],
   },
 ];
 
@@ -195,7 +298,8 @@ try {
     process.exit(0);
   }
 
-  const passwordHash = hashPassword('DemoPrism123!');
+  // Random, never stored or printed: nobody can sign in as a demo account (also on production).
+  const passwordHash = hashPassword(randomBytes(24).toString('hex'));
 
   for (const u of DEMO_USERS) {
     await sql`
@@ -261,7 +365,7 @@ try {
     }
   }
 
-  console.log(`Seed lokal selesai: +${insertedTopics} topik, +${insertedComments} komentar (idempoten).`);
+  console.log(`Seed forum contoh selesai: +${insertedTopics} topik, +${insertedComments} komentar (idempoten).`);
   console.log('Hapus data seed kapan saja: node db/seed.mjs --clear');
 } finally {
   await sql.end();

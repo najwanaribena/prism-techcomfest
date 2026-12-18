@@ -56,6 +56,8 @@ export async function POST(
         parent_id,
         author_id,
         ${user.name}::text AS author_name,
+        ${user.avatar_url ?? null}::text AS author_avatar_url,
+        false AS author_is_demo,
         body,
         0::int AS vote_count,
         false AS voted_by_me,

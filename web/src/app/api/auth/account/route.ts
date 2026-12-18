@@ -71,7 +71,8 @@ export async function PATCH(request: NextRequest) {
     const [updated] = await sql<AuthUser[]>`
       SELECT id, name, email, created_at,
              (password_hash IS NOT NULL) AS has_password,
-             (google_sub IS NOT NULL) AS has_google
+             (google_sub IS NOT NULL) AS has_google,
+             avatar_url
       FROM users
       WHERE id = ${sessionUser.id}
       LIMIT 1

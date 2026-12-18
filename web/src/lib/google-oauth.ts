@@ -79,6 +79,8 @@ export interface GoogleIdentity {
   email: string;
   emailVerified: boolean;
   name: string | null;
+  /** Profile photo (https, Google image host only), or null. */
+  picture: string | null;
 }
 
 /**
@@ -86,6 +88,17 @@ export interface GoogleIdentity {
  * token endpoint over TLS, so (per OpenID Connect Core 3.1.3.7) its claims are checked rather than
  * its signature: issuer, audience, expiry and our nonce.
  */
+/** Profile photo URL from the ID token, kept only when it is an https URL on Google's image host. */
+function googlePicture(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname.endsWith('.googleusercontent.com') ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function exchangeCode(
   cfg: { clientId: string; clientSecret: string },
   origin: string,
@@ -122,5 +135,6 @@ export async function exchangeCode(
     email: claims.email.trim().toLowerCase(),
     emailVerified: claims.email_verified === true || claims.email_verified === 'true',
     name: typeof claims.name === 'string' ? claims.name : null,
+    picture: googlePicture(claims.picture),
   };
 }

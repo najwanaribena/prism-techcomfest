@@ -139,7 +139,8 @@ export async function verifyEmailOtp(email: string, rawCode: string): Promise<Au
   const [user] = await sql<UserVerificationRow[]>`
     SELECT id, name, email, created_at, email_verified_at,
            (password_hash IS NOT NULL) AS has_password,
-           (google_sub IS NOT NULL) AS has_google
+           (google_sub IS NOT NULL) AS has_google,
+           avatar_url
     FROM users
     WHERE email = ${normalizedEmail}
     LIMIT 1
@@ -219,5 +220,6 @@ export async function verifyEmailOtp(email: string, rawCode: string): Promise<Au
     created_at: user.created_at,
     has_password: user.has_password,
     has_google: user.has_google,
+    avatar_url: user.avatar_url ?? null,
   };
 }

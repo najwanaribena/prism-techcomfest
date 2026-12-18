@@ -63,7 +63,7 @@ import {
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Label } from '../components/ui/label';
-import { Avatar, AvatarFallback } from '../components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/ui/collapsible';
 import { cn } from '@/lib/utils';
 
@@ -77,6 +77,18 @@ const ENTITY_LABEL: Record<ForumEntityType, string> = {
 
 function categoryLabel(cat: ForumCategory): string {
   return FORUM_CATEGORY_OPTIONS.find((c) => c.value === cat)?.label ?? cat;
+}
+
+/** Marks posts by seeded example accounts (DEMO / SYNTHETIC DATA), so they are never read as real discussion. */
+function DemoTag() {
+  return (
+    <span
+      title="Akun dan diskusi contoh untuk demo, bukan pengguna sungguhan"
+      className="shrink-0 rounded border px-1 py-px text-[10px] font-medium leading-none text-muted-foreground"
+    >
+      Contoh
+    </span>
+  );
 }
 
 function initials(name: string) {
@@ -197,6 +209,7 @@ function ForumFeedView({ params }: { params: URLSearchParams }) {
         className="mb-4 flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left shadow-xs transition-colors hover:border-primary/40 hover:bg-muted/30"
       >
         <Avatar className="size-8 shrink-0">
+          <AvatarImage src={user?.avatar_url ?? undefined} alt="" referrerPolicy="no-referrer" />
           <AvatarFallback className="bg-blue-50 text-xs font-medium text-primary dark:bg-blue-950/60">
             {user ? initials(user.name) : '?'}
           </AvatarFallback>
@@ -382,11 +395,13 @@ export function FeedPostCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <Avatar className="size-7 shrink-0">
+            <AvatarImage src={topic.author_avatar_url ?? undefined} alt="" referrerPolicy="no-referrer" />
             <AvatarFallback className="bg-blue-50 text-[11px] font-medium text-primary dark:bg-blue-950/60">
               {initials(topic.author_name)}
             </AvatarFallback>
           </Avatar>
           <span className="truncate font-medium text-foreground">{topic.author_name}</span>
+          {topic.author_is_demo && <DemoTag />}
           <span>·</span>
           <time dateTime={topic.created_at} title={formatDateWib(topic.created_at, true)} className="shrink-0">
             {formatRelativeTimeId(topic.created_at)}
@@ -831,12 +846,16 @@ function ForumTopicDetailView({ topicId }: { topicId: string }) {
       <article className="rounded-xl border bg-card p-5 shadow-xs">
         <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
           <Avatar className="size-8">
+            <AvatarImage src={topic.author_avatar_url ?? undefined} alt="" referrerPolicy="no-referrer" />
             <AvatarFallback className="bg-blue-50 text-xs font-medium text-primary dark:bg-blue-950/60">
               {initials(topic.author_name)}
             </AvatarFallback>
           </Avatar>
           <div>
-            <div className="font-medium text-foreground">{topic.author_name}</div>
+            <div className="flex items-center gap-1.5 font-medium text-foreground">
+              {topic.author_name}
+              {topic.author_is_demo && <DemoTag />}
+            </div>
             <time dateTime={topic.created_at}>{formatDateWib(topic.created_at, true)}</time>
           </div>
         </div>
@@ -1059,11 +1078,13 @@ function CommentRow({
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <Avatar className="size-6 shrink-0">
+            <AvatarImage src={comment.author_avatar_url ?? undefined} alt="" referrerPolicy="no-referrer" />
             <AvatarFallback className="bg-blue-50 text-[10px] font-medium text-primary dark:bg-blue-950/60">
               {initials(comment.author_name)}
             </AvatarFallback>
           </Avatar>
           <span className="truncate font-medium text-foreground">{comment.author_name}</span>
+          {comment.author_is_demo && <DemoTag />}
           {replyToName && (
             <span className="truncate text-[11px] text-muted-foreground">→ {replyToName}</span>
           )}

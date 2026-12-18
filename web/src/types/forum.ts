@@ -5,6 +5,7 @@ export interface AuthUser {
   created_at: string;
   has_password?: boolean;
   has_google?: boolean;
+  avatar_url?: string | null;
 }
 
 export type ForumCategory = 'umum' | 'instansi' | 'tender' | 'rup' | 'realisasi' | 'penyedia';
@@ -16,6 +17,9 @@ export interface ForumTopic {
   id: string;
   author_id: string;
   author_name: string;
+  author_avatar_url?: string | null;
+  /** Seeded example account (DEMO / SYNTHETIC DATA): show a "Contoh" label. */
+  author_is_demo?: boolean;
   title: string;
   body: string;
   category: ForumCategory;
@@ -35,6 +39,9 @@ export interface ForumComment {
   parent_id: string | null;
   author_id: string;
   author_name: string;
+  author_avatar_url?: string | null;
+  /** Seeded example account (DEMO / SYNTHETIC DATA): show a "Contoh" label. */
+  author_is_demo?: boolean;
   body: string;
   vote_count: number;
   voted_by_me: boolean;

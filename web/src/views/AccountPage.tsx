@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import { LogoutConfirmDialog } from '../components/LogoutConfirmDialog';
+import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 
 export function AccountPage() {
   const { user, loading, updateAccount, deleteAccount } = useAuth();
@@ -125,9 +126,12 @@ export function AccountPage() {
       {/* Profil */}
       <Section title="Profil" bodyClassName="px-5 pb-5 space-y-4">
         <div className="flex items-center gap-3.5">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-base font-semibold uppercase text-primary-foreground">
-            {user.name.slice(0, 1)}
-          </div>
+          <Avatar className="size-11">
+            <AvatarImage src={user.avatar_url ?? undefined} alt="" referrerPolicy="no-referrer" />
+            <AvatarFallback className="bg-primary text-base font-semibold uppercase text-primary-foreground">
+              {user.name.slice(0, 1)}
+            </AvatarFallback>
+          </Avatar>
           <div className="min-w-0">
             <div className="truncate font-medium">{user.name}</div>
             <div className="truncate text-sm text-muted-foreground">{user.email}</div>
