@@ -581,3 +581,35 @@ export interface RealizationDetailResponse {
   };
   notes: string[];
 }
+
+/** On-demand INAPROC harvest request (POST /realization/harvest-requests, api-interface §8.6). */
+export interface HarvestRequest {
+  id: number | null;
+  kind: 'scope' | 'detail';
+  institution_code: string | null;
+  year: number | null;
+  kode_paket: string | null;
+  detail_kind: 'ekatalog' | 'tender' | null;
+  status: 'queued' | 'running' | 'done' | 'failed';
+  queue_position: number | null;
+  progress: { rows_captured: number; rows_total: number | null; pages: number } | null;
+  /** Provisional first dashboard page while a table harvest runs (not validated, incomplete). */
+  preview: Array<{
+    kode_paket?: string | null;
+    nama_paket?: string | null;
+    nama_satuan_kerja?: string | null;
+    nama_penyedia?: string | null;
+    sumber_transaksi?: string | null;
+    status_paket?: string | null;
+    total_nilai?: number | null;
+  }> | null;
+  requested_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  message: string | null;
+}
+
+export interface HarvestRequestResponse {
+  data: HarvestRequest;
+  notes: string[];
+}

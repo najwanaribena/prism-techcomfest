@@ -14,6 +14,7 @@ import {
   getRealizationCoverage,
   getRealizationDetail,
   getRealizationList,
+  invalidateApiCache,
 } from '../services/apiClient';
 import { useApiQuery, useDebouncedValue } from '../hooks/useApi';
 import {
@@ -40,6 +41,11 @@ import {
   Tag,
 } from '../components/ui';
 import { MarketplaceCompare, isMarketplaceComparable } from '../components/MarketplaceCompare';
+import { HarvestStatusPanel, useHarvestRequest } from '../components/InaprocHarvestStatus';
+
+/** Sources whose package detail can be captured from data.inaproc.id (same list as the Data API). */
+const EKATALOG_DETAIL_SOURCES = ['E-Katalog Versi 6.0'];
+const TENDER_DETAIL_SOURCES = ['Tender', 'Tender Versi 5', 'Tender v5', 'SPSE ICB'];
 
 /** Short, neutral source line used on every realisation view. */
 export function InaprocAttribution({ downloadedAt }: { downloadedAt?: string | null }) {
@@ -476,6 +482,19 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
   );
   const detailQuery = useApiQuery(() => getRealizationDetail(kodePaket), [kodePaket]);
 
+  // Detail not captured yet for a source that has one: fetch it from INAPROC right away.
+  const sumberForDetail = linesQuery.data?.data[0]?.sumber_transaksi ?? null;
+  const capturedDetail = detailQuery.data?.data ?? null;
+  const detailMissing =
+    !!sumberForDetail &&
+    !!capturedDetail &&
+    ((EKATALOG_DETAIL_SOURCES.includes(sumberForDetail) && !capturedDetail.ekatalog) ||
+      (TENDER_DETAIL_SOURCES.includes(sumberForDetail) && !capturedDetail.tender));
+  const detailHarvest = useHarvestRequest(detailMissing ? { kode_paket: kodePaket } : null, () => {
+    invalidateApiCache(`/realization/${encodeURIComponent(kodePaket)}/detail`);
+    detailQuery.reload();
+  });
+
   const back = (
     <button
       type="button"
@@ -654,6 +673,27 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
       </section>
 
       {/* Rincian barang: e-Katalog 6.0 (detail) atau baris e-Katalog 5.0 */}
+      {detailHarvest.state.kind !== 'idle' &&
+        detailHarvest.state.kind !== 'done' &&
+        detailHarvest.state.kind !== 'unavailable' && (
+          <section className="panel overflow-hidden">
+            <div className="border-b border-border bg-muted/40 px-5 py-3.5">
+              <h2 className="text-sm font-semibold text-foreground">
+                {sumberForDetail && TENDER_DETAIL_SOURCES.includes(sumberForDetail)
+                  ? 'Detail tender'
+                  : 'Rincian barang pesanan'}
+              </h2>
+            </div>
+            <div className="p-5">
+              <HarvestStatusPanel
+                state={detailHarvest.state}
+                onRetry={detailHarvest.retry}
+                what="rincian paket ini"
+              />
+            </div>
+          </section>
+        )}
+
       <EkatalogItemsSection detail={detail} detailLoading={detailQuery.loading} />
 
       {multiLine && (

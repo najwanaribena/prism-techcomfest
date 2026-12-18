@@ -27,6 +27,7 @@ import type {
   TopSuppliersResponse,
   InstitutionRealizationResponse,
   RealizationCoverageResponse,
+  HarvestRequestResponse,
   RealizationDetailResponse,
   RealizationListResponse,
 } from '../types/api';
@@ -509,4 +510,41 @@ export async function getRealizationDetail(kodePaket: string): Promise<Realizati
     undefined,
     300_000
   );
+}
+
+/** Drop cached responses whose proxy path starts with `pathPrefix` (e.g. after a harvest finished). */
+export function invalidateApiCache(pathPrefix: string): void {
+  const prefix = `${PROXY_BASE}${pathPrefix}`;
+  for (const key of [...responseCache.keys()]) {
+    if (key.startsWith(prefix)) responseCache.delete(key);
+  }
+}
+
+export type HarvestRequestBody = { institution: string; year?: number } | { kode_paket: string };
+
+/**
+ * Ask the Data API to fetch missing INAPROC data (institution table or one package detail).
+ * Returns at once with the queued request; poll getHarvestRequest until done or failed.
+ */
+export async function requestHarvest(body: HarvestRequestBody): Promise<HarvestRequestResponse> {
+  const res = await fetch(`${PROXY_BASE}/realization/harvest-requests`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => null)) as
+    | (HarvestRequestResponse & Partial<ApiErrorBody>)
+    | null;
+  if (!res.ok || !json?.data) {
+    throw new ApiClientError(
+      res.status,
+      json?.error?.code ?? 'internal_error',
+      json?.error?.message ?? `Server API mengembalikan status ${res.status}.`
+    );
+  }
+  return json;
+}
+
+export async function getHarvestRequest(id: number): Promise<HarvestRequestResponse> {
+  return fetchJson<HarvestRequestResponse>(`/realization/harvest-requests/${id}`, undefined, 0);
 }

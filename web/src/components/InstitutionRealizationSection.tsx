@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { getInstitutionRealization } from '../services/apiClient';
+import { getInstitutionRealization, invalidateApiCache } from '../services/apiClient';
 import { useApiQuery } from '../hooks/useApi';
 import {
   formatCompactRupiah,
@@ -13,6 +13,7 @@ import {
 import { navigateTo } from '../services/router';
 import type { RealizationGroup } from '../types/api';
 import { Button, DataNotes, ErrorPanel, SkeletonRows, Tag } from './ui';
+import { HarvestStatusPanel, useHarvestRequest } from './InaprocHarvestStatus';
 
 const BAR_COLORS = ['#2563EB', '#0284C7', '#0D9488', '#7C3AED', '#D97706', '#64748B'];
 
@@ -20,6 +21,17 @@ const BAR_COLORS = ['#2563EB', '#0284C7', '#0D9488', '#7C3AED', '#D97706', '#647
 export function InstitutionRealizationSection({ code }: { code: string }) {
   const [year, setYear] = useState('');
   const query = useApiQuery(() => getInstitutionRealization(code, { year }), [code, year]);
+  // Not loaded yet: queue an on-demand harvest of this institution's table right away, and reload
+  // this section when it is done.
+  const notLoaded = query.data ? !query.data.data.loaded : false;
+  const harvest = useHarvestRequest(
+    notLoaded ? (year ? { institution: code, year: Number(year) } : { institution: code }) : null,
+    () => {
+      invalidateApiCache(`/institutions/${code}/realization`);
+      invalidateApiCache('/realization');
+      query.reload();
+    }
+  );
 
   const header = (
     <div>
@@ -57,16 +69,26 @@ export function InstitutionRealizationSection({ code }: { code: string }) {
     return (
       <section className="panel overflow-hidden">
         <div className="border-b border-border bg-muted/40 px-5 py-4">{header}</div>
-        <div className="px-5 py-8 text-center text-sm text-muted-foreground">
-          Data realisasi per paket belum dimuat untuk instansi ini.
-          <button
-            type="button"
-            onClick={() => navigateTo('realisasi')}
-            className="mt-1 block w-full text-xs font-medium text-blue-600 hover:underline"
-          >
-            Lihat instansi yang sudah dimuat
-          </button>
-        </div>
+        {harvest.state.kind !== 'unavailable' && harvest.state.kind !== 'idle' ? (
+          <div className="p-5">
+            <HarvestStatusPanel
+              state={harvest.state}
+              onRetry={harvest.retry}
+              what="realisasi instansi ini"
+            />
+          </div>
+        ) : (
+          <div className="px-5 py-8 text-center text-sm text-muted-foreground">
+            Data realisasi per paket belum dimuat untuk instansi ini.
+            <button
+              type="button"
+              onClick={() => navigateTo('realisasi')}
+              className="mt-1 block w-full text-xs font-medium text-blue-600 hover:underline"
+            >
+              Lihat instansi yang sudah dimuat
+            </button>
+          </div>
+        )}
       </section>
     );
   }
