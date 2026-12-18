@@ -7,6 +7,10 @@ import logoManifest from '../data/institutionLogos.json';
 
 const LOGOS = logoManifest as Record<string, string>;
 
+// Bump when logo files change or a bad response got cached: the 18 Dec 2026 image shipped without
+// public/, and Cloudflare/browsers kept the HTML fallback under the 1-year immutable logo headers.
+const ASSET_VERSION = '2';
+
 interface InstitutionLogoProps {
   code?: string | null;
   name?: string | null;
@@ -35,7 +39,7 @@ export function InstitutionLogo({
   className,
 }: InstitutionLogoProps) {
   const [failed, setFailed] = useState(false);
-  const src = code ? LOGOS[code] : undefined;
+  const src = code && LOGOS[code] ? `${LOGOS[code]}?v=${ASSET_VERSION}` : undefined;
 
   if (!src || failed) {
     return (

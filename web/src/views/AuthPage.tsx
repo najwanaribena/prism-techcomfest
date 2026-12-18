@@ -149,7 +149,7 @@ export function AuthPage({ mode, params }: { mode: 'masuk' | 'daftar'; params: U
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             key={mode}
-            src={isLogin ? '/auth-login.jpg' : '/auth-signup.jpg'}
+            src={isLogin ? '/auth-login.jpg?v=2' : '/auth-signup.jpg?v=2'}
             alt=""
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-300"
           />

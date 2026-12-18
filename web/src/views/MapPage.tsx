@@ -584,14 +584,14 @@ export function MapPage() {
       const row = districtRowsMap.get(selectedDistrictKey);
       const code = row?.institutionCode;
       if (feat && code && LOGOS[code]) {
-        return { cx: feat.cx, cy: feat.cy, logo: LOGOS[code], label: row.name };
+        return { cx: feat.cx, cy: feat.cy, logo: `${LOGOS[code]}?v=2`, label: row.name };
       }
     }
     if (activeProvinceKey) {
       const feat = provinceGeoMap.get(activeProvinceKey);
       const code = activeProvinceRow?.institution?.code;
       if (feat && code && LOGOS[code] && !selectedDistrictKey) {
-        return { cx: feat.cx, cy: feat.cy, logo: LOGOS[code], label: activeProvinceRow.province };
+        return { cx: feat.cx, cy: feat.cy, logo: `${LOGOS[code]}?v=2`, label: activeProvinceRow.province };
       }
     }
     return null;
