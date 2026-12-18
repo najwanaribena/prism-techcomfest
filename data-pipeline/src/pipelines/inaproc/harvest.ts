@@ -4,7 +4,7 @@
 //   inaproc:harvest-details  -> capture package detail responses (E-Katalog 6.0 item lines, Tender
 //                               detail + schedule) for packages already in the tables.
 //
-// Both jobs use a worker pool (INAPROC_HARVEST_CONCURRENCY / --concurrency, default 4; max 50),
+// Both jobs use a worker pool (INAPROC_HARVEST_CONCURRENCY / --concurrency, default 20; max 50),
 // each worker owning one DashboardSession with a polite delay and a shared RequestGate so a 429
 // pauses every worker. Table pagination within one (institution, year) scope stays sequential
 // because the next page depends on the previous page's cursor. Scope progress is stored in
@@ -39,7 +39,7 @@ function resolveDelayMs(argDelay: number | null | undefined): number {
 }
 
 function resolveConcurrency(arg: number | null | undefined): number {
-  const raw = arg ?? Number(process.env.INAPROC_HARVEST_CONCURRENCY ?? 4);
+  const raw = arg ?? Number(process.env.INAPROC_HARVEST_CONCURRENCY ?? 20);
   if (!Number.isFinite(raw) || raw < 1) throw new Error(`invalid INAPROC harvest concurrency "${raw}"`);
   return Math.min(Math.trunc(raw), 50);
 }
