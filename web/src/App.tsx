@@ -44,6 +44,12 @@ const SourcesPage = lazy(() =>
 const GlossaryPage = lazy(() =>
   import('./views/GlossaryPage').then((m) => ({ default: m.GlossaryPage }))
 );
+const AccountPage = lazy(() =>
+  import('./views/AccountPage').then((m) => ({ default: m.AccountPage }))
+);
+const MyPostsPage = lazy(() =>
+  import('./views/MyPostsPage').then((m) => ({ default: m.MyPostsPage }))
+);
 
 function LandingLoadingFallback() {
   return <div className="min-h-screen bg-background" aria-busy="true" />;
@@ -103,6 +109,8 @@ export default function App() {
         {route.section === 'forum' && <ForumPage topicId={route.id} params={route.params} />}
         {route.section === 'sumber' && <SourcesPage />}
         {route.section === 'kamus' && <GlossaryPage />}
+        {route.section === 'postingan' && <MyPostsPage />}
+        {route.section === 'akun' && <AccountPage />}
       </Suspense>
     </DashboardLayout>
   );

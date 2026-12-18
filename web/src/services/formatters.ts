@@ -160,3 +160,18 @@ export function sumberTransaksiTone(
   if (s.startsWith('pencatatan')) return 'amber';
   return 'slate';
 }
+
+export function formatRelativeTimeId(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return '-';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'baru saja';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} mnt`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} jam`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return `${diffDay} hari`;
+  return formatDateWib(iso);
+}

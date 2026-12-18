@@ -6,7 +6,7 @@ import { Button } from './ui/button';
 
 const STORAGE_KEY = 'prism-theme';
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string } = {}) {
   const [dark, setDark] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -31,6 +31,7 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon-sm"
       onClick={toggle}
+      className={className}
       aria-label={mounted && dark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
       title={mounted && dark ? 'Mode terang' : 'Mode gelap'}
     >

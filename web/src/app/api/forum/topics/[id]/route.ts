@@ -10,6 +10,8 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
+    const viewer = await getSessionUser().catch(() => null);
+    const viewerId = viewer?.id ?? null;
     const sql = getDb();
 
     const [topic] = await sql<ForumTopic[]>`
@@ -23,14 +25,17 @@ export async function GET(
         t.entity_type,
         t.entity_id,
         t.entity_label,
-        count(c.id)::int AS comment_count,
+        (SELECT count(*)::int FROM forum_comments c WHERE c.topic_id = t.id) AS comment_count,
+        (SELECT count(*)::int FROM forum_topic_votes v WHERE v.topic_id = t.id) AS vote_count,
+        (${viewerId}::uuid IS NOT NULL AND EXISTS (
+          SELECT 1 FROM forum_topic_votes mv
+          WHERE mv.topic_id = t.id AND mv.user_id = ${viewerId}::uuid
+        )) AS voted_by_me,
         t.created_at,
         t.updated_at
       FROM forum_topics t
       JOIN users u ON u.id = t.author_id
-      LEFT JOIN forum_comments c ON c.topic_id = t.id
       WHERE t.id = ${id}::uuid
-      GROUP BY t.id, u.name
       LIMIT 1
     `;
 
@@ -42,12 +47,23 @@ export async function GET(
       SELECT
         c.id,
         c.topic_id,
+        c.parent_id,
         c.author_id,
         u.name AS author_name,
         c.body,
+        coalesce(v.vote_count, 0)::int AS vote_count,
+        (${viewerId}::uuid IS NOT NULL AND EXISTS (
+          SELECT 1 FROM forum_comment_votes mv
+          WHERE mv.comment_id = c.id AND mv.user_id = ${viewerId}::uuid
+        )) AS voted_by_me,
         c.created_at
       FROM forum_comments c
       JOIN users u ON u.id = c.author_id
+      LEFT JOIN (
+        SELECT comment_id, count(*)::int AS vote_count
+        FROM forum_comment_votes
+        GROUP BY comment_id
+      ) v ON v.comment_id = c.id
       WHERE c.topic_id = ${id}::uuid
       ORDER BY c.created_at ASC
     `;

@@ -5,8 +5,8 @@ import { getDb } from '../../../../lib/db';
 import { handleApiError, jsonError, jsonOk } from '../../../../lib/http';
 import type { ForumCategory, ForumEntityType, ForumTopic } from '../../../../types/forum';
 
-const CATEGORIES = ['umum', 'instansi', 'tender', 'rup', 'penyedia'] as const;
-const ENTITY_TYPES = ['instansi', 'tender', 'rup', 'penyedia'] as const;
+const CATEGORIES = ['umum', 'instansi', 'tender', 'rup', 'realisasi', 'penyedia'] as const;
+const ENTITY_TYPES = ['instansi', 'tender', 'rup', 'realisasi', 'penyedia'] as const;
 
 const createTopicSchema = z.object({
   title: z
@@ -18,7 +18,7 @@ const createTopicSchema = z.object({
     .string()
     .trim()
     .min(10, 'Isi diskusi minimal 10 karakter.')
-    .max(4000, 'Isi diskusi maksimal 4000 karakter.'),
+    .max(12000, 'Isi diskusi maksimal 12000 karakter.'),
   category: z.enum(CATEGORIES).default('umum'),
   entity_type: z.enum(ENTITY_TYPES).nullable().optional(),
   entity_id: z.string().trim().max(120).nullable().optional(),
@@ -32,6 +32,9 @@ export async function GET(request: NextRequest) {
     const entityType = sp.get('entity_type')?.trim() as ForumEntityType | undefined;
     const entityId = sp.get('entity_id')?.trim() || undefined;
     const q = sp.get('q')?.trim() || undefined;
+    const sort = sp.get('sort')?.trim() || 'newest';
+    const mine = sp.get('mine') === '1';
+    const voted = sp.get('voted') === '1';
     const limit = Math.min(Math.max(Number(sp.get('limit') ?? 20) || 20, 1), 100);
     const offset = Math.max(Number(sp.get('offset') ?? 0) || 0, 0);
 
@@ -40,6 +43,13 @@ export async function GET(request: NextRequest) {
     const validEntityType =
       entityType && (ENTITY_TYPES as readonly string[]).includes(entityType) ? entityType : null;
     const pattern = q && q.length >= 2 ? `%${q}%` : null;
+
+    const viewer = await getSessionUser().catch(() => null);
+    const viewerId = viewer?.id ?? null;
+
+    if ((mine || voted) && !viewerId) {
+      return jsonOk({ data: [], meta: { total: 0, limit, offset } });
+    }
 
     const sql = getDb();
 
@@ -50,7 +60,19 @@ export async function GET(request: NextRequest) {
         AND (${validEntityType}::text IS NULL OR t.entity_type = ${validEntityType})
         AND (${entityId ?? null}::text IS NULL OR t.entity_id = ${entityId ?? null})
         AND (${pattern}::text IS NULL OR t.title ILIKE ${pattern} OR t.body ILIKE ${pattern} OR coalesce(t.entity_label, '') ILIKE ${pattern})
+        AND (${!mine} OR t.author_id = ${viewerId}::uuid)
+        AND (${!voted} OR EXISTS (
+          SELECT 1 FROM forum_topic_votes fv
+          WHERE fv.topic_id = t.id AND fv.user_id = ${viewerId}::uuid
+        ))
     `;
+
+    const orderBy =
+      sort === 'popular'
+        ? sql`(coalesce(v.vote_count, 0) * 2 + coalesce(c.comment_count, 0)) DESC, t.created_at DESC`
+        : sort === 'active'
+          ? sql`t.updated_at DESC`
+          : sql`t.created_at DESC`;
 
     const rows = await sql<ForumTopic[]>`
       SELECT
@@ -63,18 +85,36 @@ export async function GET(request: NextRequest) {
         t.entity_type,
         t.entity_id,
         t.entity_label,
-        count(c.id)::int AS comment_count,
+        coalesce(c.comment_count, 0)::int AS comment_count,
+        coalesce(v.vote_count, 0)::int AS vote_count,
+        (${viewerId}::uuid IS NOT NULL AND EXISTS (
+          SELECT 1 FROM forum_topic_votes mv
+          WHERE mv.topic_id = t.id AND mv.user_id = ${viewerId}::uuid
+        )) AS voted_by_me,
         t.created_at,
         t.updated_at
       FROM forum_topics t
       JOIN users u ON u.id = t.author_id
-      LEFT JOIN forum_comments c ON c.topic_id = t.id
+      LEFT JOIN (
+        SELECT topic_id, count(*)::int AS comment_count
+        FROM forum_comments
+        GROUP BY topic_id
+      ) c ON c.topic_id = t.id
+      LEFT JOIN (
+        SELECT topic_id, count(*)::int AS vote_count
+        FROM forum_topic_votes
+        GROUP BY topic_id
+      ) v ON v.topic_id = t.id
       WHERE (${validCategory}::text IS NULL OR t.category = ${validCategory})
         AND (${validEntityType}::text IS NULL OR t.entity_type = ${validEntityType})
         AND (${entityId ?? null}::text IS NULL OR t.entity_id = ${entityId ?? null})
         AND (${pattern}::text IS NULL OR t.title ILIKE ${pattern} OR t.body ILIKE ${pattern} OR coalesce(t.entity_label, '') ILIKE ${pattern})
-      GROUP BY t.id, u.name
-      ORDER BY t.updated_at DESC
+        AND (${!mine} OR t.author_id = ${viewerId}::uuid)
+        AND (${!voted} OR EXISTS (
+          SELECT 1 FROM forum_topic_votes fv
+          WHERE fv.topic_id = t.id AND fv.user_id = ${viewerId}::uuid
+        ))
+      ORDER BY ${orderBy}
       LIMIT ${limit}
       OFFSET ${offset}
     `;
@@ -119,6 +159,8 @@ export async function POST(request: NextRequest) {
         entity_id,
         entity_label,
         0::int AS comment_count,
+        0::int AS vote_count,
+        false AS voted_by_me,
         created_at,
         updated_at
     `;

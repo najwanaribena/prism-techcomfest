@@ -4,6 +4,7 @@ import type {
   ForumCategory,
   ForumComment,
   ForumEntityType,
+  ForumSort,
   ForumTopic,
   ForumTopicDetail,
 } from '../types/forum';
@@ -119,6 +120,25 @@ export async function logout(): Promise<void> {
   await requestJson('/api/auth/logout', { method: 'POST' });
 }
 
+export async function updateAccount(payload: {
+  name?: string;
+  current_password?: string;
+  new_password?: string;
+}): Promise<AuthUser> {
+  const res = await requestJson<One<AuthUser>>('/api/auth/account', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+  return res.data;
+}
+
+export async function deleteAccount(confirmEmail: string): Promise<void> {
+  await requestJson('/api/auth/account', {
+    method: 'DELETE',
+    body: JSON.stringify({ confirm_email: confirmEmail }),
+  });
+}
+
 // --- Forum ---
 
 export interface ForumTopicsQuery {
@@ -126,6 +146,9 @@ export interface ForumTopicsQuery {
   entity_type?: ForumEntityType | '';
   entity_id?: string;
   q?: string;
+  sort?: ForumSort;
+  mine?: boolean;
+  voted?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -136,6 +159,9 @@ export async function getForumTopics(params: ForumTopicsQuery = {}): Promise<Pag
   if (params.entity_type) sp.set('entity_type', params.entity_type);
   if (params.entity_id) sp.set('entity_id', params.entity_id);
   if (params.q && params.q.trim().length >= 2) sp.set('q', params.q.trim());
+  if (params.sort) sp.set('sort', params.sort);
+  if (params.mine) sp.set('mine', '1');
+  if (params.voted) sp.set('voted', '1');
   sp.set('limit', String(params.limit ?? 20));
   sp.set('offset', String(params.offset ?? 0));
   return requestJson<Page<ForumTopic>>(`/api/forum/topics?${sp.toString()}`);
@@ -167,13 +193,38 @@ export async function deleteForumTopic(id: string): Promise<void> {
   await requestJson(`/api/forum/topics/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export async function createForumComment(topicId: string, body: string): Promise<ForumComment> {
+export async function createForumComment(
+  topicId: string,
+  body: string,
+  parentId?: string | null
+): Promise<ForumComment> {
   const res = await requestJson<One<ForumComment>>(
     `/api/forum/topics/${encodeURIComponent(topicId)}/comments`,
     {
       method: 'POST',
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({ body, ...(parentId ? { parent_id: parentId } : {}) }),
     }
+  );
+  return res.data;
+}
+
+export async function toggleTopicVote(
+  topicId: string
+): Promise<{ voted: boolean; vote_count: number }> {
+  const res = await requestJson<One<{ voted: boolean; vote_count: number }>>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/vote`,
+    { method: 'POST' }
+  );
+  return res.data;
+}
+
+export async function toggleCommentVote(
+  topicId: string,
+  commentId: string
+): Promise<{ voted: boolean; vote_count: number }> {
+  const res = await requestJson<One<{ voted: boolean; vote_count: number }>>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/comments/${encodeURIComponent(commentId)}/vote`,
+    { method: 'POST' }
   );
   return res.data;
 }
@@ -183,4 +234,37 @@ export async function deleteForumComment(topicId: string, commentId: string): Pr
     `/api/forum/topics/${encodeURIComponent(topicId)}/comments/${encodeURIComponent(commentId)}`,
     { method: 'DELETE' }
   );
+}
+
+export async function uploadForumImage(file: File): Promise<{
+  id: string;
+  url: string;
+  mime_type: string;
+  size_bytes: number;
+}> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch('/api/forum/images', {
+    method: 'POST',
+    body: form,
+  });
+  if (!res.ok) {
+    let code = 'upload_failed';
+    let message = `Gagal mengunggah gambar (${res.status}).`;
+    try {
+      const body = (await res.json()) as Partial<ApiErrorBody>;
+      if (body.error?.code) code = body.error.code;
+      if (body.error?.message) message = body.error.message;
+    } catch {
+      // keep default
+    }
+    throw new ApiClientError(res.status, code, message);
+  }
+  const json = (await res.json()) as One<{
+    id: string;
+    url: string;
+    mime_type: string;
+    size_bytes: number;
+  }>;
+  return json.data;
 }

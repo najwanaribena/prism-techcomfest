@@ -5,6 +5,7 @@ import {
   BookOpen,
   Building2,
   CalendarClock,
+  FilePenLine,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -13,6 +14,7 @@ import {
   MessageSquare,
   Receipt,
   Search,
+  Settings,
   Users,
 } from 'lucide-react';
 import { getInstitutions } from '../services/apiClient';
@@ -25,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { InstitutionLogo } from './InstitutionLogo';
 import { ThemeToggle } from './ThemeToggle';
 import { Brand, Button } from './ui';
+import { LogoutConfirmDialog } from './LogoutConfirmDialog';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
 import {
   DropdownMenu,
@@ -43,7 +46,7 @@ interface NavItem {
   icon: typeof LayoutDashboard;
 }
 
-const NAV_GROUPS: Array<{ label: string | null; items: NavItem[] }> = [
+const NAV_GROUPS: Array<{ label: string | null; requiresAuth?: boolean; items: NavItem[] }> = [
   {
     label: null,
     items: [
@@ -75,12 +78,23 @@ const NAV_GROUPS: Array<{ label: string | null; items: NavItem[] }> = [
       { id: 'kamus', label: 'Kamus', icon: BookA },
     ],
   },
+  {
+    label: 'Saya',
+    requiresAuth: true,
+    items: [
+      { id: 'postingan', label: 'Postingan saya', icon: FilePenLine },
+      { id: 'akun', label: 'Pengaturan', icon: Settings },
+    ],
+  },
 ];
 
 function SidebarNav({ section, onNavigate }: { section: AppSection; onNavigate: (id: AppSection) => void }) {
+  const { user } = useAuth();
+  const visibleGroups = NAV_GROUPS.filter((group) => !group.requiresAuth || Boolean(user));
+
   return (
     <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Menu utama">
-      {NAV_GROUPS.map((group, gi) => (
+      {visibleGroups.map((group, gi) => (
         <div key={gi} className="space-y-0.5">
           {group.label && (
             <div className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/80">
@@ -241,7 +255,9 @@ export function QuickSearch({ size = 'default' }: { size?: 'default' | 'lg' }) {
 }
 
 function AccountButton() {
-  const { user, loading, logout } = useAuth();
+  const { user, loading } = useAuth();
+  const [confirmLogout, setConfirmLogout] = useState(false);
+
   if (loading) return <div className="size-8 animate-pulse rounded-full bg-muted" />;
   if (!user) {
     return (
@@ -256,32 +272,44 @@ function AccountButton() {
     );
   }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-medium uppercase text-primary-foreground"
-          aria-label="Menu akun"
-        >
-          {user.name.slice(0, 1)}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="font-normal">
-          <div className="truncate text-sm font-medium">{user.name}</div>
-          <div className="truncate text-xs text-muted-foreground">{user.email}</div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => navigateTo('forum')}>
-          <MessageSquare />
-          Forum
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => void logout()}>
-          <LogOut />
-          Keluar
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-medium uppercase text-primary-foreground"
+            aria-label="Menu akun"
+          >
+            {user.name.slice(0, 1)}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuLabel className="font-normal">
+            <div className="truncate text-sm font-medium">{user.name}</div>
+            <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => navigateTo('postingan')}>
+            <FilePenLine />
+            Postingan saya
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigateTo('akun')}>
+            <Settings />
+            Pengaturan
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigateTo('forum')}>
+            <MessageSquare />
+            Forum
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => setConfirmLogout(true)}>
+            <LogOut />
+            Keluar
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <LogoutConfirmDialog open={confirmLogout} onOpenChange={setConfirmLogout} />
+    </>
   );
 }
 

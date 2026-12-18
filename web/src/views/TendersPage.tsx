@@ -9,7 +9,6 @@ import { InstitutionFilterInput } from '../components/InstitutionFilterInput';
 import {
   AboutData,
   Button,
-  DateQualityBadge,
   EmptyState,
   ErrorPanel,
   FixturePartialBanner,
@@ -189,7 +188,7 @@ function TenderListView({ params }: { params: URLSearchParams }) {
                     </TableCell>
                     <TableCell className="w-28 pr-5 text-right font-medium tabular-nums md:pr-2">{formatCompactRupiah(t.award_value)}</TableCell>
                     <TableCell className="hidden w-32 pr-5 text-right text-[13px] text-muted-foreground tabular-nums md:table-cell">
-                      {t.date_quality === 'ok' ? formatDateWib(t.award_date ?? t.release_date) : <DateQualityBadge quality={t.date_quality} />}
+                      {t.date_quality === 'ok' ? formatDateWib(t.award_date ?? t.release_date) : '-'}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -249,14 +248,14 @@ function TenderDetailView({ ocid }: { ocid: string }) {
     {
       label: 'Perkiraan HPS',
       value: t.tender_min_value,
-      sub: `Diumumkan ${formatDateWib(t.date_published ?? t.release_date)}`,
+      sub: t.date_quality === 'ok' ? `Diumumkan ${formatDateWib(t.date_published ?? t.release_date)}` : 'Tanggal tidak tercatat',
       info: 'Dugaan HPS dari sumber OCDS; belum dikonfirmasi penerbit.',
       action: undefined,
     },
     {
       label: 'Nilai pemenang',
       value: t.award_value,
-      sub: `Ditetapkan ${formatDateWib(t.award_date)}`,
+      sub: t.date_quality === 'ok' && t.award_date ? `Ditetapkan ${formatDateWib(t.award_date)}` : 'Tanggal tidak tercatat',
       info: 'Nilai saat penetapan pemenang, bukan kontrak atau pembayaran.',
       action: undefined,
     },
@@ -270,7 +269,6 @@ function TenderDetailView({ ocid }: { ocid: string }) {
           <>
             <Tag tone="blue">{formatCategoryLabel(t.main_category)}</Tag>
             {t.status && <Tag>{t.status}</Tag>}
-            {t.date_quality !== 'ok' && <DateQualityBadge quality={t.date_quality} />}
           </>
         }
         title={t.title ?? 'Tanpa judul'}

@@ -1013,8 +1013,8 @@ function PackageDetailView({
               onClick={() =>
                 navigateTo('forum', null, {
                   new: '1',
-                  entity_type: 'rup',
-                  entity_id: kodeRups[0] ?? first.kode_paket,
+                  entity_type: 'realisasi',
+                  entity_id: first.kode_paket,
                   entity_label: title,
                 })
               }

@@ -111,7 +111,6 @@ export async function sendVerificationOtpEmail(opts: {
 }): Promise<{ devMode: boolean }> {
   const cfg = getEmailConfig();
   const safeName = escapeHtml(opts.name);
-  const spacedCode = `${opts.code.slice(0, 3)} ${opts.code.slice(3)}`;
   const subject = `Kode verifikasi PRISM: ${opts.code}`;
 
   const text = [
@@ -132,8 +131,8 @@ export async function sendVerificationOtpEmail(opts: {
       <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">
         Halo ${safeName}, masukkan kode berikut untuk memverifikasi alamat email Anda:
       </p>
-      <div style="margin:20px 0;padding:16px;background:#f1f5f9;border-radius:8px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:6px;color:#0f172a;">
-        ${spacedCode}
+      <div style="margin:20px 0;padding:16px;background:#f1f5f9;border-radius:8px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:8px;color:#0f172a;user-select:all;-webkit-user-select:all;">
+        ${opts.code}
       </div>
       <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#64748b;">
         Kode berlaku selama ${opts.expiresMinutes} menit. Jangan bagikan kode ini kepada siapa pun.

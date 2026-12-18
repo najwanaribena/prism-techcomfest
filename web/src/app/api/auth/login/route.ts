@@ -14,6 +14,7 @@ interface UserRow {
   name: string;
   email: string;
   password_hash: string | null;
+  google_sub: string | null;
   email_verified_at: string | null;
   created_at: string;
 }
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
 
     const sql = getDb();
     const rows = await sql<UserRow[]>`
-      SELECT id, name, email, password_hash, email_verified_at, created_at
+      SELECT id, name, email, password_hash, google_sub, email_verified_at, created_at
       FROM users
       WHERE email = ${input.email}
       LIMIT 1
@@ -64,6 +65,8 @@ export async function POST(request: NextRequest) {
         name: user.name,
         email: user.email,
         created_at: user.created_at,
+        has_password: Boolean(user.password_hash),
+        has_google: Boolean(user.google_sub),
       },
     });
     const proto = request.headers.get('x-forwarded-proto');

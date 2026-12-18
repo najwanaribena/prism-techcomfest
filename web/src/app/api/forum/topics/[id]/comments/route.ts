@@ -10,7 +10,8 @@ const commentSchema = z.object({
     .string()
     .trim()
     .min(2, 'Komentar minimal 2 karakter.')
-    .max(2000, 'Komentar maksimal 2000 karakter.'),
+    .max(4000, 'Komentar maksimal 4000 karakter.'),
+  parent_id: z.string().uuid('Format parent_id tidak valid.').nullable().optional(),
 });
 
 export async function POST(
@@ -34,15 +35,30 @@ export async function POST(
       return jsonError(404, 'not_found', 'Topik tidak ditemukan.');
     }
 
+    const parentId = input.parent_id ?? null;
+    if (parentId) {
+      const [parent] = await sql<{ id: string }[]>`
+        SELECT id FROM forum_comments
+        WHERE id = ${parentId}::uuid AND topic_id = ${id}::uuid
+        LIMIT 1
+      `;
+      if (!parent) {
+        return jsonError(404, 'not_found', 'Komentar yang dibalas tidak ditemukan.');
+      }
+    }
+
     const [comment] = await sql<ForumComment[]>`
-      INSERT INTO forum_comments (topic_id, author_id, body)
-      VALUES (${id}::uuid, ${user.id}, ${input.body})
+      INSERT INTO forum_comments (topic_id, parent_id, author_id, body)
+      VALUES (${id}::uuid, ${parentId}::uuid, ${user.id}, ${input.body})
       RETURNING
         id,
         topic_id,
+        parent_id,
         author_id,
         ${user.name}::text AS author_name,
         body,
+        0::int AS vote_count,
+        false AS voted_by_me,
         created_at
     `;
 

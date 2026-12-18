@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { BrandMark } from './BrandLogo';
 import {
   AlertCircle,
-  AlertTriangle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -397,16 +396,6 @@ export function Tag({
     >
       {children}
     </span>
-  );
-}
-
-export function DateQualityBadge({ quality }: { quality: 'ok' | 'implausible' | 'missing' }) {
-  if (quality === 'ok') return null;
-  return (
-    <Tag tone="amber" title="Tanggal pada data sumber tidak wajar atau kosong.">
-      <AlertTriangle className="size-3" aria-hidden="true" />
-      {quality === 'implausible' ? 'Tanggal tidak wajar' : 'Tanggal kosong'}
-    </Tag>
   );
 }
 

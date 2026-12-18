@@ -2,6 +2,7 @@ import type {
   ApiErrorBody,
   IndicatorId,
   IndicatorRankingResponse,
+  IndicatorRankingRow,
   IndicatorStatus,
   IngestionRun,
   Institution,
@@ -9,6 +10,7 @@ import type {
   InstitutionIndicatorsResponse,
   InstitutionKind,
   InstitutionRankingResponse,
+  InstitutionRankingRow,
   MetaSource,
   One,
   Page,
@@ -420,6 +422,79 @@ export async function getInstitutionIndicators(
     {},
     300_000
   );
+}
+
+/**
+ * Fetch all kabupaten & kota institutions from LKPP 2025 rankings + full institution catalog
+ * (for kab/kota without LKPP ranking rows, we still resolve code & logo). Cached for 5 minutes.
+ */
+export async function getAllKabKotaData(year = 2025): Promise<{
+  rankings: InstitutionRankingRow[];
+  institutions: Institution[];
+}> {
+  const cacheKey = `kabkota-all:${year}`;
+  const cached = getCached<{ rankings: InstitutionRankingRow[]; institutions: Institution[] }>(cacheKey);
+  if (cached) return cached;
+
+  async function fetchAllPages<T>(
+    fetcher: (offset: number) => Promise<{ data: T[]; meta: { total: number } }>
+  ): Promise<T[]> {
+    const first = await fetcher(0);
+    const items = [...first.data];
+    const total = first.meta.total;
+    const offsets: number[] = [];
+    for (let off = 100; off < total; off += 100) offsets.push(off);
+    if (offsets.length > 0) {
+      const pages = await Promise.all(offsets.map((off) => fetcher(off)));
+      for (const p of pages) items.push(...p.data);
+    }
+    return items;
+  }
+
+  const [kabRank, kotaRank, kabInst, kotaInst] = await Promise.all([
+    fetchAllPages((offset) => getInstitutionRankings({ year, kind: 'kabupaten', limit: 100, offset })),
+    fetchAllPages((offset) => getInstitutionRankings({ year, kind: 'kota', limit: 100, offset })),
+    fetchAllPages((offset) => getInstitutions({ kind: 'kabupaten', limit: 100, offset })),
+    fetchAllPages((offset) => getInstitutions({ kind: 'kota', limit: 100, offset })),
+  ]);
+
+  const result = {
+    rankings: [...kabRank, ...kotaRank],
+    institutions: [...kabInst, ...kotaInst],
+  };
+  setCached(cacheKey, result, 300_000);
+  return result;
+}
+
+/** Fetch all kabupaten & kota tender indicator rows (both indicators) for map coloring. */
+export async function getAllKabKotaIndicators(): Promise<IndicatorRankingRow[]> {
+  const cacheKey = 'kabkota-indicators-all';
+  const cached = getCached<IndicatorRankingRow[]>(cacheKey);
+  if (cached) return cached;
+
+  async function fetchKind(indicator: IndicatorId, kind: 'kabupaten' | 'kota') {
+    const first = await getIndicatorRankings({ indicator, kind, limit: 100, offset: 0 });
+    const items = [...first.data];
+    const offsets: number[] = [];
+    for (let off = 100; off < first.meta.total; off += 100) offsets.push(off);
+    if (offsets.length > 0) {
+      const pages = await Promise.all(
+        offsets.map((offset) => getIndicatorRankings({ indicator, kind, limit: 100, offset }))
+      );
+      for (const p of pages) items.push(...p.data);
+    }
+    return items;
+  }
+
+  const parts = await Promise.all([
+    fetchKind('award_near_hps', 'kabupaten'),
+    fetchKind('award_near_hps', 'kota'),
+    fetchKind('top_supplier_share', 'kabupaten'),
+    fetchKind('top_supplier_share', 'kota'),
+  ]);
+  const merged = parts.flat();
+  setCached(cacheKey, merged, 300_000);
+  return merged;
 }
 
 export const FIXTURE_SAMPLE_LINKS = {

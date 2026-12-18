@@ -301,7 +301,12 @@ export const TENDER_CATEGORY_LABELS: Record<TenderCategory, string> = {
 };
 
 // Endpoint v0.4 (api-interface.md)
-export type RankingMetric = 'realization_ratio' | 'pdn_share';
+export type RankingMetric =
+  | 'realization_value'
+  | 'rup_value'
+  | 'pdn_value'
+  | 'realization_ratio'
+  | 'pdn_share';
 
 export interface InstitutionRankingRow {
   rank: number | null;

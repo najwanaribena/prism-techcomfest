@@ -27,6 +27,12 @@ interface AuthContextValue {
   signup: (name: string, email: string, password: string) => Promise<webApi.SignupResult>;
   verifyEmail: (email: string, code: string) => Promise<void>;
   resendVerification: (email: string) => Promise<{ resendAfterSeconds: number }>;
+  updateAccount: (payload: {
+    name?: string;
+    current_password?: string;
+    new_password?: string;
+  }) => Promise<AuthUser>;
+  deleteAccount: (confirmEmail: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -86,6 +92,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return webApi.resendVerification({ email });
   }, []);
 
+  const updateAccount = useCallback(
+    async (payload: { name?: string; current_password?: string; new_password?: string }) => {
+      const updated = await webApi.updateAccount(payload);
+      setUser(updated);
+      return updated;
+    },
+    []
+  );
+
+  const deleteAccount = useCallback(async (confirmEmail: string) => {
+    await webApi.deleteAccount(confirmEmail);
+    setUser(null);
+  }, []);
+
   const logout = useCallback(async () => {
     await webApi.logout();
     setUser(null);
@@ -103,6 +123,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signup,
         verifyEmail,
         resendVerification,
+        updateAccount,
+        deleteAccount,
         logout,
       }}
     >

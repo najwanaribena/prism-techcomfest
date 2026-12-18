@@ -1,20 +1,8 @@
-import { useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  BarChart2,
-  BookA,
-  CalendarClock,
-  FileText,
-  Loader2,
-  Map as MapIcon,
-  MessageSquare,
-  Receipt,
-  Shuffle,
-  Tag as TagIcon,
-} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, CalendarClock, FileText, Loader2, Map as MapIcon, Receipt, Shuffle } from 'lucide-react';
 import {
   getRandomInstitutionCode,
-  getRealizationCoverage,
+  getRealizationLiveSummary,
   getRupList,
   getYearlyTenderStats,
 } from '../services/apiClient';
@@ -23,8 +11,6 @@ import { formatCompactRupiah, formatNumber } from '../services/formatters';
 import { goToAuth, navigateTo, type SectionName } from '../services/router';
 import { useAuth } from '../hooks/useAuth';
 import { Brand, Button, OcdsAttribution, Skeleton } from '../components/ui';
-import { InstitutionLogo } from '../components/InstitutionLogo';
-import { ThemeToggle } from '../components/ThemeToggle';
 import { QuickSearch } from '../components/DashboardLayout';
 
 interface Stage {
@@ -39,51 +25,6 @@ interface Stage {
   figureLabel: string;
 }
 
-const FEATURED_INSTITUTIONS = [
-  { code: 'K10', label: 'Kemenkeu', name: 'Kementerian Keuangan' },
-  { code: 'K73', label: 'Kementerian PU', name: 'Kementerian Pekerjaan Umum' },
-  { code: 'D122', label: 'Pemprov Jateng', name: 'Pemerintah Daerah Provinsi Jawa Tengah' },
-  { code: 'D142', label: 'Kab. Tegal', name: 'Pemerintah Daerah Kabupaten Tegal' },
-  { code: 'PT4', label: 'UNDIP', name: 'Universitas Diponegoro' },
-] as const;
-
-const HIGHLIGHTS: Array<{
-  icon: typeof MapIcon;
-  title: string;
-  desc: string;
-  cta: string;
-  route: SectionName;
-}> = [
-  {
-    icon: MapIcon,
-    title: 'Peta 38 Provinsi',
-    desc: 'Lihat serapan realisasi, porsi produk dalam negeri, dan indikator tiap pemerintah provinsi di satu peta.',
-    cta: 'Buka peta',
-    route: 'peta',
-  },
-  {
-    icon: TagIcon,
-    title: 'Bandingkan Harga e-Katalog',
-    desc: 'Telusuri transaksi realisasi INAPROC sampai per barang, lalu cek perbandingan harganya ke marketplace.',
-    cta: 'Lihat realisasi',
-    route: 'realisasi',
-  },
-  {
-    icon: BarChart2,
-    title: 'Indikator Pola Pengadaan',
-    desc: 'Bandingkan rasio realisasi, konsentrasi penyedia (HHI), dan penanda perlu ditinjau antar instansi sejenis.',
-    cta: 'Lihat peringkat',
-    route: 'peringkat',
-  },
-  {
-    icon: MessageSquare,
-    title: 'Forum Diskusi & Kamus',
-    desc: 'Bahas temuan data secara terbuka di forum publik, lengkap dengan kamus istilah pengadaan.',
-    cta: 'Buka forum',
-    route: 'forum',
-  },
-];
-
 function StageCard({ stage, loading }: { stage: Stage; loading: boolean }) {
   const Icon = stage.icon;
   return (
@@ -92,11 +33,16 @@ function StageCard({ stage, loading }: { stage: Stage; loading: boolean }) {
       onClick={() => navigateTo(stage.route)}
       className="group relative flex flex-col rounded-xl border bg-card p-5 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
     >
-      <div className="flex items-center justify-between">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-blue-50 text-primary dark:bg-blue-950/60">
-          <Icon className="size-5" aria-hidden="true" />
-        </div>
-        <span className="text-xs font-medium text-muted-foreground">Tahap {stage.step}</span>
+      {/* Big outlined step number floating over the top-right corner. */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-6 right-4 text-7xl leading-none font-bold text-card transition-all duration-200 select-none [-webkit-text-stroke-width:1.5px] [-webkit-text-stroke-color:#d4d4d8] [paint-order:stroke_fill] group-hover:[-webkit-text-stroke-color:var(--primary)] dark:[-webkit-text-stroke-color:#52525b]"
+      >
+        {stage.step}
+      </span>
+      <span className="sr-only">Tahap {stage.step}</span>
+      <div className="flex size-10 items-center justify-center rounded-lg bg-blue-50 text-primary">
+        <Icon className="size-5" aria-hidden="true" />
       </div>
       <h3 className="mt-4 text-base font-semibold">{stage.title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{stage.what}</p>
@@ -104,10 +50,16 @@ function StageCard({ stage, loading }: { stage: Stage; loading: boolean }) {
         {loading ? (
           <Skeleton className="h-6 w-24" />
         ) : (
-          <div className="text-lg font-semibold tabular-nums">{stage.figure ?? '-'}</div>
+          <div className="text-lg font-semibold tabular-nums">{stage.figure ?? '–'}</div>
         )}
         <div className="text-xs text-muted-foreground">
-          {stage.figureLabel} · {stage.period}
+          {stage.figureLabel}
+          {stage.period && (
+            <>
+              {' · '}
+              <span className="whitespace-nowrap">{stage.period}</span>
+            </>
+          )}
         </div>
       </div>
       <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary">
@@ -118,53 +70,79 @@ function StageCard({ stage, loading }: { stage: Stage; loading: boolean }) {
   );
 }
 
+/** "2026–2027" for consecutive years, "2025" for one, "" for none. */
+function yearRange(years: number[]): string {
+  const uniq = [...new Set(years)].sort((a, b) => a - b);
+  if (uniq.length === 0) return '';
+  return uniq.length === 1 ? String(uniq[0]) : `${uniq[0]}–${uniq[uniq.length - 1]}`;
+}
+
 export function LandingPage() {
   const { user } = useAuth();
   const [picking, setPicking] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  // Header is transparent at the top; it gets a background and bottom border once the page scrolls.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const statsQuery = useApiQuery(() => getYearlyTenderStats(), []);
   const rupQuery = useApiQuery(() => getRupList({ sort: 'newest', limit: 1 }), []);
-  const realQuery = useApiQuery(() => getRealizationCoverage(), []);
+  // National, current-year figure straight from the INAPROC dashboard (all K/L/PD), not our loaded subset.
+  const realQuery = useApiQuery(() => getRealizationLiveSummary(), []);
 
   const tenderTotal = useMemo(() => {
     const rows = statsQuery.data?.data ?? [];
     return rows.filter((r) => r.year >= 2014 && r.year <= 2023).reduce((a, r) => a + r.tenders, 0);
   }, [statsQuery.data]);
-  const rupStored = (rupQuery.data?.coverage ?? []).reduce((a, c) => a + c.packages_stored, 0);
-  const realTotal = realQuery.data?.totals.total_nilai ?? null;
+  // Every label below is derived from the API response, so it stays true when coverage grows.
+  const rupCoverage = rupQuery.data?.coverage ?? [];
+  const rupStored = rupCoverage.reduce((a, c) => a + c.packages_stored, 0);
+  const rupSourceTotal = rupCoverage.every((c) => c.source_total != null)
+    ? rupCoverage.reduce((a, c) => a + (c.source_total ?? 0), 0)
+    : null;
+  const rupYears = yearRange(rupCoverage.map((c) => c.tahun_anggaran));
+  const realLive = realQuery.data?.data ?? null;
+  const realTotal = realLive?.total_nilai ?? null;
 
   const stages: Stage[] = [
     {
       step: 1,
       icon: CalendarClock,
       title: 'Rencana',
-      what: 'Paket yang direncanakan instansi beserta pagunya.',
-      period: 'TA 2026-2027',
+      what: 'Paket pengadaan yang direncanakan instansi.',
+      period: rupYears ? `TA ${rupYears}` : '',
       source: 'SiRUP',
       route: 'rup',
       figure: rupQuery.data ? formatNumber(rupStored) : null,
-      figureLabel: 'paket RUP',
+      figureLabel: rupSourceTotal
+        ? `paket tersimpan dari ${formatNumber(rupSourceTotal)} di SiRUP`
+        : 'paket tersimpan',
     },
     {
       step: 2,
       icon: FileText,
       title: 'Tender',
-      what: 'Siapa yang ikut, siapa yang menang, dan nilainya.',
-      period: '2014-2023',
+      what: 'Tender yang sudah ada pemenangnya.',
+      period: '2014–2023',
       source: 'OCDS ICW',
       route: 'tender',
       figure: statsQuery.data ? formatNumber(tenderTotal) : null,
-      figureLabel: 'tender',
+      figureLabel: 'tender berpemenang',
     },
     {
       step: 3,
       icon: Receipt,
       title: 'Realisasi',
-      what: 'Pesanan yang benar-benar terjadi, sampai harga per barang.',
-      period: '2025',
+      what: 'Semua transaksi K/L/PD yang tercatat di INAPROC.',
+      period: realLive ? `TA ${realLive.year}` : '',
       source: 'INAPROC',
       route: 'realisasi',
       figure: realTotal !== null ? formatCompactRupiah(realTotal) : null,
-      figureLabel: 'nilai tercatat',
+      figureLabel: realLive ? `nilai tercatat dari ${formatNumber(realLive.jumlah_paket)} paket` : 'nilai tercatat',
     },
   ];
 
@@ -179,26 +157,14 @@ export function LandingPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
+      <header
+        className={`sticky top-0 z-30 border-b transition-colors duration-200 ${
+          scrolled ? 'border-border bg-background/90 backdrop-blur' : 'border-transparent bg-transparent'
+        }`}
+      >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Brand onClick={() => navigateTo('landing')} />
-          <nav className="hidden items-center gap-1 md:flex">
-            {(
-              [
-                ['peta', 'Peta'],
-                ['instansi', 'Instansi'],
-                ['realisasi', 'Realisasi'],
-                ['forum', 'Forum'],
-                ['kamus', 'Kamus'],
-              ] as const
-            ).map(([id, label]) => (
-              <Button key={id} variant="ghost" size="sm" className="text-muted-foreground" onClick={() => navigateTo(id)}>
-                {label}
-              </Button>
-            ))}
-          </nav>
           <div className="flex items-center gap-2">
-            <ThemeToggle />
             {!user && (
               <Button variant="ghost" size="sm" onClick={() => goToAuth('masuk')}>
                 Masuk
@@ -213,12 +179,18 @@ export function LandingPage() {
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="relative overflow-hidden">
+        <section className="relative isolate -mt-14 overflow-hidden">
+          {/* Accent aura: soft blurred blue glows behind the hero. */}
+          <div className="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
+            <div className="absolute -top-40 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
+            <div className="absolute top-24 -left-24 h-[280px] w-[380px] rounded-full bg-primary/10 blur-[100px]" />
+            <div className="absolute top-32 -right-24 h-[280px] w-[380px] rounded-full bg-primary/10 blur-[100px]" />
+          </div>
           <div
             className="pointer-events-none absolute inset-0 -z-10 [background-image:radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_70%)]"
             aria-hidden="true"
           />
-          <div className="mx-auto flex max-w-3xl flex-col items-center px-4 pt-14 pb-12 text-center sm:px-6 sm:pt-20">
+          <div className="mx-auto flex max-w-3xl flex-col items-center px-4 pt-28 pb-12 text-center sm:px-6 sm:pt-34">
             <span className="rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
               Data terbuka pengadaan pemerintah Indonesia
             </span>
@@ -231,24 +203,7 @@ export function LandingPage() {
             <div className="mt-8 flex w-full justify-center">
               <QuickSearch size="lg" />
             </div>
-
-            {/* Quick institution chips with local logos */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
-              <span className="mr-1 text-xs text-muted-foreground">Coba lihat:</span>
-              {FEATURED_INSTITUTIONS.map((inst) => (
-                <button
-                  key={inst.code}
-                  type="button"
-                  onClick={() => navigateTo('instansi', inst.code)}
-                  className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs transition hover:border-primary/40 hover:bg-accent"
-                >
-                  <InstitutionLogo code={inst.code} name={inst.name} size="xs" className="size-4 border-0" />
-                  <span>{inst.label}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <Button variant="outline" size="sm" onClick={() => navigateTo('peta')}>
                 <MapIcon />
                 Lihat peta
@@ -262,12 +217,12 @@ export function LandingPage() {
         </section>
 
         {/* Procurement flow: plan -> tender -> realisation */}
-        <section className="border-t bg-page">
+        <section>
           <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
             <div className="text-center">
-              <h2 className="text-2xl font-semibold tracking-tight">Satu paket, tiga tahap</h2>
+              <h2 className="text-2xl font-semibold tracking-tight">Rencana, tender, realisasi</h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Setiap tahap punya sumber dan periode data sendiri. Nilainya tidak dijumlahkan.
+                Sumber dan periodenya beda, jadi angkanya tidak dijumlahkan.
               </p>
             </div>
             <div className="relative mt-10 grid gap-4 md:grid-cols-3">
@@ -293,71 +248,11 @@ export function LandingPage() {
             </p>
           </div>
         </section>
-
-        {/* Key features */}
-        <section className="border-t bg-background">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-2xl font-semibold tracking-tight">Yang bisa kamu cek di PRISM</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Semua data publik terbuka dibaca tanpa login.
-                </p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => navigateTo('kamus')}>
-                <BookA />
-                Buka kamus istilah
-              </Button>
-            </div>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              {HIGHLIGHTS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.title}
-                    type="button"
-                    onClick={() => navigateTo(item.route)}
-                    className="group flex items-start gap-4 rounded-xl border bg-card p-5 text-left shadow-xs transition hover:border-primary/40 hover:shadow-md"
-                  >
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary dark:bg-blue-950/60">
-                      <Icon className="size-5" aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-base font-semibold">{item.title}</h3>
-                      <p className="mt-1 text-sm text-muted-foreground">{item.desc}</p>
-                      <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary">
-                        {item.cta}
-                        <ArrowRight
-                          className="size-3.5 transition-transform group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
       </main>
 
-      <footer className="border-t bg-page">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="font-medium text-foreground">PRISM</span>
-            <button type="button" onClick={() => navigateTo('sumber')} className="hover:text-foreground">
-              Sumber data
-            </button>
-            <button type="button" onClick={() => navigateTo('kamus')} className="hover:text-foreground">
-              Kamus
-            </button>
-            <a href="/privasi" className="hover:text-foreground">
-              Privasi
-            </a>
-            <a href="/ketentuan" className="hover:text-foreground">
-              Ketentuan
-            </a>
-          </div>
+      <footer>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <span>PRISM · Public Resource Intelligence &amp; Spending Monitor</span>
           <OcdsAttribution />
         </div>
       </footer>
