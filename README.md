@@ -1,45 +1,71 @@
-# PRISM: Public Resource Intelligence & Spending Monitor
+# PRISM
 
-PRISM adalah aplikasi web untuk menjelajahi dan menganalisis data pengadaan barang/jasa pemerintah Indonesia yang sudah terbuka untuk publik:
+**Public Resource Intelligence & Spending Monitor**: cek ke mana uang pengadaan pemerintah Indonesia dibelanjakan.
 
-- rencana (RUP),
-- tender dan pemenangnya,
-- agregat realisasi per instansi.
+**Demo:** https://prism.bohonpiner.site (bisa dibuka tanpa login)
 
-PRISM adalah lapisan analisis di atas data publik. PRISM bukan marketplace dan bukan alat untuk menuduh pihak mana pun. Setiap angka disertai sumber, periode, dan cakupannya, dan indikator memakai bahasa netral.
+PRISM menyatukan data pengadaan yang sudah terbuka untuk publik: **rencana**, **tender**, dan **realisasi**, per instansi. Setiap angka disertai sumber dan periodenya.
 
 Karya untuk TECHCOMFEST 2027, kategori Web Application, sub-tema *Smart Governance & Public Service* (SDG 16).
 
-## Struktur repo
+## Fitur
+
+- **Cari instansi**: kementerian, lembaga, dan pemda, lengkap dengan rencana, tender, dan realisasinya.
+- **Peta**: bandingkan 38 provinsi dan 514 kabupaten/kota.
+- **Rencana (RUP)**: paket pengadaan dari SiRUP.
+- **Tender**: arsip tender dan pemenangnya, 2014–2023.
+- **Realisasi**: transaksi per paket, termasuk rincian barang untuk pesanan E-Katalog 6.0.
+- **Peringkat**: urutan instansi menurut belanja, PDN, dan serapan.
+- **Forum**: diskusi tentang data. Butuh login untuk menulis.
+
+## Struktur
 
 | Folder | Isi |
 |---|---|
-| [`data-pipeline/`](data-pipeline/) | **PRISM Data API**: pipeline ingestion (LKPP, SiRUP, OCDS ICW), PostgreSQL, dan API read-only dengan dokumentasi OpenAPI. TypeScript di Node 24 + Hono, dijalankan dengan Docker Compose. |
-| `web/` | Aplikasi web PRISM *(sedang dibangun; stack dipilih tim web, kemungkinan Next.js)*: UI, halaman, serta login/signup dan fitur pengguna dengan database web sendiri. Data pengadaan diambil **hanya lewat Data API**. |
+| [`data-pipeline/`](data-pipeline/) | **Data API**: mengambil data dari sumber, menyimpannya di PostgreSQL, dan menyajikannya lewat API read-only. |
+| [`web/`](web/) | **Aplikasi web**: tampilan, akun, dan forum, dengan database sendiri. Data pengadaan hanya diambil lewat Data API. |
 
-**Pembagian tanggung jawab.** Data API adalah backend untuk semua data dan analisis pengadaan, dan sifatnya publik serta read-only. Web memegang tampilan dan semua yang berkaitan dengan pengguna. Web tidak pernah membaca database data secara langsung, dan halaman publik tetap bisa dibuka tanpa login.
+Stack: TypeScript, Node 24, Hono, PostgreSQL/PostGIS, Next.js 15, React 19, Tailwind CSS, Docker Compose.
 
-## Menjalankan Data API
+## Menjalankan
+
+**1. Data API**
 
 ```bash
 cd data-pipeline
-cp .env.example .env              # isi POSTGRES_PASSWORD
-docker compose up -d --build      # db + migrate + api (:8000) + worker
-docker compose logs -f worker     # database kosong terisi otomatis dalam ±7 menit
+cp .env.example .env            # isi POSTGRES_PASSWORD
+docker compose up -d --build    # database kosong terisi otomatis dalam ±7 menit
 ```
 
-- Dokumentasi API: http://localhost:8000/docs
-- Kontrak data untuk tim web: [`data-pipeline/docs/api-interface.md`](data-pipeline/docs/api-interface.md)
-- Arsitektur & deploy: [`data-pipeline/docs/architecture.md`](data-pipeline/docs/architecture.md)
-- Kamus data (arti kolom, keterisian, data yang tidak tersedia): [`data-pipeline/docs/data-dictionary.md`](data-pipeline/docs/data-dictionary.md)
-- Cakupan & keterbatasan per sumber: [`data-pipeline/docs/data-coverage.md`](data-pipeline/docs/data-coverage.md)
+Dokumentasi API: http://localhost:8000/docs
 
-## Sumber data & lisensi
+**2. Web**
 
-| Sumber | Keterangan |
+```bash
+cd web
+cp .env.example .env            # isi WEB_DB_PASSWORD dan PRISM_API_KEY
+docker compose up -d --build    # http://localhost:3000
+```
+
+Untuk mengisi forum dengan diskusi contoh (berlabel "Contoh"), jalankan `docker compose run --rm web-migrate node db/seed.mjs`.
+
+Untuk development tanpa Docker, lihat [`web/README.md`](web/README.md).
+
+## Sumber data
+
+| Sumber | Data |
 |---|---|
-| Portal Satu Data LKPP | Daftar K/L/PD dan agregat rencana vs realisasi |
-| SiRUP (LKPP) | Rencana Umum Pengadaan, paket baru diperiksa tiap jam |
-| OCDS Indonesia | Indonesia Corruption Watch / opentender.net, lisensi **ODbL 1.0**. Data tender dan pemenang 2014–2023 yang diturunkan dari sumber ini tunduk pada ketentuan atribusi dan *share-alike* ODbL. |
+| SiRUP (LKPP) | Rencana pengadaan (RUP) |
+| OCDS Indonesia (ICW / opentender.net) | Tender dan pemenang, 2014–2023 |
+| Data INAPROC (LKPP) | Realisasi transaksi |
+| Portal Satu Data LKPP | Daftar instansi, agregat rencana vs realisasi |
 
-Rincian sumber, cakupan, dan keterbatasannya ada di [`data-pipeline/docs/`](data-pipeline/docs/).
+Data tender dari OCDS Indonesia oleh Indonesia Corruption Watch / opentender.net berlisensi [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+Cakupan dan keterbatasan tiap sumber: [`data-pipeline/docs/data-coverage.md`](data-pipeline/docs/data-coverage.md).
+
+## Prinsip
+
+- PRISM hanya menampilkan data publik. PRISM bukan marketplace dan bukan alat untuk menuduh siapa pun.
+- Indikator memakai bahasa netral seperti "perlu ditinjau".
+- Nilai dari tahap yang berbeda (rencana, tender, realisasi) tidak pernah dijumlahkan.
