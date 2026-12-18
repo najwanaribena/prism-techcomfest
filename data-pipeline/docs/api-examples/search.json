@@ -111,6 +111,51 @@
       ],
       "has_more": true,
       "list_endpoint": "/v1/rup?q=tegal"
+    },
+    "realization": {
+      "items": [
+        {
+          "id": 962,
+          "kode_paket": "01K7GRBWMQR607FCVEC482QAJM",
+          "nama": "Rehabilitasi Jalan Ruas Yamansari - Lebaksiu Kidul Kab. Tegal",
+          "year": 2025,
+          "sumber_transaksi": "E-Katalog Versi 6.0",
+          "supplier_name": "KESAMBI HUJATAMA",
+          "total_nilai": 6030919846,
+          "institution": {
+            "code": "D142",
+            "name": "Pemerintah Daerah Kabupaten Tegal"
+          }
+        },
+        {
+          "id": 1275,
+          "kode_paket": "01K69MNEPZQPY287JHPCXMWV3F",
+          "nama": "Pemeliharaan Berkalan Jalan Tegalwangi - Dukuhturi",
+          "year": 2025,
+          "sumber_transaksi": "E-Katalog Versi 6.0",
+          "supplier_name": "NATA KARYA",
+          "total_nilai": 1220899383,
+          "institution": {
+            "code": "D142",
+            "name": "Pemerintah Daerah Kabupaten Tegal"
+          }
+        },
+        {
+          "id": 7463,
+          "kode_paket": "11281265",
+          "nama": "JASA TENAGA KEAMANAN KABUPATEN TEGAL",
+          "year": 2025,
+          "sumber_transaksi": "E-Katalog Versi 5.0",
+          "supplier_name": "Pt surya artha wiguna",
+          "total_nilai": 992160000,
+          "institution": {
+            "code": "D142",
+            "name": "Pemerintah Daerah Kabupaten Tegal"
+          }
+        }
+      ],
+      "has_more": true,
+      "list_endpoint": "/v1/realization?q=tegal"
     }
   },
   "q": "tegal"

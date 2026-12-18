@@ -114,10 +114,18 @@ S1 relatedProcesses[].identifier ─── S2 id ─── S3 kode_rup (RUP & Re
   - `jumlah_paket` **4.914.168**, total nilai Rp 741.441.166.213.533.
   - Field: `kode_paket`, `kode_rup`, `nama_paket`, `nama_instansi`, `nama_satuan_kerja`, `tahun_anggaran`, `sumber_transaksi`, `sumber_dana`, **`nama_penyedia`**, `metode_pengadaan`, `jenis_pengadaan`, `status_paket`, `tahapan_pengadaan`, `is_tahun_jamak`, `informasi_tahun_jamak`, `nilai_pagu`, `total_nilai`, `nilai_pdn`, `nilai_umk`.
   - `sumber_transaksi`: E-Katalog 5.0/6.0, E-Order DKI, Toko Daring, Tender (v5/v6), Non Tender (v5), Pencatatan Non Tender (v5), SimpelPencatatan, Pencatatan Swakelola (v5), SPSE ICB.
+- **Rincian barang per pesanan e-Katalog: ADA (diverifikasi 18 Des 2026).**
+  - Halaman `realisasi?kode={kode_paket}&detail_sumber=E-Katalog+6.0` memanggil `GET /dashboard-api/realisasi/detail/ekatalog?kode={kode_paket}`.
+  - Isinya:
+    - `pesanan`: instansi, satker, lokasi, dan `data_rup[]` (kode RUP, status, termin, pagu, total tagihan).
+    - `barang[]`: `kode_produk` (UUID), `nama_produk`, `kode_kategori`, `nama_kategori`, **`harga_asli`, `harga_satuan`, `kuantitas`, `subtotal`**, `is_inovasi`.
+  - Ini **harga transaksi per barang**, bukan harga tayang.
+  - Hanya satu pesanan per permintaan, dan halaman detail tidak punya tombol unduh. Jalur ini **tidak** boleh di-crawl (lihat aturan di atas).
+  - Bukti: `docs/evidence/inaproc_realisasi_ekatalog_detail.json`.
+- **Download CSV:** klik otomatis tidak memicu unduhan apa pun, baik permintaan jaringan maupun dialog. Tombol ini perlu dicoba manual oleh tim: perlu login atau tidak, apa saja kolomnya, apakah ada batas baris, dan apakah ada ekspor rincian barang.
 - **Belum diuji:**
   - Isi dan batas file **Download CSV** (perlu login atau tidak, dan jumlah baris maksimum).
   - Tahun lain selain RUP 2026 dan Realisasi 2025.
-  - Harga per item (`realisasi/detail/ekatalog`).
   - S&K penggunaan data.
 
 ## S4 — Portal Satu Data LKPP

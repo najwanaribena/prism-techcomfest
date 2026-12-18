@@ -1,4 +1,5 @@
-// GET /v1/search?q= : one search box over institutions, suppliers, tenders and RUP packages.
+// GET /v1/search?q= : one search box over institutions, suppliers, tenders, RUP packages and
+// INAPROC realisasi rows.
 // Text matches use the trigram indexes (ilike); identifiers (K/L/PD code, kode RUP, OCID, supplier
 // id) are matched exactly. Each group returns its top `limit` hits plus whether there are more,
 // so the UI can link "lihat semua" to the group's own list endpoint.
@@ -30,6 +31,17 @@ const RupHit = z.object({
   institution: z.object({ code: z.string().nullable(), name: z.string().nullable() }),
 });
 
+const RealizationHit = z.object({
+  id: z.number().int(),
+  kode_paket: z.string(),
+  nama: z.string().openapi({ description: 'Package name, or item name on a line of a multi-line E-Katalog 5.0 order' }),
+  year: z.number().int(),
+  sumber_transaksi: z.string(),
+  supplier_name: z.string().nullable(),
+  total_nilai: z.number().nullable().openapi({ description: 'Rupiah, recorded value (not a unit price)' }),
+  institution: z.object({ code: z.string().nullable(), name: z.string().nullable() }),
+});
+
 const group = <T extends z.ZodTypeAny>(item: T) =>
   z.object({
     items: z.array(item),
@@ -45,7 +57,7 @@ export function searchRoutes(sql: Sql) {
       method: 'get',
       path: '/search',
       tags: ['Search'],
-      summary: 'Search institutions, suppliers, tenders and RUP packages at once',
+      summary: 'Search institutions, suppliers, tenders, RUP packages and realisasi rows at once',
       description:
         'Words are matched anywhere in names/titles (case-insensitive). A K/L/PD code (D142), kode RUP (digits), ' +
         'OCID (ocds-20h3g7-…) or supplier id (298064-1) is matched exactly and ranked first.',
@@ -66,6 +78,9 @@ export function searchRoutes(sql: Sql) {
                   suppliers: group(SupplierHit),
                   tenders: group(TenderHit),
                   rup: group(RupHit),
+                  realization: group(RealizationHit).openapi({
+                    description: 'INAPROC Realisasi rows (only the institutions/years loaded, see /v1/realization/coverage)',
+                  }),
                 }),
                 q: z.string(),
               }),
@@ -88,7 +103,7 @@ export function searchRoutes(sql: Sql) {
         select t.ocid, t.title, extract(year from t.release_date)::int as year, t.buyer_id, t.buyer_name, a.value_amount
         from ocds_tenders t left join ocds_awards a on a.ocid = t.ocid`;
 
-      const [institutions, suppliers, tenderExact, tenderText, rup] = await Promise.all([
+      const [institutions, suppliers, tenderExact, tenderText, rup, realization] = await Promise.all([
         sql`
           select code, name, kind from institutions
           where name ilike ${pattern} ${isInstitutionCode ? sql`or code = ${code}` : sql``}
@@ -117,6 +132,13 @@ export function searchRoutes(sql: Sql) {
           from sirup_packages p left join institutions i on i.code = p.kldi_id
           where p.nama_paket ilike ${pattern} ${isDigits ? sql`or p.kode_rup = ${q}` : sql``}
           order by ${isDigits ? sql`(p.kode_rup = ${q}) desc,` : sql``} p.kode_rup::bigint desc
+          limit ${take}`,
+        sql`
+          select l.id, l.kode_paket, l.nama, l.year, l.sumber_transaksi, l.supplier_name, l.total_nilai,
+                 l.institution_code, coalesce(i.name, l.institution_name) as institution_name
+          from inaproc_realisasi_lines l left join institutions i on i.code = l.institution_code
+          where l.nama ilike ${pattern} ${isDigits ? sql`or ${q} = any (l.kode_rups) or l.kode_paket = ${q}` : sql`or l.kode_paket = ${q}`}
+          order by ${isDigits ? sql`(l.kode_paket = ${q} or ${q} = any (l.kode_rups)) desc,` : sql`(l.kode_paket = ${q}) desc,`} l.total_nilai desc nulls last, l.id
           limit ${take}`,
       ]);
 
@@ -159,6 +181,20 @@ export function searchRoutes(sql: Sql) {
                 institution: { code: r.kldi_id, name: r.kldi_name },
               }),
               '/v1/rup',
+            ),
+            realization: pack(
+              realization,
+              (r) => ({
+                id: Number(r.id),
+                kode_paket: r.kode_paket,
+                nama: r.nama,
+                year: r.year,
+                sumber_transaksi: r.sumber_transaksi,
+                supplier_name: r.supplier_name,
+                total_nilai: num(r.total_nilai),
+                institution: { code: r.institution_code, name: r.institution_name },
+              }),
+              '/v1/realization',
             ),
           },
           q,

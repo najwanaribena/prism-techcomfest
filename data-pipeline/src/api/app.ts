@@ -12,6 +12,7 @@ import { institutionRoutes } from './routes/institutions.ts';
 import { metaRoutes } from './routes/meta.ts';
 import { ocdsRoutes } from './routes/ocds.ts';
 import { overviewRoutes } from './routes/overview.ts';
+import { realizationRoutes } from './routes/realization.ts';
 import { regionRoutes } from './routes/regions.ts';
 import { searchRoutes } from './routes/search.ts';
 import { sirupRoutes } from './routes/sirup.ts';
@@ -92,6 +93,7 @@ export function createApp(sql: Sql) {
   app.route('/v1', overviewRoutes(sql, registerWarmup));
   app.route('/v1', searchRoutes(sql));
   app.route('/v1', regionRoutes(sql));
+  app.route('/v1', realizationRoutes(sql));
   app.route('/v1', sirupRoutes(sql));
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'ApiKey', {

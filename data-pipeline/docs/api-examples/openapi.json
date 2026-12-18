@@ -1131,6 +1131,54 @@
                   "fetched_at"
                 ]
               },
+              "realization_packages": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "enum": [
+                      "inaproc"
+                    ]
+                  },
+                  "institutions": {
+                    "type": "integer",
+                    "description": "Institutions with at least one loaded export"
+                  },
+                  "years": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "orders": {
+                    "type": "integer"
+                  },
+                  "lines": {
+                    "type": "integer"
+                  },
+                  "total_nilai": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "last_download_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "institutions",
+                  "years",
+                  "orders",
+                  "lines",
+                  "total_nilai",
+                  "last_download_at"
+                ]
+              },
               "institutions": {
                 "type": "object",
                 "properties": {
@@ -1201,6 +1249,7 @@
               "tenders",
               "plans",
               "realization",
+              "realization_packages",
               "institutions",
               "sources"
             ]
@@ -1219,6 +1268,208 @@
           "data",
           "generated_at",
           "notes"
+        ]
+      },
+      "RealizationLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "institution": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Matched K/L/PD code; null = not linked"
+              },
+              "name_in_source": {
+                "type": "string",
+                "example": "KAB. TEGAL"
+              }
+            },
+            "required": [
+              "code",
+              "name_in_source"
+            ]
+          },
+          "satker": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "code"
+            ]
+          },
+          "kode_paket": {
+            "type": "string",
+            "description": "Package/order id in INAPROC"
+          },
+          "kode_rups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Kode RUP (link to SiRUP / OCDS)"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "sumber_transaksi": {
+            "type": "string",
+            "example": "E-Katalog Versi 6.0"
+          },
+          "sumber_dana": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "supplier_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metode_pengadaan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jenis_pengadaan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nama": {
+            "type": "string",
+            "description": "Package name, or the item name on a line of a multi-line E-Katalog 5.0 order"
+          },
+          "line": {
+            "type": "object",
+            "properties": {
+              "no": {
+                "type": "integer"
+              },
+              "of": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "no",
+              "of"
+            ],
+            "description": "Position of this row in its order (1 of 1 = single-row package)"
+          },
+          "status_paket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tahapan_pengadaan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nilai_pagu": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "total_nilai": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nilai_pdn": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nilai_umk": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "inaproc_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "source_id": {
+                "type": "string",
+                "enum": [
+                  "inaproc"
+                ]
+              },
+              "file_name": {
+                "type": "string"
+              },
+              "downloaded_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ingestion_run_id": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "source_id",
+              "file_name",
+              "downloaded_at",
+              "ingestion_run_id"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "institution",
+          "satker",
+          "kode_paket",
+          "kode_rups",
+          "year",
+          "sumber_transaksi",
+          "sumber_dana",
+          "supplier_name",
+          "metode_pengadaan",
+          "jenis_pengadaan",
+          "nama",
+          "line",
+          "status_paket",
+          "tahapan_pengadaan",
+          "nilai_pagu",
+          "total_nilai",
+          "nilai_pdn",
+          "nilai_umk",
+          "inaproc_url",
+          "provenance"
         ]
       },
       "RupPackage": {
@@ -3308,7 +3559,7 @@
           "Overview"
         ],
         "summary": "Headline figures for the home page",
-        "description": "One call with the main figures per source (tenders, plans, realization, institutions) and their freshness. Recomputed at most once a minute.\n\n- Each block comes from a different source and period. Do not add or compare their rupiah values with each other.\n- Tenders (OCDS, ICW / opentender.net, ODbL 1.0): award_value is the selection result, not a contract or payment amount. Per-package data effectively ends in 2023.\n- Plans (SiRUP): only the packages collected so far, see coverage; pagu is a plan, not spending.\n- Realization (LKPP Satu Data): yearly totals per K/L/PD as published by LKPP; the national figure is the sum over all K/L/PD in the dataset.",
+        "description": "One call with the main figures per source (tenders, plans, realization, institutions) and their freshness. Precomputed and refreshed in the background about once a minute.\n\n- Each block comes from a different source and period. Do not add or compare their rupiah values with each other.\n- Tenders (OCDS, ICW / opentender.net, ODbL 1.0): award_value is the selection result, not a contract or payment amount. Per-package data effectively ends in 2023.\n- Plans (SiRUP): only the packages collected so far, see coverage; pagu is a plan, not spending.\n- Realization (LKPP Satu Data): yearly totals per K/L/PD as published by LKPP; the national figure is the sum over all K/L/PD in the dataset.\n- Realization packages (Data INAPROC): package/order rows of the institutions and years whose export was downloaded so far (see /v1/realization/coverage); not national.",
         "responses": {
           "200": {
             "description": "Overview",
@@ -3328,7 +3579,7 @@
         "tags": [
           "Search"
         ],
-        "summary": "Search institutions, suppliers, tenders and RUP packages at once",
+        "summary": "Search institutions, suppliers, tenders, RUP packages and realisasi rows at once",
         "description": "Words are matched anywhere in names/titles (case-insensitive). A K/L/PD code (D142), kode RUP (digits), OCID (ocds-20h3g7-…) or supplier id (298064-1) is matched exactly and ranked first.",
         "parameters": [
           {
@@ -3606,13 +3857,101 @@
                             "has_more",
                             "list_endpoint"
                           ]
+                        },
+                        "realization": {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "kode_paket": {
+                                    "type": "string"
+                                  },
+                                  "nama": {
+                                    "type": "string",
+                                    "description": "Package name, or item name on a line of a multi-line E-Katalog 5.0 order"
+                                  },
+                                  "year": {
+                                    "type": "integer"
+                                  },
+                                  "sumber_transaksi": {
+                                    "type": "string"
+                                  },
+                                  "supplier_name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "total_nilai": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "description": "Rupiah, recorded value (not a unit price)"
+                                  },
+                                  "institution": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "name": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "name"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kode_paket",
+                                  "nama",
+                                  "year",
+                                  "sumber_transaksi",
+                                  "supplier_name",
+                                  "total_nilai",
+                                  "institution"
+                                ]
+                              }
+                            },
+                            "has_more": {
+                              "type": "boolean",
+                              "description": "More matches exist than returned; use the group list endpoint"
+                            },
+                            "list_endpoint": {
+                              "type": "string",
+                              "description": "List endpoint with the same q, for \"lihat semua\""
+                            }
+                          },
+                          "required": [
+                            "items",
+                            "has_more",
+                            "list_endpoint"
+                          ],
+                          "description": "INAPROC Realisasi rows (only the institutions/years loaded, see /v1/realization/coverage)"
                         }
                       },
                       "required": [
                         "institutions",
                         "suppliers",
                         "tenders",
-                        "rup"
+                        "rup",
+                        "realization"
                       ]
                     },
                     "q": {
@@ -3843,6 +4182,681 @@
                     "coverage",
                     "notes"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/realization/coverage": {
+      "get": {
+        "tags": [
+          "Realization (INAPROC)"
+        ],
+        "summary": "Which INAPROC Realisasi exports are loaded",
+        "responses": {
+          "200": {
+            "description": "Loaded scopes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "institution": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "name_in_source": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "name",
+                              "name_in_source"
+                            ]
+                          },
+                          "year": {
+                            "type": "integer"
+                          },
+                          "sumber_transaksi": {
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "integer"
+                          },
+                          "total_nilai": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "downloaded_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "institution",
+                          "year",
+                          "sumber_transaksi",
+                          "rows",
+                          "total_nilai",
+                          "downloaded_at"
+                        ]
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "institutions": {
+                          "type": "integer"
+                        },
+                        "rows": {
+                          "type": "integer"
+                        },
+                        "total_nilai": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "institutions",
+                        "rows",
+                        "total_nilai"
+                      ]
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "totals",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/realization": {
+      "get": {
+        "tags": [
+          "Realization (INAPROC)"
+        ],
+        "summary": "Search INAPROC Realisasi packages and order lines",
+        "description": "- Source: Data INAPROC (LKPP), \"Realisasi\" table, exported with \"Download CSV\" per institution and year by the PRISM team. Only the institutions and years listed in /v1/realization/coverage are loaded; absence of a package elsewhere means \"not loaded\", not \"no spending\".\n- total_nilai is the value recorded for the package/order (for multi-line E-Katalog 5.0 orders: the value of one line). It is not a unit price; the export has no quantities.\n- nilai_pagu is the plan (pagu); it is often 0 on catalogue lines.\n- supplier_name is the name as written in the export. The export has no supplier id, so suppliers are grouped by exact name only.\n- inaproc_url links to the package page on data.inaproc.id (item details of E-Katalog 6.0 orders are shown there); it is null for transaction sources whose page format is not verified.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Max 200"
+            },
+            "required": false,
+            "description": "Max 200",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{1,3}\\d{1,5}$",
+              "example": "D142"
+            },
+            "required": false,
+            "name": "institution",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2018,
+              "maximum": 2100
+            },
+            "required": false,
+            "name": "year",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "example": "E-Katalog Versi 5.0"
+            },
+            "required": false,
+            "name": "sumber_transaksi",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "description": "Words in the package or item name"
+            },
+            "required": false,
+            "description": "Words in the package or item name",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "description": "Part of the supplier name"
+            },
+            "required": false,
+            "description": "Part of the supplier name",
+            "name": "supplier",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "required": false,
+            "name": "kode_paket",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,12}$"
+            },
+            "required": false,
+            "name": "kode_rup",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "required": false,
+            "name": "min_nilai",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "required": false,
+            "name": "max_nilai",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "nilai_desc",
+                "nilai_asc"
+              ],
+              "default": "nilai_desc"
+            },
+            "required": false,
+            "name": "order",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RealizationLine"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/institutions/{code}/realization": {
+      "get": {
+        "tags": [
+          "Realization (INAPROC)"
+        ],
+        "summary": "INAPROC Realisasi summary of one institution and year",
+        "description": "- Source: Data INAPROC (LKPP), \"Realisasi\" table, exported with \"Download CSV\" per institution and year by the PRISM team. Only the institutions and years listed in /v1/realization/coverage are loaded; absence of a package elsewhere means \"not loaded\", not \"no spending\".\n- total_nilai is the value recorded for the package/order (for multi-line E-Katalog 5.0 orders: the value of one line). It is not a unit price; the export has no quantities.\n- nilai_pagu is the plan (pagu); it is often 0 on catalogue lines.\n- supplier_name is the name as written in the export. The export has no supplier id, so suppliers are grouped by exact name only.\n- inaproc_url links to the package page on data.inaproc.id (item details of E-Katalog 6.0 orders are shown there); it is null for transaction sources whose page format is not verified.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{1,3}\\d{1,5}$",
+              "example": "D142"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2018,
+              "maximum": 2100,
+              "description": "Default: latest loaded year"
+            },
+            "required": false,
+            "description": "Default: latest loaded year",
+            "name": "year",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary (loaded = false when no export of this institution is loaded)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "institution": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "name"
+                          ]
+                        },
+                        "loaded": {
+                          "type": "boolean"
+                        },
+                        "year": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "available_years": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "orders": {
+                          "type": "integer"
+                        },
+                        "lines": {
+                          "type": "integer"
+                        },
+                        "total_nilai": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "nilai_pdn": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "pdn_share": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "nilai_umk": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "by_sumber_transaksi": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "orders": {
+                                "type": "integer"
+                              },
+                              "lines": {
+                                "type": "integer"
+                              },
+                              "total_nilai": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "orders",
+                              "lines",
+                              "total_nilai"
+                            ]
+                          }
+                        },
+                        "by_status": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "orders": {
+                                "type": "integer"
+                              },
+                              "lines": {
+                                "type": "integer"
+                              },
+                              "total_nilai": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "orders",
+                              "lines",
+                              "total_nilai"
+                            ]
+                          }
+                        },
+                        "by_jenis_pengadaan": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "orders": {
+                                "type": "integer"
+                              },
+                              "lines": {
+                                "type": "integer"
+                              },
+                              "total_nilai": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "orders",
+                              "lines",
+                              "total_nilai"
+                            ]
+                          }
+                        },
+                        "top_suppliers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "orders": {
+                                "type": "integer"
+                              },
+                              "total_nilai": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "share": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "orders",
+                              "total_nilai",
+                              "share"
+                            ]
+                          }
+                        },
+                        "lkpp_comparison": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "year": {
+                              "type": "integer"
+                            },
+                            "lkpp_realization_value": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "loaded_share": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "description": "total_nilai of the loaded export ÷ LKPP realisation total (same year)"
+                            }
+                          },
+                          "required": [
+                            "year",
+                            "lkpp_realization_value",
+                            "loaded_share"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "institution",
+                        "loaded",
+                        "year",
+                        "available_years",
+                        "orders",
+                        "lines",
+                        "total_nilai",
+                        "nilai_pdn",
+                        "pdn_share",
+                        "nilai_umk",
+                        "by_sumber_transaksi",
+                        "by_status",
+                        "by_jenis_pengadaan",
+                        "top_suppliers",
+                        "lkpp_comparison"
+                      ]
+                    },
+                    "coverage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "institution": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "name_in_source": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "name",
+                              "name_in_source"
+                            ]
+                          },
+                          "year": {
+                            "type": "integer"
+                          },
+                          "sumber_transaksi": {
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "integer"
+                          },
+                          "total_nilai": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "downloaded_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "institution",
+                          "year",
+                          "sumber_transaksi",
+                          "rows",
+                          "total_nilai",
+                          "downloaded_at"
+                        ]
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "coverage",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown institution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

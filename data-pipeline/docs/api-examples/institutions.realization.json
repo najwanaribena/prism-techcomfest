@@ -1,0 +1,323 @@
+{
+  "data": {
+    "institution": {
+      "code": "D142",
+      "name": "Pemerintah Daerah Kabupaten Tegal"
+    },
+    "loaded": true,
+    "year": 2025,
+    "available_years": [
+      2025
+    ],
+    "orders": 4078,
+    "lines": 8507,
+    "total_nilai": 536034443747.56,
+    "nilai_pdn": 489824775359.56,
+    "pdn_share": 0.9137934718057745,
+    "nilai_umk": 408319490425.56,
+    "by_sumber_transaksi": [
+      {
+        "value": "E-Katalog Versi 5.0",
+        "orders": 744,
+        "lines": 5173,
+        "total_nilai": 218374406509.56
+      },
+      {
+        "value": "Non Tender",
+        "orders": 1519,
+        "lines": 1519,
+        "total_nilai": 158742323712
+      },
+      {
+        "value": "E-Katalog Versi 6.0",
+        "orders": 901,
+        "lines": 901,
+        "total_nilai": 147515098173
+      },
+      {
+        "value": "Pencatatan Non Tender",
+        "orders": 743,
+        "lines": 743,
+        "total_nilai": 8080077679
+      },
+      {
+        "value": "Pencatatan Swakelola",
+        "orders": 169,
+        "lines": 169,
+        "total_nilai": 2357698540
+      },
+      {
+        "value": "Tender",
+        "orders": 2,
+        "lines": 2,
+        "total_nilai": 964839134
+      }
+    ],
+    "by_status": [
+      {
+        "value": "PAKET SELESAI",
+        "orders": 955,
+        "lines": 1330,
+        "total_nilai": 139350959341.19
+      },
+      {
+        "value": "MELAKUKAN PENGIRIMAN DAN PENERIMAAN",
+        "orders": 487,
+        "lines": 3180,
+        "total_nilai": 122523733998.11
+      },
+      {
+        "value": "COMPLETED",
+        "orders": 583,
+        "lines": 583,
+        "total_nilai": 87250100814
+      },
+      {
+        "value": "PROSES KONTRAK PPK",
+        "orders": 216,
+        "lines": 1577,
+        "total_nilai": 66015503729.26
+      },
+      {
+        "value": "KONTRAK SELESAI",
+        "orders": 1303,
+        "lines": 1303,
+        "total_nilai": 44823281810
+      },
+      {
+        "value": "ON PROCESS",
+        "orders": 168,
+        "lines": 168,
+        "total_nilai": 41334760468
+      },
+      {
+        "value": "PAYMENT OUTSIDE SYSTEM",
+        "orders": 150,
+        "lines": 150,
+        "total_nilai": 18930236891
+      },
+      {
+        "value": "KONTRAK SEDANG BERJALAN",
+        "orders": 215,
+        "lines": 215,
+        "total_nilai": 15804791696
+      },
+      {
+        "value": "BERLANGSUNG",
+        "orders": 1,
+        "lines": 1,
+        "total_nilai": 1075000
+      }
+    ],
+    "by_jenis_pengadaan": [
+      {
+        "value": "Pengadaan Barang",
+        "orders": 1380,
+        "lines": 5809,
+        "total_nilai": 226757550683.56
+      },
+      {
+        "value": "Pekerjaan Konstruksi",
+        "orders": 855,
+        "lines": 855,
+        "total_nilai": 174064970622
+      },
+      {
+        "value": "Barang",
+        "orders": 698,
+        "lines": 698,
+        "total_nilai": 97455858786
+      },
+      {
+        "value": "Jasa Konsultansi Badan Usaha Konstruksi",
+        "orders": 516,
+        "lines": 516,
+        "total_nilai": 13569016395
+      },
+      {
+        "value": "Jasa Lainnya",
+        "orders": 267,
+        "lines": 267,
+        "total_nilai": 13188360023
+      },
+      {
+        "value": "Jasa Konsultansi Badan Usaha Non Konstruksi",
+        "orders": 98,
+        "lines": 98,
+        "total_nilai": 5898123451
+      },
+      {
+        "value": null,
+        "orders": 239,
+        "lines": 239,
+        "total_nilai": 4856568232
+      },
+      {
+        "value": "Jasa Konsultansi Perorangan Konstruksi",
+        "orders": 23,
+        "lines": 23,
+        "total_nilai": 155645555
+      },
+      {
+        "value": "Jasa Konsultansi",
+        "orders": 1,
+        "lines": 1,
+        "total_nilai": 49173000
+      },
+      {
+        "value": "Jasa Konsultansi Perorangan Non Konstruksi",
+        "orders": 1,
+        "lines": 1,
+        "total_nilai": 39177000
+      }
+    ],
+    "top_suppliers": [
+      {
+        "name": "PT. NEW RATNA MOTOR",
+        "orders": 32,
+        "total_nilai": 16261527200,
+        "share": 0.030336720689646955
+      },
+      {
+        "name": "CV.SAFRIDA",
+        "orders": 10,
+        "total_nilai": 15754578442,
+        "share": 0.029390981541886626
+      },
+      {
+        "name": "Desa Sarana Mutiara",
+        "orders": 1,
+        "total_nilai": 8307878040,
+        "share": 0.01549877650010213
+      },
+      {
+        "name": "MEMPENG PILAR KREASI",
+        "orders": 2,
+        "total_nilai": 8173378640,
+        "share": 0.015247860907701614
+      },
+      {
+        "name": "CV. BERKAH LANCAR JAYA",
+        "orders": 4,
+        "total_nilai": 8006830113,
+        "share": 0.014937156010017027
+      },
+      {
+        "name": "CAHAYA MAS CEMERLANG",
+        "orders": 2,
+        "total_nilai": 7683531000,
+        "share": 0.014334024780725624
+      },
+      {
+        "name": "Cv.Turfindo farm",
+        "orders": 1,
+        "total_nilai": 7298930363.62,
+        "share": 0.013616532386596705
+      },
+      {
+        "name": "KESAMBI HUJATAMA",
+        "orders": 2,
+        "total_nilai": 7003073102,
+        "share": 0.013064595351447278
+      },
+      {
+        "name": "PT. SIEMENS HEALTHINEERS INDONESIA",
+        "orders": 1,
+        "total_nilai": 5901000000,
+        "share": 0.0110086209362677
+      },
+      {
+        "name": "RAFFI PERSADA",
+        "orders": 6,
+        "total_nilai": 5855464649,
+        "share": 0.010923672382063515
+      }
+    ],
+    "lkpp_comparison": {
+      "year": 2025,
+      "lkpp_realization_value": 528384995061.8,
+      "loaded_share": 1.0144770361710693
+    }
+  },
+  "coverage": [
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "E-Katalog Versi 5.0",
+      "rows": 5173,
+      "total_nilai": 218374406509.56,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "Non Tender",
+      "rows": 1519,
+      "total_nilai": 158742323712,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "E-Katalog Versi 6.0",
+      "rows": 901,
+      "total_nilai": 147515098173,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "Pencatatan Non Tender",
+      "rows": 743,
+      "total_nilai": 8080077679,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "Pencatatan Swakelola",
+      "rows": 169,
+      "total_nilai": 2357698540,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "Tender",
+      "rows": 2,
+      "total_nilai": 964839134,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    }
+  ],
+  "notes": [
+    "Source: Data INAPROC (LKPP), \"Realisasi\" table, exported with \"Download CSV\" per institution and year by the PRISM team. Only the institutions and years listed in /v1/realization/coverage are loaded; absence of a package elsewhere means \"not loaded\", not \"no spending\".",
+    "total_nilai is the value recorded for the package/order (for multi-line E-Katalog 5.0 orders: the value of one line). It is not a unit price; the export has no quantities.",
+    "nilai_pagu is the plan (pagu); it is often 0 on catalogue lines.",
+    "supplier_name is the name as written in the export. The export has no supplier id, so suppliers are grouped by exact name only.",
+    "inaproc_url links to the package page on data.inaproc.id (item details of E-Katalog 6.0 orders are shown there); it is null for transaction sources whose page format is not verified."
+  ]
+}

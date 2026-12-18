@@ -21,6 +21,7 @@ export const OVERVIEW_NOTES = [
   'Tenders (OCDS, ICW / opentender.net, ODbL 1.0): award_value is the selection result, not a contract or payment amount. Per-package data effectively ends in 2023.',
   'Plans (SiRUP): only the packages collected so far, see coverage; pagu is a plan, not spending.',
   'Realization (LKPP Satu Data): yearly totals per K/L/PD as published by LKPP; the national figure is the sum over all K/L/PD in the dataset.',
+  'Realization packages (Data INAPROC): package/order rows of the institutions and years whose export was downloaded so far (see /v1/realization/coverage); not national.',
 ];
 
 const YearPoint = z.object({
@@ -63,6 +64,15 @@ const OverviewSchema = z
           fetched_at: z.string().nullable(),
         })
         .nullable(),
+      realization_packages: z.object({
+        source_id: z.literal('inaproc'),
+        institutions: z.number().int().openapi({ description: 'Institutions with at least one loaded export' }),
+        years: z.array(z.number().int()),
+        orders: z.number().int(),
+        lines: z.number().int(),
+        total_nilai: z.number().nullable(),
+        last_download_at: z.string().nullable(),
+      }),
       institutions: z.object({
         total: z.number().int(),
         by_kind: z.array(z.object({ kind: z.string().nullable(), count: z.number().int() })),
@@ -84,7 +94,7 @@ const OverviewSchema = z
 type Overview = z.infer<typeof OverviewSchema>;
 
 async function buildOverview(sql: Sql): Promise<Overview> {
-  const [years, [suppliers], [institutionsWithTenders], coverage, [lkpp], kinds, sources, [lastChecked], [lastOcds]] =
+  const [years, [suppliers], [institutionsWithTenders], coverage, [lkpp], kinds, sources, [lastChecked], [lastOcds], [inaproc]] =
     await Promise.all([
       sql`select year, sum(tenders)::bigint as tenders, sum(tenders_with_buyer)::bigint as with_buyer, sum(award_value) as award_value
           from ocds_yearly_stats group by year order by year`,
@@ -110,6 +120,10 @@ async function buildOverview(sql: Sql): Promise<Overview> {
           from sources s order by s.id`, // sources never ingested are dropped below
       sql`select max(finished_at) as at from ingestion_runs where source_id = 'sirup' and job like 'packages:%' and status = 'succeeded'`,
       sql`select max(finished_at) as at from ingestion_runs where source_id = 'ocds_icw' and status in ('succeeded', 'skipped')`,
+      sql`select count(distinct institution_name)::int as institutions, array_agg(distinct year order by year) as years,
+                 coalesce(sum(rows), 0)::int as lines, sum(total_nilai) as total_nilai, max(downloaded_at) as last_download_at,
+                 (select count(distinct (sumber_transaksi, kode_paket))::int from inaproc_realisasi_lines) as orders
+          from inaproc_realisasi_scopes`,
     ]);
 
   const covered = years.filter((y) => Number(y.tenders) >= MIN_TENDERS_FOR_COVERED_YEAR);
@@ -151,6 +165,15 @@ async function buildOverview(sql: Sql): Promise<Overview> {
             fetched_at: iso(lkpp.fetched_at),
           }
         : null,
+      realization_packages: {
+        source_id: 'inaproc',
+        institutions: inaproc!.institutions,
+        years: inaproc!.years ?? [],
+        orders: inaproc!.orders,
+        lines: inaproc!.lines,
+        total_nilai: num(inaproc!.total_nilai),
+        last_download_at: iso(inaproc!.last_download_at),
+      },
       institutions: {
         total: kinds.reduce((acc, k) => acc + k.count, 0),
         by_kind: kinds.map((k) => ({ kind: k.kind, count: k.count })),

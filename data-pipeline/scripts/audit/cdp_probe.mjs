@@ -66,7 +66,7 @@ const api = [];
 for (const [rid, r] of reqs) {
   if ((r.type === 'XHR' || r.type === 'Fetch') && r.status) {
     const b = await send('Network.getResponseBody', { requestId: rid });
-    api.push({ ...r, body: (b.body || '').slice(0, 1500) });
+    api.push({ ...r, body: (b.body || '').slice(0, Number(process.env.BODY_MAX || 1500)) });
   }
 }
 const txt = await send('Runtime.evaluate', { expression: 'document.body ? document.body.innerText : ""', returnByValue: true });

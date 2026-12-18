@@ -76,5 +76,34 @@ export function matchInstitution(
     const viaRule = officialByKey.get(ruleKey);
     if (viaRule) return { code: viaRule, method: 'rule', key: ruleKey };
   }
+
+  // Same name with different dots/spacing, e.g. "Provinsi DI Yogyakarta" = "Provinsi D. I. Yogyakarta".
+  const compact = compactKey(ruleKey ?? exactKey);
+  const viaCompact = compactIndex(officialByKey).get(compact);
+  if (viaCompact) return { code: viaCompact, method: 'rule', key: ruleKey ?? exactKey };
+
   return { code: null, method: 'unmatched', key: exactKey };
+}
+
+/** A normalised key without dots and spaces. Only spelling of punctuation differs; words must match. */
+export function compactKey(key: string): string {
+  return key.replace(/[.\s]/g, '');
+}
+
+const compactCache = new WeakMap<ReadonlyMap<string, string>, Map<string, string>>();
+/** compactKey(official key) -> code, leaving out compact keys shared by two different codes. */
+function compactIndex(officialByKey: ReadonlyMap<string, string>): Map<string, string> {
+  let index = compactCache.get(officialByKey);
+  if (!index) {
+    index = new Map();
+    const ambiguous = new Set<string>();
+    for (const [key, code] of officialByKey) {
+      const c = compactKey(key);
+      if (index.has(c) && index.get(c) !== code) ambiguous.add(c);
+      index.set(c, code);
+    }
+    for (const c of ambiguous) index.delete(c);
+    compactCache.set(officialByKey, index);
+  }
+  return index;
 }

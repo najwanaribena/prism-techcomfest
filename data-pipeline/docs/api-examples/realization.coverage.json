@@ -1,0 +1,88 @@
+{
+  "data": [
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "E-Katalog Versi 5.0",
+      "rows": 5173,
+      "total_nilai": 218374406509.56,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "Non Tender",
+      "rows": 1519,
+      "total_nilai": 158742323712,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "E-Katalog Versi 6.0",
+      "rows": 901,
+      "total_nilai": 147515098173,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "Pencatatan Non Tender",
+      "rows": 743,
+      "total_nilai": 8080077679,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "Pencatatan Swakelola",
+      "rows": 169,
+      "total_nilai": 2357698540,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    },
+    {
+      "institution": {
+        "code": "D142",
+        "name": "Pemerintah Daerah Kabupaten Tegal",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "year": 2025,
+      "sumber_transaksi": "Tender",
+      "rows": 2,
+      "total_nilai": 964839134,
+      "downloaded_at": "2026-12-18T04:03:57.000Z"
+    }
+  ],
+  "totals": {
+    "institutions": 1,
+    "rows": 8507,
+    "total_nilai": 536034443747.56
+  },
+  "notes": [
+    "Source: Data INAPROC (LKPP), \"Realisasi\" table, exported with \"Download CSV\" per institution and year by the PRISM team. Only the institutions and years listed in /v1/realization/coverage are loaded; absence of a package elsewhere means \"not loaded\", not \"no spending\".",
+    "total_nilai is the value recorded for the package/order (for multi-line E-Katalog 5.0 orders: the value of one line). It is not a unit price; the export has no quantities.",
+    "nilai_pagu is the plan (pagu); it is often 0 on catalogue lines.",
+    "supplier_name is the name as written in the export. The export has no supplier id, so suppliers are grouped by exact name only.",
+    "inaproc_url links to the package page on data.inaproc.id (item details of E-Katalog 6.0 orders are shown there); it is null for transaction sources whose page format is not verified."
+  ]
+}

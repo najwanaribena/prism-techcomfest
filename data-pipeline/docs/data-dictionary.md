@@ -15,6 +15,7 @@ Untuk endpoint dan bentuk respons API, lihat `api-interface.md`. Untuk cara peng
 5. [LKPP: agregat rencana, realisasi, PDN](#5-lkpp-agregat-rencana-realisasi-pdn)
 6. [OCDS: tender dan pemenang 2014–2023](#6-ocds-tender-dan-pemenang-20142023)
 7. [SiRUP: rencana paket 2026–2027](#7-sirup-rencana-paket-20262027)
+7b. [INAPROC: realisasi per paket/pesanan](#7b-inaproc-realisasi-per-paketpesanan)
 8. [Tabel turunan (materialized view)](#8-tabel-turunan-materialized-view)
 9. [Data yang tidak tersedia](#9-data-yang-tidak-tersedia)
 
@@ -29,6 +30,7 @@ Nilai-nilai ini berbeda arti, berasal dari tahap yang berbeda, dan **tidak boleh
 | **HPS** | Harga Perkiraan Sendiri: perkiraan harga oleh panitia sebelum tender. | `ocds_tenders.tender_min_value` | OCDS |
 | **Nilai penetapan pemenang (award)** | Nilai saat pemenang ditetapkan. **Bukan** nilai kontrak akhir, dan bukan pembayaran. | `ocds_awards.value_amount` | OCDS |
 | **Realisasi** | Nilai pengadaan yang sudah terlaksana menurut LKPP, dijumlahkan per instansi. | `lkpp_aggregates` metrik `realization_value_idr` | LKPP |
+| **Nilai tercatat realisasi (INAPROC)** | Nilai yang tercatat untuk satu paket atau pesanan, atau untuk satu baris barang di pesanan e-Katalog 5.0. **Bukan harga satuan.** | `inaproc_realisasi_lines.total_nilai` | INAPROC |
 | **Realisasi PDN** | Bagian realisasi untuk Produk Dalam Negeri. | `lkpp_aggregates` metrik `pdn_realization_value_idr` | LKPP |
 
 Semua nilai dalam rupiah penuh (`numeric(22,2)`), tanpa penyesuaian inflasi.
@@ -274,6 +276,40 @@ Rincian satu paket, diambil **saat dibuka** (`GET /v1/rup/{kode_rup}`) lalu disi
 | `pemanfaatan`, `jadwal_kontrak`, `jadwal_pemilihan` | JSON `{mulai, akhir}`, berupa label bulan |
 | `tanggal_umumkan` | Tanggal pengumuman, teks mentah |
 
+## 7b. INAPROC: realisasi per paket/pesanan
+
+Sumbernya tabel "Realisasi" di data.inaproc.id. **Download CSV** dilakukan manual oleh tim per instansi per tahun, lalu diimpor oleh job `inaproc:realisasi` (lihat `data-acquisition.md` S3). Pada 18 Des 2026 baru Kab. Tegal 2025 yang dimuat.
+
+### `inaproc_realisasi_lines`
+
+Satu baris CSV = satu baris tabel. Kab. Tegal 2025 berisi 8.507 baris.
+
+| Kolom | Arti | Terisi (Tegal 2025) |
+|---|---|---|
+| `institution_name` | `nama_instansi` mentah, mis. `KAB. TEGAL` | 100% |
+| `institution_code` | Kode K/L/PD hasil pencocokan pasti; `null` = belum tersambung | 100% |
+| `satker_raw`, `satker_name`, `satker_code` | Satuan kerja: teks mentah, nama, dan kode (mis. `1.02.0.00.0.00.02.0000`) | 100% / 100% / sebagian |
+| `kode_paket` | ID paket atau pesanan di INAPROC. **Tidak unik**: pesanan e-Katalog 5.0 punya satu baris per barang. | 100% |
+| `kode_rup_raw`, `kode_rups` | Kode RUP, mentah dan sebagai array (bisa lebih dari satu) | 99,9% |
+| `year` | Tahun anggaran | 100% |
+| `sumber_transaksi` | `E-Katalog Versi 5.0`, `E-Katalog Versi 6.0`, `Non Tender`, `Tender`, `Pencatatan Non Tender`, `Pencatatan Swakelola`, … | 100% |
+| `sumber_dana` | `APBD`, `BLUD`, `APBDP`, `APBD;APBDP`, … | 100% |
+| `supplier_name` | Nama penyedia mentah, **tanpa ID** | 98% |
+| `metode_pengadaan`, `jenis_pengadaan` | Metode dan jenis pengadaan; penulisan jenis berbeda per sistem (`Barang` vs `Pengadaan Barang`) | 100% / 97% |
+| `nama` | Nama paket. Untuk pesanan e-Katalog 5.0 multi-baris: **nama barang**. | 100% |
+| `status_paket`, `tahapan_pengadaan` | Status mentah per sistem asal (mis. `COMPLETED`, `PAYMENT OUTSIDE SYSTEM`, `KONTRAK SELESAI`) dan tahapannya | 100% |
+| `is_tahun_jamak`, `informasi_tahun_jamak` | Penanda kontrak tahun jamak dan keterangannya | 100% / 29% |
+| `nilai_pagu` | Pagu (rencana); sering 0 pada baris katalog | 100% |
+| `total_nilai` | **Nilai tercatat** paket atau baris | 100% |
+| `nilai_pdn`, `nilai_umk` | Bagian nilai untuk Produk Dalam Negeri dan Usaha Mikro-Kecil | 98% |
+| `line_no`, `lines_in_order` | Urutan baris dalam pesanan yang sama (`sumber_transaksi` + `kode_paket`) | 100% |
+| `file_sha256`, `source_row`, `ingestion_run_id` | Provenance: file asal, nomor baris di CSV, dan run impor | 100% |
+
+### `inaproc_realisasi_files` dan `inaproc_realisasi_scopes`
+
+- `inaproc_realisasi_files`: setiap file yang sudah diimpor (`sha256`, nama file, `downloaded_at` dari cap waktu di nama file, jumlah baris, dan run impor).
+- `inaproc_realisasi_scopes`: untuk setiap (instansi, tahun, sumber transaksi), file mana yang sedang dipakai, beserta jumlah baris dan totalnya. Inilah **cakupan** sumber ini (`GET /v1/realization/coverage`).
+
 ## 8. Tabel turunan (materialized view)
 
 Tabel-tabel ini disegarkan setelah setiap impor OCDS (`REFRESH … CONCURRENTLY`) dan hanya memakai tender dengan `date_quality = 'ok'`.
@@ -297,6 +333,7 @@ Hal-hal ini sering diasumsikan ada, padahal **tidak ada** di data publik yang di
 | Nilai kontrak akhir, adendum, dan pembayaran | Nilai award tidak boleh disebut "nilai kontrak" atau "belanja" |
 | Harga satuan, jumlah, dan spesifikasi barang yang bisa dibandingkan | Tidak ada perbandingan harga e-Katalog atau harga pasar |
 | Data per paket setelah 2023 (OCDS) | Tren tender berhenti di 2023. Agregat LKPP hanya ada untuk 2025. |
-| Realisasi per paket, e-purchasing, dan penyedia 2024–2026 | Tersedia di data.inaproc.id, tetapi hanya lewat unduhan CSV manual; belum diimpor |
+| Realisasi per paket untuk semua instansi | Tersedia di data.inaproc.id, tetapi CSV hanya bisa diunduh manual per instansi per tahun. Yang dimuat hanya instansi yang sudah diunduh. |
+| Jumlah dan harga satuan barang per pesanan | Hanya ada di halaman detail pesanan e-Katalog 6.0 di INAPROC, satu halaman per pesanan, tanpa ekspor massal. Belum ada perbandingan harga satuan. |
 | Geometri batas wilayah | Peta harus memakai GeoJSON dari sumber berlisensi jelas; disediakan web |
 | Kode instansi untuk 19% tender OCDS (kebanyakan 2014–2016) | Tender tersebut tidak masuk profil instansi. Grafik instansi dimulai 2017. |

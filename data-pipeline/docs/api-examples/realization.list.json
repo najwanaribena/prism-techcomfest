@@ -1,0 +1,133 @@
+{
+  "data": [
+    {
+      "id": 5683,
+      "institution": {
+        "code": "D142",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "satker": {
+        "name": "DINAS PEKERJAAN UMUM DAN PENATAAN RUANG",
+        "code": "1.03.0.00.0.00.01.0000"
+      },
+      "kode_paket": "11976831",
+      "kode_rups": [
+        "60098930"
+      ],
+      "year": 2025,
+      "sumber_transaksi": "E-Katalog Versi 5.0",
+      "sumber_dana": "APBD",
+      "supplier_name": "CV.SAFRIDA",
+      "metode_pengadaan": "E-Purchasing",
+      "jenis_pengadaan": "Pengadaan Barang",
+      "nama": "Perkerasan Beton Semen",
+      "line": {
+        "no": 4,
+        "of": 12
+      },
+      "status_paket": "PROSES KONTRAK PPK",
+      "tahapan_pengadaan": "Kontrak",
+      "nilai_pagu": 0,
+      "total_nilai": 3290100000,
+      "nilai_pdn": 3290100000,
+      "nilai_umk": 3290100000,
+      "inaproc_url": null,
+      "provenance": {
+        "source_id": "inaproc",
+        "file_name": "data_dashboard_realisasi_table_20261218_040357_95062ae1.csv",
+        "downloaded_at": "2026-12-18T04:03:57.000Z",
+        "ingestion_run_id": 49
+      }
+    },
+    {
+      "id": 4172,
+      "institution": {
+        "code": "D142",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "satker": {
+        "name": "DINAS PEKERJAAN UMUM DAN PENATAAN RUANG",
+        "code": "1.03.0.00.0.00.01.0000"
+      },
+      "kode_paket": "11985786",
+      "kode_rups": [
+        "60095176"
+      ],
+      "year": 2025,
+      "sumber_transaksi": "E-Katalog Versi 5.0",
+      "sumber_dana": "APBD",
+      "supplier_name": "CV.PERDANA KARYA BANGKIT",
+      "metode_pengadaan": "E-Purchasing",
+      "jenis_pengadaan": "Pengadaan Barang",
+      "nama": "Perkerasan Beton Semen",
+      "line": {
+        "no": 2,
+        "of": 11
+      },
+      "status_paket": "PAKET SELESAI",
+      "tahapan_pengadaan": "Serah Terima",
+      "nilai_pagu": 0,
+      "total_nilai": 2847900000,
+      "nilai_pdn": 2847900000,
+      "nilai_umk": 2847900000,
+      "inaproc_url": null,
+      "provenance": {
+        "source_id": "inaproc",
+        "file_name": "data_dashboard_realisasi_table_20261218_040357_95062ae1.csv",
+        "downloaded_at": "2026-12-18T04:03:57.000Z",
+        "ingestion_run_id": 49
+      }
+    },
+    {
+      "id": 8485,
+      "institution": {
+        "code": "D142",
+        "name_in_source": "KAB. TEGAL"
+      },
+      "satker": {
+        "name": "DINAS PEKERJAAN UMUM DAN PENATAAN RUANG",
+        "code": "1.03.0.00.0.00.01.0000"
+      },
+      "kode_paket": "11979440",
+      "kode_rups": [
+        "60105918"
+      ],
+      "year": 2025,
+      "sumber_transaksi": "E-Katalog Versi 5.0",
+      "sumber_dana": "APBD",
+      "supplier_name": "DWIKARSA MANDIRI",
+      "metode_pengadaan": "E-Purchasing",
+      "jenis_pengadaan": "Pengadaan Barang",
+      "nama": "Perkerasan Beton Semen",
+      "line": {
+        "no": 18,
+        "of": 18
+      },
+      "status_paket": "PAKET SELESAI",
+      "tahapan_pengadaan": "Serah Terima",
+      "nilai_pagu": 0,
+      "total_nilai": 2795100000,
+      "nilai_pdn": 2795100000,
+      "nilai_umk": 2795100000,
+      "inaproc_url": null,
+      "provenance": {
+        "source_id": "inaproc",
+        "file_name": "data_dashboard_realisasi_table_20261218_040357_95062ae1.csv",
+        "downloaded_at": "2026-12-18T04:03:57.000Z",
+        "ingestion_run_id": 49
+      }
+    }
+  ],
+  "meta": {
+    "total": 356,
+    "limit": 3,
+    "offset": 0
+  },
+  "notes": [
+    "Source: Data INAPROC (LKPP), \"Realisasi\" table, exported with \"Download CSV\" per institution and year by the PRISM team. Only the institutions and years listed in /v1/realization/coverage are loaded; absence of a package elsewhere means \"not loaded\", not \"no spending\".",
+    "total_nilai is the value recorded for the package/order (for multi-line E-Katalog 5.0 orders: the value of one line). It is not a unit price; the export has no quantities.",
+    "nilai_pagu is the plan (pagu); it is often 0 on catalogue lines.",
+    "supplier_name is the name as written in the export. The export has no supplier id, so suppliers are grouped by exact name only.",
+    "inaproc_url links to the package page on data.inaproc.id (item details of E-Katalog 6.0 orders are shown there); it is null for transaction sources whose page format is not verified."
+  ]
+}

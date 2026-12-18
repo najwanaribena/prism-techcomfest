@@ -79,20 +79,29 @@ Endpoint: `/sirup/caripaketctr/search` (lihat `scripts/audit/sirup_search.py` da
 
 ### S3 — Data INAPROC (CSV manual)
 
-1. Anggota tim membuka https://data.inaproc.id/rup dan https://data.inaproc.id/realisasi di browser biasa.
-2. Pilih tahun dan filter, lalu klik **Download CSV**.
-3. Simpan di `data/raw/inaproc/{rup|realisasi}/{tahun}/` dengan nama yang menyebut filter, misalnya `realisasi_2025_jenis-kabupaten.csv`.
-4. Catat di `data/raw/inaproc/MANIFEST.md`: tanggal unduh, filter, dan "Data Tersinkron" yang tampil di halaman.
-5. Importer:
-   - Upsert berdasarkan `kode_paket` (Realisasi) dan `kode_rup` (RUP).
-   - Instansi dipetakan dari `nama_instansi` ke kode K/L/PD (aturan yang sama dengan S4 plus crosswalk).
-   - Kode satker diambil dari `nama_satker`.
-6. Frekuensi: **harian paling cepat**, karena sumber sinkron sekitar 02.42 WIB. Untuk lomba, cukup sekali sebelum demo.
+**Realisasi: sudah ada importer** (job `inaproc:realisasi`, 18 Des 2026).
 
-**Belum diketahui:**
-- Apakah CSV perlu login.
-- Apakah ada batas jumlah baris.
-- Perlu dicoba manual sekali. Kalau terbatas, unduh per filter yang lebih sempit (jenis instansi, provinsi).
+Cara mengunduh, oleh anggota tim di Chrome biasa:
+1. Buka https://data.inaproc.id/realisasi.
+2. Pilih **Tahun Anggaran**, **Jenis Instansi**, dan **Instansi**. Ketiganya wajib, karena Download CSV hanya bisa per instansi per tahun.
+3. Biarkan **Sumber Transaksi = Semua sumber**, dan jangan pasang filter lain seperti satker, sumber dana, atau metode. Isi file menggantikan seluruh data instansi, tahun, dan sumber transaksi yang sama, jadi file yang difilter lebih sempit akan menghapus baris yang tidak ikut terunduh.
+4. Klik **Download CSV**. File bernama `data_dashboard_realisasi_table_{YYYYMMDD_HHMMSS}_{id}.csv`. Waktu di nama file adalah UTC dan dipakai sebagai waktu unduh, jadi **jangan ganti nama filenya**.
+5. Taruh file di `data/raw/inbox/inaproc/realisasi/`. Di mini PC: `~/Documents/prism-techcomfest/data-pipeline/data/raw/inbox/inaproc/realisasi/`.
+6. Worker memeriksa folder itu tiap jam (menit ke-20). Untuk impor langsung: `docker compose exec worker node src/cli.ts run inaproc:realisasi`.
+
+Yang dilakukan importer:
+- Setiap file diimpor **sekali**, dikenali dari sha256-nya, dan tercatat di `inaproc_realisasi_files`.
+- Header harus persis sama dengan ekspor Realisasi. File lain ditolak, dilaporkan di `ingestion_runs.message`, dan dibiarkan di folder.
+- Isi file dikelompokkan per (instansi, tahun, sumber transaksi). Setiap kelompok **menggantikan** data kelompok yang sama, kecuali kalau yang tersimpan berasal dari unduhan yang lebih baru.
+- `nama_instansi` (mis. `KAB. TEGAL`, `KOTA BANDUNG`, `PROVINSI DI YOGYAKARTA`, `KEMENTERIAN KESEHATAN`) dicocokkan ke kode K/L/PD dengan aturan pasti: nama persis, aturan pemda (`KAB.` → Kabupaten), lalu perbandingan tanpa titik dan spasi. Pada 36 nama ekspor yang terekam di bukti audit, semuanya tersambung. Nama yang tidak tersambung tetap disimpan dengan kode `null` dan tercatat di `institution_aliases` (`source_id = 'inaproc'`).
+
+Validasi pada Kab. Tegal 2025:
+- 8.507 baris dan 4.078 pesanan/paket.
+- Total Rp536,0 M = **101,4%** dari realisasi LKPP untuk instansi yang sama (Rp528,4 M).
+
+**RUP INAPROC:** belum ada importer. Data RUP per paket diambil dari SiRUP (S2).
+
+**Rincian barang per pesanan e-Katalog 6.0** (produk, jumlah, harga satuan) **tidak ada di CSV**. Datanya hanya tampil di halaman detail tiap pesanan (lihat `data-source-audit.md` S3). API PRISM menautkan setiap pesanan ke halaman itu (`inaproc_url`). Untuk pesanan **e-Katalog 5.0**, CSV-nya sudah berisi satu baris per barang (nama barang + nilai baris), tanpa jumlah dan harga satuan.
 
 **Yang tidak dilakukan:** crawler otomatis (headless atau headful) yang menyedot `/dashboard-api`. Endpoint ini sengaja menolak klien non-browser, dan volumenya sekitar 5 juta baris per tahun. Kalau butuh otomatisasi, ajukan permohonan resmi lewat https://data.lkpp.go.id/request-data.
 
@@ -150,7 +159,7 @@ Konsekuensinya untuk hosting:
 | `aggregates:refresh` | Setelah setiap impor + harian | Refresh materialized view untuk dashboard | Hanya di DB |
 | `sirup:reconcile` | Mingguan | Refresh instansi yang dipantau | Puluhan–ratusan request, dengan jeda |
 | `ocds:check` | Bulanan | Bandingkan sha256 file tahunan | Unduh sekitar 200 MB |
-| `inaproc:import` | Manual (harian kalau perlu) | Impor CSV yang diunduh tim | Hanya di DB |
+| `inaproc:realisasi` | Tiap jam (menit ke-20), hanya file baru | Impor CSV Realisasi yang diunduh tim ke folder inbox | Hanya baca folder lokal |
 
 Setiap job harus:
 - Idempotent (upsert berdasarkan ID sumber).

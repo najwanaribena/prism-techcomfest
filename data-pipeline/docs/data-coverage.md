@@ -71,7 +71,19 @@ Angka di bawah dihitung dari database setelah impor pada 17 Desember 2026. Ulang
 - 21 kode K/L/PD di SiRUP belum ada di daftar LKPP. Semuanya K/L baru hasil restrukturisasi kabinet, misalnya K58 Kemendikdasmen, K74 Kemenhut, dan L112 Badan Gizi Nasional. Kode-kode itu ditambahkan ke master dengan sumber `sirup`.
 - Kolom `lokasi`: paket dengan lebih dari satu lokasi (dipisah `|`) tidak dipecah ke provinsi/kab-kota.
 
+## Data INAPROC Realisasi (sumber S3)
+
+- Diimpor dari CSV yang diunduh manual **per instansi per tahun**. Cakupan terkini ada di `GET /v1/realization/coverage` dan di `/v1/overview` (`realization_packages`). Instansi yang belum diunduh berarti **belum dimuat**, bukan tidak ada belanja.
+- Pada 18 Des 2026 baru Kab. Tegal 2025 yang dimuat: 8.507 baris, 4.078 paket/pesanan, Rp536,0 M. Angka ini 101,4% dari angka realisasi LKPP untuk instansi dan tahun yang sama.
+  - Per sumber transaksi: E-Katalog 5.0 Rp218,4 M (744 pesanan, 5.173 baris barang), Non Tender Rp158,7 M, E-Katalog 6.0 Rp147,5 M (901 pesanan), Pencatatan Non Tender Rp8,1 M, Swakelola Rp2,4 M, Tender Rp1,0 M.
+- **E-Katalog 5.0:** satu pesanan bisa terdiri dari banyak baris, satu per barang. `nama_paket` berisi nama barang dan `total_nilai` berisi nilai baris. Tidak ada jumlah dan harga satuan, jadi **jangan menampilkan nilai baris sebagai harga satuan**.
+- **E-Katalog 6.0:** satu baris per pesanan. Rincian barang (produk, jumlah, harga satuan) hanya ada di halaman detail INAPROC; API memberi tautannya (`inaproc_url`).
+- **Penyedia:** CSV hanya berisi nama, tanpa ID. Pengelompokan penyedia hanya berdasarkan nama yang persis sama, jadi ejaan berbeda dihitung sebagai penyedia berbeda. 2% baris tidak punya nama penyedia (swakelola dan pencatatan).
+- **Status** ditulis berbeda per sistem, mis. `COMPLETED`/`ON PROCESS`/`PAYMENT OUTSIDE SYSTEM` di e-Katalog 6.0 dan `KONTRAK SELESAI`/`PAKET SELESAI` di sistem lain. Nilai mentahnya ditampilkan apa adanya.
+- `nilai_pagu` sering 0 pada baris katalog. `informasi_tahun_jamak` hanya terisi 29%.
+
 ## Belum diimpor
 
-- CSV RUP/Realisasi INAPROC (S3).
+- CSV RUP INAPROC (S3). RUP per paket diambil dari SiRUP.
+- Rincian barang per pesanan e-Katalog 6.0: hanya di halaman detail INAPROC, tidak ada ekspor massal.
 - e-Katalog (S5, menunggu S&K).

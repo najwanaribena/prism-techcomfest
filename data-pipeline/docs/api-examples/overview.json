@@ -98,6 +98,17 @@
       "pdn_share": 0.8848548105058707,
       "fetched_at": "2026-12-17T12:25:19.412Z"
     },
+    "realization_packages": {
+      "source_id": "inaproc",
+      "institutions": 1,
+      "years": [
+        2025
+      ],
+      "orders": 4078,
+      "lines": 8507,
+      "total_nilai": 536034443747.56,
+      "last_download_at": "2026-12-18T04:03:57.000Z"
+    },
     "institutions": {
       "total": 684,
       "by_kind": [
@@ -129,6 +140,12 @@
     },
     "sources": [
       {
+        "id": "inaproc",
+        "name": "Data INAPROC (RUP & Realisasi)",
+        "license": null,
+        "last_success_at": "2026-12-18T04:07:22.431Z"
+      },
+      {
         "id": "lkpp_portal",
         "name": "Portal Satu Data LKPP",
         "license": "Syarat & Ketentuan Portal Satu Data LKPP (data terbuka boleh diunduh dan diolah; atribusi dianjurkan)",
@@ -148,11 +165,12 @@
       }
     ]
   },
-  "generated_at": "2026-12-17T15:25:26.483Z",
+  "generated_at": "2026-12-18T04:12:02.817Z",
   "notes": [
     "Each block comes from a different source and period. Do not add or compare their rupiah values with each other.",
     "Tenders (OCDS, ICW / opentender.net, ODbL 1.0): award_value is the selection result, not a contract or payment amount. Per-package data effectively ends in 2023.",
     "Plans (SiRUP): only the packages collected so far, see coverage; pagu is a plan, not spending.",
-    "Realization (LKPP Satu Data): yearly totals per K/L/PD as published by LKPP; the national figure is the sum over all K/L/PD in the dataset."
+    "Realization (LKPP Satu Data): yearly totals per K/L/PD as published by LKPP; the national figure is the sum over all K/L/PD in the dataset.",
+    "Realization packages (Data INAPROC): package/order rows of the institutions and years whose export was downloaded so far (see /v1/realization/coverage); not national."
   ]
 }

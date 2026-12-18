@@ -1,5 +1,6 @@
 // Registry of pipeline jobs, shared by the CLI (manual runs) and the worker (scheduled runs).
 import type { Sql } from './db/client.ts';
+import { importInaprocRealisasi } from './pipelines/inaproc/realisasi.ts';
 import { importLkppAggregates } from './pipelines/lkpp/aggregates.ts';
 import { importInstitutions } from './pipelines/lkpp/institutions.ts';
 import { applyManualAliases } from './pipelines/lkpp/manual-aliases.ts';
@@ -40,6 +41,11 @@ export const jobs: Record<string, Job> = {
     description: 'New SiRUP RUP packages, newest first, until already-stored ones (args: budget years; default current + next)',
     schedule: '7 * * * *', // hourly at :07 WIB
     run: importSirupPackages,
+  },
+  'inaproc:realisasi': {
+    description: 'INAPROC Realisasi CSVs downloaded by hand into RAW_DATA_DIR/inbox/inaproc/realisasi/ (new files only)',
+    schedule: '20 * * * *', // hourly at :20 WIB; only reads the local inbox folder
+    run: importInaprocRealisasi,
   },
   'ocds:refresh-summaries': {
     description: 'Rebuild OCDS materialized views (runs automatically after ocds:import)',

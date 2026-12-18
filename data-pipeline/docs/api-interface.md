@@ -1,6 +1,6 @@
 # PRISM Data API: gambaran untuk tim web
 
-> **Draf v0.5, 17 Desember 2026.** Pegangan untuk tim web (dan coding agent-nya): data apa yang ada, bentuknya, fitur apa yang bisa dibangun di atasnya, dan aturan tampilannya. Bentuknya belum dikunci. Kalau UI butuh field atau endpoint lain, catat dan kabari tim data.
+> **Draf v0.6, 18 Desember 2026.** Pegangan untuk tim web (dan coding agent-nya): data apa yang ada, bentuknya, fitur apa yang bisa dibangun di atasnya, dan aturan tampilannya. Bentuknya belum dikunci. Kalau UI butuh field atau endpoint lain, catat dan kabari tim data.
 >
 > - Spec yang selalu sesuai kode: `GET /openapi.json` (snapshot: [`api-examples/openapi.json`](api-examples/openapi.json)).
 > - Contoh respons **asli** per endpoint ada di [`api-examples/`](api-examples/) dan siap dipakai sebagai fixture.
@@ -112,7 +112,7 @@ Institution (S4)     Tender.buyer.id (S1)     RupPackage.institution.code (S2)
 | 2017–2019 | Ada | n/a | n/a |
 | 2020–2023 | Ada (kategori 2020 tidak bisa diandalkan) | Ada (OCDS plan) | n/a |
 | 2024 | Hampir kosong | n/a | n/a |
-| 2025 | n/a | n/a | **Ada** (LKPP) |
+| 2025 | n/a | n/a | **Ada** (LKPP, per instansi); **per paket** untuk instansi yang CSV INAPROC-nya sudah diunduh |
 | 2026–2027 | n/a | **Ada, live** (SiRUP, parsial) | n/a |
 
 ## 3. Katalog fitur: apa yang bisa dibangun
@@ -144,7 +144,9 @@ Status: **Siap** = endpoint sudah ada · **Sebagian** = bisa, dengan batasan · 
 | 16 | Ringkasan RUP per instansi (pagu per jenis/metode) | `/institutions/{code}/rup-summary` | Siap | Cakupan parsial, tampilkan `coverage` |
 | 17 | Opsi dropdown filter (tahun, jenis pengadaan, metode, sumber dana, provinsi, kab/kota) | `/rup/facets` | Siap | Bisa per tahun/instansi; `?provinsi=` mengisi kab/kota |
 | 18 | **Peta per provinsi** (realisasi Pemprov, porsi PDN, paket RUP per lokasi) | `/regions/provinces` | Sebagian | 38 provinsi. Geometri batas wilayah disediakan web (cek lisensinya). Lihat §8.4 |
-| 19 | Realisasi per paket, e-purchasing, penyedia 2024–2025 | n/a | Belum bisa | Menunggu CSV INAPROC |
+| 19 | **Realisasi per paket/pesanan** (e-Katalog, non tender, pencatatan, swakelola), penyedia, status, PDN | `/institutions/{code}/realization`, `/realization`, `/realization/coverage` | Sebagian | Hanya instansi/tahun yang CSV-nya sudah diunduh tim (cek `coverage`). Lihat §8.5 |
+| 19b | **Cari barang yang dibeli** (nama barang di pesanan e-Katalog 5.0, nama paket lainnya) | `/realization?q=`, `/search` | Sebagian | Nilai baris, **bukan harga satuan** |
+| 19c | Rincian barang pesanan e-Katalog 6.0 (produk, jumlah, harga satuan) | tautan `inaproc_url` | Tautan saja | Data hanya di halaman detail INAPROC |
 | 20 | Perbandingan harga (e-Katalog / harga pasar) | n/a | Belum bisa | Tidak ada harga satuan, jumlah, dan spesifikasi yang sepadan di data publik yang kita punya |
 | 21 | Ekspor CSV | n/a | Direncanakan | |
 
@@ -499,6 +501,10 @@ interface Overview {
       pdn_realization_value: number | null; pdn_share: number | null;
       fetched_at: string | null;
     } | null;
+    realization_packages: {          // Data INAPROC, hanya instansi/tahun yang CSV-nya sudah diunduh
+      source_id: 'inaproc'; institutions: number; years: number[];
+      orders: number; lines: number; total_nilai: number | null; last_download_at: string | null;
+    };
     institutions: { total: number; by_kind: { kind: string | null; count: number }[] };
     sources: { id: string; name: string; license: string | null; last_success_at: string | null }[];
   };
@@ -578,6 +584,9 @@ interface SearchResponse {
                            institution: { code: string | null; name: string | null }; award_value: number | null }>;
     rup: SearchGroup<{ kode_rup: string; nama_paket: string | null; tahun_anggaran: number; pagu: number | null;
                        institution: { code: string | null; name: string | null } }>;
+    realization: SearchGroup<{ id: number; kode_paket: string; nama: string; year: number; sumber_transaksi: string;
+                               supplier_name: string | null; total_nilai: number | null;
+                               institution: { code: string | null; name: string | null } }>;
   };
   q: string;
 }
@@ -604,6 +613,80 @@ interface Provinces { data: ProvinceRow[]; lkpp: { year: number | null; fetched_
 - 38 provinsi, semuanya punya data Pemprov dan paket RUP.
 - Data batas wilayah (GeoJSON) **tidak** disediakan API. Web harus memakai sumber yang lisensinya jelas, cantumkan atribusinya, lalu cocokkan namanya dengan `province_key`. Cara yang mudah: terapkan aturan yang sama pada nama provinsi di GeoJSON (huruf kecil, hapus awalan "Provinsi", ganti "Kep." jadi "Kepulauan", buang titik dan spasi).
 - Judul legenda harus jelas, misalnya "Realisasi ÷ RUP **Pemerintah Provinsi** 2025", bukan "realisasi provinsi". Kabupaten/kota di dalam provinsi itu tidak ikut dihitung.
+
+### 8.5 Realisasi per paket/pesanan (Data INAPROC)
+
+Datanya berasal dari tabel "Realisasi" di data.inaproc.id, yang **diunduh tim per instansi per tahun**. Jadi cakupannya hanya instansi yang sudah diunduh, dan selalu tampilkan cakupan itu (`/realization/coverage`, atau `coverage` di ringkasan instansi).
+
+```ts
+interface RealizationLine {
+  id: number;
+  institution: { code: string | null; name_in_source: string };  // "KAB. TEGAL" → D142
+  satker: { name: string; code: string | null };
+  kode_paket: string;               // ID paket/pesanan di INAPROC
+  kode_rups: string[];              // penghubung ke /rup/{kode_rup}
+  year: number;
+  sumber_transaksi: string;         // "E-Katalog Versi 5.0" | "E-Katalog Versi 6.0" | "Non Tender" | "Tender" | "Pencatatan Non Tender" | "Pencatatan Swakelola" | ...
+  sumber_dana: string | null;
+  supplier_name: string | null;     // nama saja, tanpa ID penyedia
+  metode_pengadaan: string | null;
+  jenis_pengadaan: string | null;
+  nama: string;                     // nama paket, ATAU nama barang untuk baris pesanan e-Katalog 5.0
+  line: { no: number; of: number }; // "baris 2 dari 12" pada pesanan multi-barang; 1 dari 1 = paket biasa
+  status_paket: string | null;      // teks mentah dari sistem asal
+  tahapan_pengadaan: string | null;
+  nilai_pagu: number | null;        // rencana; sering 0 pada baris katalog
+  total_nilai: number | null;       // nilai tercatat paket/baris, BUKAN harga satuan
+  nilai_pdn: number | null;
+  nilai_umk: number | null;
+  inaproc_url: string | null;       // halaman paket di data.inaproc.id (rincian barang e-Katalog 6.0 ada di sana)
+  provenance: { source_id: 'inaproc'; file_name: string; downloaded_at: string | null; ingestion_run_id: number };
+}
+
+// GET /realization?institution=D142&year=2025&sumber_transaksi=&q=beton&supplier=&status=&kode_paket=&kode_rup=&min_nilai=&max_nilai=&order=nilai_desc|nilai_asc&limit=&offset=
+type RealizationList = Page<RealizationLine> & { notes: string[] };
+
+interface RealizationGroup { value: string | null; orders: number; lines: number; total_nilai: number | null }
+// GET /institutions/{code}/realization?year=   (year default: tahun terbaru yang dimuat)
+interface InstitutionRealization {
+  data: {
+    institution: { code: string; name: string };
+    loaded: boolean;                 // false → tampilkan "Data realisasi per paket belum dimuat untuk instansi ini"
+    year: number | null; available_years: number[];
+    orders: number; lines: number;
+    total_nilai: number | null; nilai_pdn: number | null; pdn_share: number | null; nilai_umk: number | null;
+    by_sumber_transaksi: RealizationGroup[];
+    by_status: RealizationGroup[];
+    by_jenis_pengadaan: RealizationGroup[];
+    top_suppliers: { name: string; orders: number; total_nilai: number | null; share: number | null }[];
+    lkpp_comparison: { year: number; lkpp_realization_value: number | null; loaded_share: number | null } | null;
+  };
+  coverage: RealizationCoverageRow[];
+  notes: string[];
+}
+
+// GET /realization/coverage
+interface RealizationCoverageRow {
+  institution: { code: string | null; name: string | null; name_in_source: string };
+  year: number; sumber_transaksi: string; rows: number; total_nilai: number | null; downloaded_at: string | null;
+}
+```
+
+**Ide tampilan:**
+- **Tab "Realisasi" di profil instansi:**
+  - komposisi per sumber transaksi (donut atau bar);
+  - status paket;
+  - penyedia teratas, diberi catatan "dikelompokkan berdasarkan nama";
+  - tabel paket dengan filter;
+  - kartu "cocok X% dengan angka realisasi LKPP" dari `lkpp_comparison`, sebagai bukti datanya utuh.
+- **Pencarian barang:** `/realization?q=` atau grup `realization` di `/search`.
+- **Pesanan multi-barang e-Katalog 5.0:** ambil semua barisnya dengan `kode_paket=`, lalu tampilkan sebagai daftar barang.
+- **Tombol "Lihat rincian di INAPROC"** kalau `inaproc_url` ada.
+
+**Aturan tampilan:**
+- `total_nilai` ditulis "nilai tercatat". Jangan menyebutnya harga satuan atau nilai kontrak.
+- Selalu tampilkan sumber ("Data INAPROC, diunduh {downloaded_at}") dan cakupannya.
+- Jangan menjumlahkan angka ini dengan nilai award OCDS atau pagu SiRUP.
 
 ## 9. Performa & tips implementasi
 
@@ -667,6 +750,10 @@ Respons asli dari API lokal, 17 Desember 2026. Data OCDS di dalamnya berlisensi 
 | `indicators.definitions.json` | `/indicators/definitions` |
 | `search.json` | `/search?q=tegal&limit=3` |
 | `regions.provinces.json` | `/regions/provinces` |
+| `realization.list.json` | `/realization?institution=D142&q=beton&limit=3` |
+| `realization.order-lines.json` | `/realization?kode_paket=12058691&limit=5` (pesanan e-Katalog 5.0 multi-barang) |
+| `institutions.realization.json` | `/institutions/D142/realization` |
+| `realization.coverage.json` | `/realization/coverage` |
 | `institutions.rup-summary.json` | `/institutions/K73/rup-summary?year=2027` |
 | `error.invalid-request.json`, `error.not-found.json`, `error.unauthorized.json` | `/rup/abc`, `/institutions/D99999`, request tanpa `X-API-Key` |
 | `meta.sources.json`, `meta.ingestion-runs.json` | `/meta/sources`, `/meta/ingestion-runs?limit=3` |
