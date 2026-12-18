@@ -45,6 +45,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { ChartLegend, ChartTooltip, GRID_STROKE, SERIES, ShareBars, axisProps } from '../components/charts';
+import { InstitutionLogo } from '../components/InstitutionLogo';
 import { InstitutionRealizationSection } from '../components/InstitutionRealizationSection';
 
 export function InstitutionsPage({ code, initialQuery }: { code: string | null; initialQuery: string }) {
@@ -128,9 +129,12 @@ function InstitutionListView({ initialQuery }: { initialQuery: string }) {
                     onClick={() => navigateTo('instansi', inst.code)}
                     className="group flex w-full items-center justify-between gap-4 px-5 py-3 text-left transition-colors hover:bg-muted/50"
                   >
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{inst.name}</div>
-                      <div className="text-xs text-muted-foreground">{formatInstitutionKind(inst.kind)}</div>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <InstitutionLogo code={inst.code} name={inst.name} size="md" />
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">{inst.name}</div>
+                        <div className="text-xs text-muted-foreground">{formatInstitutionKind(inst.kind)}</div>
+                      </div>
                     </div>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground/60 group-hover:text-foreground" aria-hidden="true" />
                   </button>
@@ -192,7 +196,12 @@ function InstitutionDetailView({ code }: { code: string }) {
       <PageHeader
         back={{ label: 'Daftar instansi', onClick: () => navigateTo('instansi') }}
         eyebrow={<Tag>{formatInstitutionKind(inst.kind)}</Tag>}
-        title={inst.name}
+        title={
+          <span className="inline-flex items-center gap-3">
+            <InstitutionLogo code={inst.code} name={inst.name} size="lg" />
+            <span>{inst.name}</span>
+          </span>
+        }
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigateTo('rup', null, { institution: inst.code })}>

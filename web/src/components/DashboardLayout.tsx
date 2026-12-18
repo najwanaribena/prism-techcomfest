@@ -22,6 +22,7 @@ import { goToAuth, navigateTo, type SectionName } from '../services/router';
 import type { Institution } from '../types/api';
 import { formatInstitutionKind } from '../services/formatters';
 import { cn } from '@/lib/utils';
+import { InstitutionLogo } from './InstitutionLogo';
 import { Brand, Button } from './ui';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
 import {
@@ -218,10 +219,13 @@ export function QuickSearch({ size = 'default' }: { size?: 'default' | 'lg' }) {
                   <button
                     type="button"
                     onClick={() => go(() => navigateTo('instansi', inst.code))}
-                    className="flex w-full flex-col px-3.5 py-2 text-left hover:bg-accent"
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-accent"
                   >
-                    <span className="truncate text-sm">{inst.name}</span>
-                    <span className="text-xs text-muted-foreground">{formatInstitutionKind(inst.kind)}</span>
+                    <InstitutionLogo code={inst.code} name={inst.name} size="sm" />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm">{inst.name}</span>
+                      <span className="text-xs text-muted-foreground">{formatInstitutionKind(inst.kind)}</span>
+                    </span>
                   </button>
                 </li>
               ))}

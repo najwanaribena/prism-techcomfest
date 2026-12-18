@@ -6,6 +6,7 @@ import { getInstitutionDetail, getInstitutions } from '../services/apiClient';
 import { useDebouncedValue } from '../hooks/useApi';
 import { formatInstitutionKind } from '../services/formatters';
 import type { Institution } from '../types/api';
+import { InstitutionLogo } from './InstitutionLogo';
 
 interface InstitutionFilterInputProps {
   value: string;
@@ -150,13 +151,16 @@ export function InstitutionFilterInput({
                   <button
                     type="button"
                     onClick={() => handleSelect(inst)}
-                    className="flex w-full flex-col px-3 py-2 text-left hover:bg-accent transition-colors"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-accent transition-colors"
                   >
-                    <span className="truncate text-xs font-medium text-foreground">
-                      {inst.name}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {formatInstitutionKind(inst.kind)}
+                    <InstitutionLogo code={inst.code} name={inst.name} size="xs" />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-xs font-medium text-foreground">
+                        {inst.name}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {formatInstitutionKind(inst.kind)}
+                      </span>
                     </span>
                   </button>
                 </li>

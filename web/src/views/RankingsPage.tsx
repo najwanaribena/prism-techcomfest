@@ -4,6 +4,7 @@ import { useApiQuery } from '../hooks/useApi';
 import { formatCompactRupiah, formatDateWib, formatInstitutionKind, formatNumber, formatRatioPercent } from '../services/formatters';
 import { navigateTo } from '../services/router';
 import { INSTITUTION_KIND_OPTIONS, type InstitutionKind, type RankingMetric } from '../types/api';
+import { InstitutionLogo } from '../components/InstitutionLogo';
 import { AboutData, Button, EmptyState, ErrorPanel, PageHeader, PaginationBar, SkeletonRows } from '../components/ui';
 import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
@@ -133,8 +134,13 @@ export function RankingsPage({ params }: { params: URLSearchParams }) {
                     <TableRow key={r.code} className="cursor-pointer" onClick={() => navigateTo('instansi', r.code)}>
                       <TableCell className="pl-5 text-right text-muted-foreground tabular-nums">{r.rank ?? '-'}</TableCell>
                       <TableCell className="max-w-0 whitespace-normal">
-                        <div className="line-clamp-1 font-medium">{r.name}</div>
-                        <div className="text-xs text-muted-foreground">{formatInstitutionKind(r.kind)}</div>
+                        <div className="flex items-center gap-2.5">
+                          <InstitutionLogo code={r.code} name={r.name} size="sm" />
+                          <div className="min-w-0">
+                            <div className="line-clamp-1 font-medium">{r.name}</div>
+                            <div className="text-xs text-muted-foreground">{formatInstitutionKind(r.kind)}</div>
+                          </div>
+                        </div>
                       </TableCell>
                       <TableCell className="hidden w-28 text-right text-muted-foreground tabular-nums md:table-cell">
                         {formatCompactRupiah(r.rup_value)}
