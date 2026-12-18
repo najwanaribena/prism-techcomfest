@@ -21,6 +21,7 @@ export type HarvestState =
   | { kind: 'starting' }
   | { kind: 'waiting'; request: HarvestRequest }
   | { kind: 'done' }
+  | { kind: 'too_large'; rows: number; year: number | null }
   | { kind: 'failed'; message: string }
   /** The source has nothing to fetch for this target (e.g. no detail view for this source type). */
   | { kind: 'unavailable' };
@@ -56,11 +57,17 @@ export function useHarvestRequest(
       }
       if (request.status === 'failed') {
         const tooLarge = /table too large: (\d+) rows/.exec(request.message ?? '');
+        if (tooLarge) {
+          setState({
+            kind: 'too_large',
+            rows: Number(tooLarge[1]),
+            year: request.year ?? null,
+          });
+          return true;
+        }
         setState({
           kind: 'failed',
-          message: tooLarge
-            ? `Tabel realisasi instansi ini terlalu besar untuk diambil langsung dari halaman ini (${formatNumber(Number(tooLarge[1]))} baris). Data ini perlu dimuat oleh tim PRISM.`
-            : 'Pengambilan data dari INAPROC belum berhasil. Coba lagi beberapa saat lagi.',
+          message: 'Pengambilan data dari INAPROC belum berhasil. Coba lagi beberapa saat lagi.',
         });
         return true;
       }
@@ -126,7 +133,9 @@ export function HarvestStatusPanel({
   /** scope = a whole institution table; detail = one package's detail page. */
   kind?: 'scope' | 'detail';
 }) {
-  if (state.kind === 'idle' || state.kind === 'done' || state.kind === 'unavailable') return null;
+  if (state.kind === 'idle' || state.kind === 'done' || state.kind === 'unavailable' || state.kind === 'too_large') {
+    return null;
+  }
 
   if (state.kind === 'failed') {
     return (

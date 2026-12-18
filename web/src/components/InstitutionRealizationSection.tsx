@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import {
   getHarvestRequestRows,
   getInstitutionRealization,
   getRealizationList,
+  getRealizationLiveList,
+  getRealizationLiveSummary,
   invalidateApiCache,
 } from '../services/apiClient';
 import { useApiQuery } from '../hooks/useApi';
@@ -70,6 +72,9 @@ export function InstitutionRealizationSection({ code }: { code: string }) {
 
   const d = query.data!.data;
   if (!d.loaded) {
+    if (harvest.state.kind === 'too_large') {
+      return <LiveInstitutionRealization code={code} initialYear={year ? Number(year) : harvest.state.year} />;
+    }
     if (harvest.state.kind === 'failed') return <HarvestStatusPanel state={harvest.state} onRetry={harvest.retry} kind="scope" />;
     if (harvest.state.kind === 'done') {
       return (
@@ -210,6 +215,184 @@ export function InstitutionRealizationSection({ code }: { code: string }) {
           {cmp && ` Angka resmi LKPP ${cmp.year}: ${formatCompactRupiah(cmp.lkpp_realization_value)}; persentasenya menunjukkan kelengkapan data.`}
         </p>
         {d.pdn_share !== null && <p>Porsi produk dalam negeri di data ini: {formatRatioPercent(d.pdn_share)}.</p>}
+      </AboutData>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------------------------------- */
+/* Live fallback for very large institutions (too many rows to pre-harvest on demand)          */
+/* ------------------------------------------------------------------------------------------- */
+
+function currentJakartaYear(): number {
+  try {
+    const y = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric' }).format(new Date()));
+    if (Number.isInteger(y) && y >= 2022) return y;
+  } catch {
+    // ignore
+  }
+  return new Date().getFullYear();
+}
+
+function LiveInstitutionRealization({ code, initialYear }: { code: string; initialYear: number | null }) {
+  const curYear = currentJakartaYear();
+  const [year, setYear] = useState<string>(String(initialYear ?? curYear));
+  const [limit, setLimit] = useState(20);
+  const [cursorStack, setCursorStack] = useState<Array<string | null>>([null]);
+
+  const page = cursorStack.length;
+  const cursor = cursorStack[cursorStack.length - 1] ?? null;
+  const resetPaging = () => setCursorStack([null]);
+
+  const years = Array.from({ length: curYear - 2022 + 2 }, (_, i) => curYear + 1 - i);
+
+  const summaryQuery = useApiQuery(
+    () => getRealizationLiveSummary({ institution: code, year }),
+    [code, year]
+  );
+  const listQuery = useApiQuery(
+    () =>
+      getRealizationLiveList({
+        institution: code,
+        year,
+        sort_by: 'total_nilai',
+        sort_dir: 'desc',
+        limit,
+        page,
+        cursor,
+      }),
+    [code, year, limit, page, cursor]
+  );
+
+  const summary = summaryQuery.data?.data;
+  const rows = listQuery.data?.data ?? [];
+  const meta = listQuery.data?.meta;
+  const totalRows = meta?.total ?? summary?.jumlah_paket ?? 0;
+  const startRow = totalRows === 0 ? 0 : (page - 1) * limit + 1;
+  const endRow = totalRows === 0 ? 0 : Math.min(startRow + rows.length - 1, totalRows);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {summaryQuery.loading && !summary ? (
+          <SummarySkeleton />
+        ) : (
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+            <div>
+              <span className="text-2xl font-semibold text-primary tabular-nums">
+                {formatCompactRupiah(summary?.total_nilai ?? null)}
+              </span>
+              <span className="ml-2 text-sm text-muted-foreground">
+                tercatat dari {formatNumber(summary?.jumlah_paket ?? meta?.total)} paket · {year}
+              </span>
+            </div>
+          </div>
+        )}
+        <div className="flex items-center gap-2">
+          <Select
+            value={year}
+            onValueChange={(v) => {
+              setYear(v);
+              resetPaging();
+            }}
+          >
+            <SelectTrigger size="sm" className="w-24 bg-background text-xs" aria-label="Tahun">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {years.map((y) => (
+                <SelectItem key={y} value={String(y)}>
+                  {y}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button size="sm" onClick={() => navigateTo('realisasi', null, { institution: code, year })}>
+            Semua paket
+            <ArrowRight />
+          </Button>
+        </div>
+      </div>
+
+      <Section
+        title="Daftar paket"
+        description={totalRows > 0 ? `${formatNumber(totalRows)} baris, nilai terbesar dulu` : undefined}
+      >
+        {listQuery.loading ? (
+          <SkeletonRows rows={6} />
+        ) : listQuery.error ? (
+          <div className="px-5 pb-5">
+            <ErrorPanel error={listQuery.error} onRetry={listQuery.reload} />
+          </div>
+        ) : rows.length === 0 ? (
+          <EmptyState title={`Tidak ada paket di INAPROC untuk tahun ${year}`} />
+        ) : (
+          <>
+            <PackageRows
+              rows={rows.map((r) => ({
+                key: r.id,
+                nama: r.nama,
+                sub: [r.supplier_name ?? 'Penyedia tidak tercatat', r.satker.name].filter(Boolean).join(' · '),
+                sumber: r.sumber_transaksi,
+                nilai: r.total_nilai,
+                onClick: () =>
+                  navigateTo('realisasi', r.kode_paket, { year: r.year, sumber: r.sumber_transaksi }),
+              }))}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-xs text-muted-foreground">
+              <div className="tabular-nums">
+                {formatNumber(startRow)}–{formatNumber(endRow)} dari {formatNumber(totalRows)}
+              </div>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={String(limit)}
+                  onValueChange={(v) => {
+                    setLimit(Number(v));
+                    resetPaging();
+                  }}
+                >
+                  <SelectTrigger size="sm" className="w-24 bg-background text-xs" aria-label="Baris per halaman">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="20">20 / hal</SelectItem>
+                    <SelectItem value="50">50 / hal</SelectItem>
+                    <SelectItem value="100">100 / hal</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setCursorStack((s) => (s.length > 1 ? s.slice(0, -1) : s))}
+                >
+                  <ChevronLeft />
+                  Sebelumnya
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!meta?.has_more || !meta?.next_cursor}
+                  onClick={() => {
+                    if (meta?.has_more && meta.next_cursor) {
+                      setCursorStack((s) => [...s, meta.next_cursor]);
+                    }
+                  }}
+                >
+                  Berikutnya
+                  <ChevronRight />
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </Section>
+
+      <AboutData notes={listQuery.data?.notes ?? summaryQuery.data?.notes}>
+        <p>
+          Sumber: data.inaproc.id (diambil langsung karena jumlah baris instansi ini besar). Nilai tercatat bukan nilai
+          kontrak.
+        </p>
       </AboutData>
     </div>
   );
