@@ -145,7 +145,7 @@ function featureToProjected(feature: GeoFeature): ProjectedProvince | null {
 
 /** Five sequential blue steps (light = low, dark = high) and the no-data grey. */
 const BINS = ['#cce3fd', '#9dc8f7', '#6aabf1', '#2370cd', '#0e3d7e'] as const;
-const NO_DATA = '#e4e4e7';
+const NO_DATA = 'var(--muted)';
 
 interface Legend {
   title: string;
@@ -334,7 +334,7 @@ export function MapPage() {
                       key={feat.key}
                       d={feat.path}
                       fill={colorOf(valueOf(row))}
-                      stroke={active ? '#18181b' : '#ffffff'}
+                      stroke={active ? 'var(--foreground)' : 'var(--card)'}
                       strokeWidth={active ? 1.6 : 0.7}
                       strokeLinejoin="round"
                       className="cursor-pointer transition-[fill] duration-300"

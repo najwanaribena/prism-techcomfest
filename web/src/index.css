@@ -1,7 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* shadcn/ui tokens (light only). Primary is the brand blue; everything else is neutral. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* shadcn/ui tokens. Primary is the brand blue; everything else is neutral. */
 :root {
   --radius: 0.625rem;
   --background: #ffffff;
@@ -37,6 +39,42 @@
   --seq-500: #2370cd;
   --seq-600: #1757ac;
   --seq-700: #0e3d7e;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #111114;
+  --card-foreground: #fafafa;
+  --popover: #111114;
+  --popover-foreground: #fafafa;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #1e1e23;
+  --secondary-foreground: #fafafa;
+  --muted: #1e1e23;
+  --muted-foreground: #a1a1aa;
+  --accent: #1e1e23;
+  --accent-foreground: #fafafa;
+  --destructive: #ef4444;
+  --border: #27272a;
+  --input: #27272a;
+  --ring: #3b82f6;
+  --page: #0c0c0f;
+
+  --chart-1: #4d97f0;
+  --chart-2: #fb8c52;
+  --chart-3: #2dd4bf;
+  --chart-4: #fbbf24;
+  --chart-5: #8b72f0;
+  --seq-100: #172554;
+  --seq-200: #1e3a8a;
+  --seq-300: #1d4ed8;
+  --seq-400: #2563eb;
+  --seq-500: #3b82f6;
+  --seq-600: #60a5fa;
+  --seq-700: #93c5fd;
 }
 
 @theme inline {

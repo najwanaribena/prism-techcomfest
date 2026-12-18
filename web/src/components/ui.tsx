@@ -287,7 +287,7 @@ export function RupCoverageStrip({ coverage }: { coverage: RupCoverage[] }) {
 export function FixturePartialBanner({ sampleHint }: { sampleHint?: ReactNode }) {
   if (API_MODE === 'live') return null;
   return (
-    <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+    <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
       <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div>Rincian penuh untuk ID ini belum tersedia di data lokal. {sampleHint}</div>
     </div>
@@ -380,11 +380,11 @@ export function Tag({
 }) {
   const styles: Record<typeof tone, string> = {
     slate: 'bg-muted text-foreground/80',
-    blue: 'bg-blue-50 text-blue-700',
-    emerald: 'bg-emerald-50 text-emerald-700',
-    amber: 'bg-amber-50 text-amber-800',
-    red: 'bg-red-50 text-red-700',
-    sky: 'bg-sky-50 text-sky-700',
+    blue: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
+    emerald: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+    amber: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+    red: 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300',
+    sky: 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
   };
   return (
     <span

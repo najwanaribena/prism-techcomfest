@@ -50,7 +50,7 @@ function Author({ name, date }: { name: string; date: string }) {
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       <Avatar className="size-6">
-        <AvatarFallback className="bg-blue-50 text-[10px] font-medium text-primary">{initials(name)}</AvatarFallback>
+        <AvatarFallback className="bg-blue-50 text-[10px] font-medium text-primary dark:bg-blue-950/60">{initials(name)}</AvatarFallback>
       </Avatar>
       <span className="font-medium text-foreground">{name}</span>
       <span>·</span>
@@ -287,7 +287,7 @@ function ComposerDialog({
           </DialogHeader>
 
           {linked ? (
-            <div className="flex items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm">
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm dark:bg-blue-950/50">
               <span className="flex min-w-0 items-center gap-2">
                 <Link2 className="size-4 shrink-0 text-primary" />
                 <span className="truncate">{entityLabel || `${ENTITY_LABEL[entityType as ForumEntityType]} ${entityId}`}</span>

@@ -5,8 +5,8 @@ export const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#6a4ce2'] as
 /** Sequential blue ramp, light -> dark. */
 export const SEQ = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'] as const;
 
-export const AXIS_TICK = { fontSize: 12, fill: '#71717a' };
-export const GRID_STROKE = '#ececee';
+export const AXIS_TICK = { fontSize: 12, fill: 'var(--muted-foreground)' };
+export const GRID_STROKE = 'var(--border)';
 
 export const axisProps = {
   tick: AXIS_TICK,

@@ -161,13 +161,13 @@ export function AuthPage({ mode, params }: { mode: 'masuk' | 'daftar'; params: U
 
               <div className="rounded-xl border bg-card p-6 shadow-xs">
                 {notice && (
-                  <p className="mb-4 flex items-start gap-2 rounded-md bg-blue-50 px-3 py-2 text-[13px] text-blue-900">
+                  <p className="mb-4 flex items-start gap-2 rounded-md bg-blue-50 px-3 py-2 text-[13px] text-blue-900 dark:bg-blue-950/60 dark:text-blue-200">
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     {notice}
                   </p>
                 )}
                 {error && (
-                  <p className="mb-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-800" role="alert">
+                  <p className="mb-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-800 dark:bg-red-950/60 dark:text-red-200" role="alert">
                     <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     {error}
                   </p>
@@ -239,16 +239,16 @@ export function AuthPage({ mode, params }: { mode: 'masuk' | 'daftar'; params: U
 
               <div className="rounded-xl border bg-card p-6 shadow-xs">
                 {reason && (
-                  <p className="mb-4 rounded-md bg-blue-50 px-3 py-2 text-[13px] text-blue-900">{reason}</p>
+                  <p className="mb-4 rounded-md bg-blue-50 px-3 py-2 text-[13px] text-blue-900 dark:bg-blue-950/60 dark:text-blue-200">{reason}</p>
                 )}
                 {!dbConfigured && (
-                  <p className="mb-4 flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+                  <p className="mb-4 flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
                     <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     Fitur akun sedang tidak tersedia.
                   </p>
                 )}
                 {(error ?? googleError) && (
-                  <p className="mb-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-800" role="alert">
+                  <p className="mb-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-800 dark:bg-red-950/60 dark:text-red-200" role="alert">
                     <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     {error ?? googleError}
                   </p>

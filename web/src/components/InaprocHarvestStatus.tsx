@@ -139,7 +139,7 @@ export function HarvestStatusPanel({
 
   if (state.kind === 'failed') {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
         <span>{state.message}</span>
         <Button size="sm" variant="outline" onClick={onRetry}>
           <RefreshCw aria-hidden="true" />

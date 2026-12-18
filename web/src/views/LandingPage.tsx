@@ -11,6 +11,7 @@ import { formatCompactRupiah, formatNumber } from '../services/formatters';
 import { goToAuth, navigateTo, type SectionName } from '../services/router';
 import { useAuth } from '../hooks/useAuth';
 import { Brand, Button, OcdsAttribution, Skeleton } from '../components/ui';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { QuickSearch } from '../components/DashboardLayout';
 
 interface Stage {
@@ -34,7 +35,7 @@ function StageCard({ stage, loading }: { stage: Stage; loading: boolean }) {
       className="group relative flex flex-col rounded-xl border bg-card p-5 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
     >
       <div className="flex items-center justify-between">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-blue-50 text-primary">
+        <div className="flex size-10 items-center justify-center rounded-lg bg-blue-50 text-primary dark:bg-blue-950/60">
           <Icon className="size-5" aria-hidden="true" />
         </div>
         <span className="text-xs font-medium text-muted-foreground">Tahap {stage.step}</span>
@@ -138,6 +139,7 @@ export function LandingPage() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             {!user && (
               <Button variant="ghost" size="sm" onClick={() => goToAuth('masuk')}>
                 Masuk

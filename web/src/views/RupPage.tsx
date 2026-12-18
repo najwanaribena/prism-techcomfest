@@ -220,7 +220,7 @@ function RupListView({ params }: { params: URLSearchParams }) {
         <button
           type="button"
           onClick={() => navigateTo('rup', q.trim())}
-          className="mb-4 flex w-full items-center justify-between rounded-lg border border-primary/30 bg-blue-50 px-4 py-2.5 text-left text-sm"
+          className="mb-4 flex w-full items-center justify-between rounded-lg border border-primary/30 bg-blue-50 px-4 py-2.5 text-left text-sm dark:bg-blue-950/50"
         >
           <span>
             Buka paket RUP <span className="font-mono font-medium">{q.trim()}</span>
@@ -373,7 +373,7 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
 
       {res._fixturePartial && <FixturePartialBanner />}
       {res.detail_status === 'unavailable' && !res._fixturePartial && (
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
           <span>SiRUP sedang tidak bisa dihubungi; menampilkan ringkasan tersimpan.</span>
           <Button size="sm" variant="outline" onClick={detailQuery.reload}>
             Coba lagi

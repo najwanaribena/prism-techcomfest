@@ -23,6 +23,7 @@ import type { Institution } from '../types/api';
 import { formatInstitutionKind } from '../services/formatters';
 import { cn } from '@/lib/utils';
 import { InstitutionLogo } from './InstitutionLogo';
+import { ThemeToggle } from './ThemeToggle';
 import { Brand, Button } from './ui';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
 import {
@@ -323,7 +324,8 @@ export function DashboardLayout({ section, children }: { section: AppSection; ch
               <Menu />
             </Button>
             <QuickSearch />
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-1.5">
+              <ThemeToggle />
               <AccountButton />
             </div>
           </div>
