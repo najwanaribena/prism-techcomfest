@@ -59,6 +59,7 @@ export class RateLimiter {
  */
 export const isLiveRoute = (path: string) =>
   /^\/v1\/rup\/\d+$/.test(path) ||
+  /^\/v1\/realization\/live(\/|$)/.test(path) ||
   /^\/v1\/realization\/[A-Za-z0-9_-]+\/detail$/.test(path) ||
   path === '/v1/realization/harvest-requests';
 
@@ -69,6 +70,9 @@ export const isLiveRoute = (path: string) =>
 export function cacheControlFor(path: string): string {
   if (path === '/health') return 'no-store';
   if (path.startsWith('/v1/meta/')) return 'public, max-age=30';
+  if (path.startsWith('/v1/realization/live')) {
+    return 'public, max-age=60, stale-while-revalidate=120';
+  }
   // SiRUP packages: checked hourly.
   if (path === '/v1/overview' || path === '/v1/regions/provinces' || path === '/v1/rup' || path === '/v1/rup/facets' || /^\/v1\/institutions\/[^/]+\/rup-summary$/.test(path)) {
     return 'public, max-age=60, stale-while-revalidate=300';

@@ -6,6 +6,13 @@
 //   GET /v1/institutions/{code}/realization     per-institution summary for one year
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { ensureDetailLive } from '../../pipelines/inaproc/live-detail.ts';
+import {
+  LIVE_REALISASI_MIN_YEAR,
+  LiveInaprocError,
+  fetchLiveRealisasiFacets,
+  fetchLiveRealisasiSummary,
+  fetchLiveRealisasiTable,
+} from '../../pipelines/inaproc/live-realisasi.ts';
 import type { Sql } from '../../db/client.ts';
 import { parseLokasi, textOrNull } from '../../pipelines/inaproc/dashboard-parse.ts';
 import { inaprocDetailUrl } from '../../pipelines/inaproc/realisasi-parse.ts';
@@ -288,11 +295,227 @@ const RealizationFilterFields = {
   order: z.enum(['nilai_desc', 'nilai_asc']).optional().openapi({ description: 'Alias lama untuk urutan total_nilai' }),
 };
 
+export const REALIZATION_LIVE_NOTES = [
+  'Sumber: Data INAPROC (LKPP) — diambil secara langsung (on the fly) dari dashboard publik data.inaproc.id/realisasi dengan cache singkat.',
+  'Tahun anggaran default adalah tahun berjalan (WIB). Data mencakup seluruh K/L/PD yang tercatat pada tahun tersebut di INAPROC.',
+  'total_nilai adalah nilai tercatat paket/pesanan (bukan harga satuan dan bukan nilai kontrak). nilai_pagu adalah rencana (pagu) dan sering 0 pada baris katalog.',
+  'Pagination pada mode langsung memakai cursor (next_cursor) dari INAPROC.',
+];
+
+const LiveLineSchema = z
+  .object({
+    id: z.string(),
+    institution: z.object({
+      code: z.string().nullable(),
+      name_in_source: z.string(),
+    }),
+    satker: z.object({ name: z.string(), code: z.string().nullable() }),
+    kode_paket: z.string(),
+    kode_rups: z.array(z.string()),
+    year: z.number().int(),
+    sumber_transaksi: z.string(),
+    sumber_dana: z.string().nullable(),
+    supplier_name: z.string().nullable(),
+    metode_pengadaan: z.string().nullable(),
+    jenis_pengadaan: z.string().nullable(),
+    nama: z.string(),
+    line: z.object({ no: z.number().int(), of: z.number().int() }),
+    status_paket: z.string().nullable(),
+    tahapan_pengadaan: z.string().nullable(),
+    nilai_pagu: z.number().nullable(),
+    total_nilai: z.number().nullable(),
+    nilai_pdn: z.number().nullable(),
+    nilai_umk: z.number().nullable(),
+    is_tahun_jamak: z.boolean().nullable(),
+    informasi_tahun_jamak: z.string().nullable(),
+    inaproc_url: z.string().nullable(),
+  })
+  .openapi('LiveRealizationLine');
+
+const LiveProvenanceSchema = z.object({
+  source_id: z.literal('inaproc'),
+  source_url: z.string(),
+  fetched_at: z.string(),
+  mode: z.literal('live'),
+});
+
+const LiveFilterQueryFields = {
+  year: z.coerce.number().int().min(LIVE_REALISASI_MIN_YEAR).max(2100).optional().openapi({ description: 'Tahun anggaran; default tahun berjalan (WIB)' }),
+  jenis_instansi: z.string().trim().max(300).optional().openapi({ description: 'Kode jenis instansi (1..5) atau kind; pisahkan koma' }),
+  institution: z.string().trim().max(2000).optional().openapi({ description: 'Kode K/L/PD; pisahkan koma' }),
+  satker: z.string().trim().max(2000).optional().openapi({ description: 'Kode satuan kerja; pisahkan koma' }),
+  sumber_transaksi: z.string().trim().max(1000).optional().openapi({ description: 'Kode atau nama sumber transaksi; pisahkan koma' }),
+  sumber_dana: z.string().trim().max(500).optional().openapi({ description: 'Sumber dana; pisahkan koma' }),
+  metode_pengadaan: z.string().trim().max(500).optional().openapi({ description: 'Metode pengadaan; pisahkan koma' }),
+  status_paket: z.string().trim().max(500).optional().openapi({ description: 'Status paket; pisahkan koma' }),
+  status: z.string().trim().max(500).optional().openapi({ description: 'Alias untuk status_paket' }),
+  is_tahun_jamak: z.enum(['Ya', 'No', 'Tidak', 'true', 'false', '1', '0']).optional(),
+  q: z.string().trim().max(100).optional().openapi({ description: 'Cari nama paket/barang (alias search_paket)' }),
+  search_paket: z.string().trim().max(100).optional(),
+  search_penyedia: z.string().trim().max(100).optional(),
+  supplier: z.string().trim().max(100).optional().openapi({ description: 'Alias search_penyedia' }),
+  search_kode: z.string().trim().max(80).optional(),
+  kode_paket: z.string().trim().max(80).optional(),
+  search_kode_rup: z.string().trim().max(200).optional(),
+  kode_rup: z.string().trim().max(200).optional(),
+  sort_by: z.enum(['nama_paket', 'total_nilai', 'nilai_pdn', 'nilai_umk', 'nilai_pagu']).optional(),
+  sort_dir: z.enum(['asc', 'desc']).optional(),
+  order: z.enum(['nilai_desc', 'nilai_asc']).optional(),
+};
+
 const ValueCountSchema = z.object({ value: z.string(), count: z.number().int() });
 const LabeledCountSchema = z.object({ value: z.string(), label: z.string(), count: z.number().int() });
+const OptionSchema = z.object({ value: z.string(), label: z.string() });
 
 export function realizationRoutes(sql: Sql) {
   const app = new OpenAPIHono();
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/realization/live',
+      tags: ['Realization (INAPROC)'],
+      summary: 'Browse & filter INAPROC Realisasi on the fly (default: current year)',
+      description: REALIZATION_LIVE_NOTES.map((n) => `- ${n}`).join('\n'),
+      request: {
+        query: z.object({
+          ...LiveFilterQueryFields,
+          limit: z.coerce.number().int().min(1).max(100).default(20),
+          page: z.coerce.number().int().min(1).default(1),
+          cursor: z.string().max(400).optional(),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'Live page from INAPROC',
+          content: {
+            'application/json': {
+              schema: z.object({
+                data: z.array(LiveLineSchema),
+                meta: z.object({
+                  total: z.number().int(),
+                  page: z.number().int(),
+                  limit: z.number().int(),
+                  has_more: z.boolean(),
+                  next_cursor: z.string().nullable(),
+                  year: z.number().int(),
+                  last_update: z.string().nullable(),
+                }),
+                provenance: LiveProvenanceSchema,
+                notes: z.array(z.string()),
+              }),
+            },
+          },
+        },
+        502: { description: 'Upstream error', content: { 'application/json': { schema: ErrorSchema } } },
+        503: { description: 'Upstream rate limited', content: { 'application/json': { schema: ErrorSchema } } },
+        504: { description: 'Upstream timeout', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const p = c.req.valid('query');
+      try {
+        const result = await fetchLiveRealisasiTable(sql, p);
+        return c.json({ ...result, notes: REALIZATION_LIVE_NOTES }, 200);
+      } catch (err) {
+        if (err instanceof LiveInaprocError) {
+          return c.json({ error: { code: err.code, message: err.message } }, err.status);
+        }
+        throw err;
+      }
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/realization/live/summary',
+      tags: ['Realization (INAPROC)'],
+      summary: 'Live filtered totals (jumlah_paket, total_nilai) from INAPROC',
+      request: { query: z.object(LiveFilterQueryFields) },
+      responses: {
+        200: {
+          description: 'Live summary',
+          content: {
+            'application/json': {
+              schema: z.object({
+                data: z.object({
+                  jumlah_paket: z.number().int(),
+                  total_nilai: z.number().nullable(),
+                  year: z.number().int(),
+                  last_update: z.string().nullable(),
+                }),
+                provenance: LiveProvenanceSchema,
+                notes: z.array(z.string()),
+              }),
+            },
+          },
+        },
+        502: { description: 'Upstream error', content: { 'application/json': { schema: ErrorSchema } } },
+        503: { description: 'Upstream rate limited', content: { 'application/json': { schema: ErrorSchema } } },
+        504: { description: 'Upstream timeout', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const p = c.req.valid('query');
+      try {
+        const result = await fetchLiveRealisasiSummary(p);
+        return c.json({ ...result, notes: REALIZATION_LIVE_NOTES }, 200);
+      } catch (err) {
+        if (err instanceof LiveInaprocError) {
+          return c.json({ error: { code: err.code, message: err.message } }, err.status);
+        }
+        throw err;
+      }
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/realization/live/facets',
+      tags: ['Realization (INAPROC)'],
+      summary: 'Live filter dropdown options from INAPROC',
+      request: {
+        query: z.object({
+          year: z.coerce.number().int().min(LIVE_REALISASI_MIN_YEAR).max(2100).optional(),
+          jenis_instansi: z.string().trim().max(300).optional(),
+          institution: z.string().trim().max(2000).optional(),
+          sumber_transaksi: z.string().trim().max(1000).optional(),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'Live filter options',
+          content: {
+            'application/json': {
+              schema: z.object({
+                data: z.object({
+                  default_year: z.number().int(),
+                  tahun: z.array(z.number().int()),
+                  jenis_instansi: z.array(z.object({ value: z.string(), kind: z.string(), label: z.string() })),
+                  instansi: z.array(OptionSchema),
+                  satker: z.array(OptionSchema),
+                  sumber_transaksi: z.array(OptionSchema),
+                  sumber_dana: z.array(OptionSchema),
+                  metode_pengadaan: z.array(OptionSchema),
+                  status_paket: z.array(OptionSchema),
+                  tahun_jamak: z.array(OptionSchema),
+                  last_update: z.string().nullable(),
+                }),
+                notes: z.array(z.string()),
+              }),
+            },
+          },
+        },
+      },
+    }),
+    async (c) => {
+      const q = c.req.valid('query');
+      const result = await fetchLiveRealisasiFacets(sql, q);
+      return c.json({ ...result, notes: REALIZATION_LIVE_NOTES }, 200);
+    },
+  );
 
   app.openapi(
     createRoute({
@@ -702,6 +925,10 @@ export function realizationRoutes(sql: Sql) {
             .regex(/^[A-Za-z0-9_-]{1,80}$/)
             .openapi({ example: '01K99F2KVQY66E2XY51WYG63S6' }),
         }),
+        query: z.object({
+          year: z.coerce.number().int().min(2018).max(2100).optional(),
+          sumber_transaksi: z.string().trim().max(100).optional(),
+        }),
       },
       responses: {
         200: {
@@ -724,8 +951,9 @@ export function realizationRoutes(sql: Sql) {
     }),
     async (c) => {
       const { kode_paket } = c.req.valid('param');
-      // A missing detail of a loaded E-Katalog 6.0 / Tender package is fetched now (≤ ~4 s).
-      await ensureDetailLive(sql, kode_paket);
+      const { year, sumber_transaksi } = c.req.valid('query');
+      // A missing detail of an E-Katalog 6.0 / Tender package is fetched now (≤ ~4 s).
+      await ensureDetailLive(sql, kode_paket, { year, sumber_transaksi });
       const rows = await sql<Record<string, any>[]>`
         select id, kode_paket, detail_kind, sumber_transaksi, year, institution_code, has_detail,
                detail, jadwal, source_url, fetched_at, ingestion_run_id

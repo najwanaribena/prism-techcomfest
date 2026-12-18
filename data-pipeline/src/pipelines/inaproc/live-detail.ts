@@ -23,7 +23,11 @@ const inFlight = new Map<string, Promise<void>>();
 const recentFailures = new Map<string, number>();
 
 /** The loaded package line a detail can be fetched for, with its detail kind; null if none. */
-async function findCandidate(sql: Sql, kode: string): Promise<(DetailCandidate & { kind: DetailKind }) | null> {
+async function findCandidate(
+  sql: Sql,
+  kode: string,
+  hint?: { year?: number; sumber_transaksi?: string; institution_code?: string | null },
+): Promise<(DetailCandidate & { kind: DetailKind }) | null> {
   const lines = await sql<DetailCandidate[]>`
     select kode_paket, year, institution_code, sumber_transaksi
     from inaproc_realisasi_lines where kode_paket = ${kode}
@@ -31,6 +35,18 @@ async function findCandidate(sql: Sql, kode: string): Promise<(DetailCandidate &
   for (const line of lines) {
     const kind = detailKindForSource(line.sumber_transaksi);
     if (kind) return { ...line, kind };
+  }
+  if (hint?.sumber_transaksi && hint.year) {
+    const kind = detailKindForSource(hint.sumber_transaksi);
+    if (kind) {
+      return {
+        kode_paket: kode,
+        year: hint.year,
+        institution_code: hint.institution_code ?? null,
+        sumber_transaksi: hint.sumber_transaksi,
+        kind,
+      };
+    }
   }
   return null;
 }
@@ -65,8 +81,12 @@ async function fetchAndStore(sql: Sql, candidate: DetailCandidate & { kind: Deta
  * Returns 'stored' (already there or fetched now), 'pending' (still fetching / capped), or
  * 'none' (the package is not loaded or its source has no detail view).
  */
-export async function ensureDetailLive(sql: Sql, kode: string): Promise<'stored' | 'pending' | 'none'> {
-  const candidate = await findCandidate(sql, kode);
+export async function ensureDetailLive(
+  sql: Sql,
+  kode: string,
+  hint?: { year?: number; sumber_transaksi?: string; institution_code?: string | null },
+): Promise<'stored' | 'pending' | 'none'> {
+  const candidate = await findCandidate(sql, kode, hint);
   if (!candidate) return 'none';
   const [have] = await sql`
     select 1 from inaproc_realisasi_details where kode_paket = ${kode} and detail_kind = ${candidate.kind}`;

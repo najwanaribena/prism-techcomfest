@@ -24,6 +24,71 @@ const KIND_BY_TYPE_VALUE: Record<string, string> = {
   lainnya: 'lainnya',
 };
 
+const TYPE_CODE_BY_INPUT: Record<string, string> = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  kementerian: '1',
+  lembaga: '2',
+  provinsi: '3',
+  kabupaten: '4',
+  kota: '5',
+};
+
+/** Maps INAPROC display labels (from tableRows/CSV) to the `kode` values expected by /dashboard-api. */
+const SUMBER_CODE_BY_LABEL: Record<string, string> = {
+  'e-katalog versi 5.0': 'E-Katalog 5.0',
+  'e-katalog 5.0': 'E-Katalog 5.0',
+  'e-katalog versi 6.0': 'E-Katalog 6.0',
+  'e-katalog 6.0': 'E-Katalog 6.0',
+  'e-order dki jaya': 'E-Order DKI',
+  'e-order dki': 'E-Order DKI',
+  'non tender': 'Non Tender',
+  'non tender versi 5': 'Non Tender v5',
+  'non tender v5': 'Non Tender v5',
+  'pencatatan non tender': 'Pencatatan',
+  pencatatan: 'Pencatatan',
+  'pencatatan non tender versi 5': 'Pencatatan v5',
+  'pencatatan v5': 'Pencatatan v5',
+  'simpel pencatatan': 'SimpelPencatatan',
+  simpelpencatatan: 'SimpelPencatatan',
+  'pencatatan swakelola': 'Swakelola',
+  swakelola: 'Swakelola',
+  'pencatatan swakelola versi 5': 'Swakelola v5',
+  'swakelola v5': 'Swakelola v5',
+  tender: 'Tender',
+  'tender versi 5': 'Tender v5',
+  'tender v5': 'Tender v5',
+  'toko daring': 'Tokodaring',
+  tokodaring: 'Tokodaring',
+  'spse icb': 'SPSE ICB',
+};
+
+export function parseJenisInstansiCodes(value: string | null | undefined): string[] {
+  const out: string[] = [];
+  for (const raw of splitFilterList(value)) {
+    const mapped = TYPE_CODE_BY_INPUT[raw.toLowerCase()];
+    if (mapped && !out.includes(mapped)) out.push(mapped);
+  }
+  return out;
+}
+
+export function jenisCodeForKind(kind: string | null | undefined): string | null {
+  if (!kind) return null;
+  return TYPE_CODE_BY_INPUT[kind.trim().toLowerCase()] ?? null;
+}
+
+export function normalizeInaprocSumberCodes(value: string | null | undefined): string[] {
+  const out: string[] = [];
+  for (const raw of splitFilterList(value)) {
+    const mapped = SUMBER_CODE_BY_LABEL[raw.toLowerCase()] ?? raw;
+    if (!out.includes(mapped)) out.push(mapped);
+  }
+  return out;
+}
+
 export function splitFilterList(value: string | null | undefined): string[] {
   if (!value) return [];
   const out: string[] = [];

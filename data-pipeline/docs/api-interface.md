@@ -712,6 +712,16 @@ interface InstitutionRealization {
   notes: string[];
 }
 
+// GET /realization/live  (on the fly dari dashboard data.inaproc.id/realisasi; default year = tahun berjalan WIB)
+// Menerima filter yang sama dengan /realization: year, jenis_instansi (1..5 atau kind), institution, satker,
+// sumber_transaksi (kode atau nama), sumber_dana, metode_pengadaan, status_paket, is_tahun_jamak (Ya|No),
+// search_paket/q, search_penyedia/supplier, search_kode/kode_paket, search_kode_rup/kode_rup,
+// sort_by, sort_dir, limit (20|50|100), page, cursor (cursor pagination dari INAPROC).
+//
+// GET /realization/live/summary?<filter yang sama> → { data: { jumlah_paket, total_nilai, year, last_update }, provenance, notes }
+// GET /realization/live/facets?year=&jenis_instansi=&institution=&sumber_transaksi= → opsi dropdown langsung dari INAPROC
+//   ({ default_year, tahun, jenis_instansi, instansi, satker, sumber_transaksi, sumber_dana, metode_pengadaan, status_paket, tahun_jamak, last_update })
+
 // GET /realization/coverage
 interface RealizationCoverageRow {
   institution: { code: string | null; name: string | null; name_in_source: string };
@@ -733,9 +743,10 @@ interface RealizationCoverageRow {
 **Detail per paket (opsional, hasil `inaproc:harvest-details`):**
 
 ```ts
-// GET /realization/{kode_paket}/detail → selalu 200; ekatalog/tender null = belum ditangkap.
-// Detail yang belum ada (paket E-Katalog 6.0/Tender yang sudah dimuat) diambil live dari INAPROC saat request ini dijawab
-// (biasanya < 1 dtk, maks ~4 dtk; rate limit `live`). Kalau masih null, coba lagi sebentar atau antrekan lewat harvest-requests.
+// GET /realization/{kode_paket}/detail?year=&sumber_transaksi= → selalu 200; ekatalog/tender null = belum ditangkap.
+// Detail yang belum ada (paket E-Katalog 6.0/Tender) diambil live dari INAPROC saat request ini dijawab
+// (biasanya < 1 dtk, maks ~4 dtk; rate limit `live`). Kirim year & sumber_transaksi untuk paket dari /realization/live
+// yang belum tersimpan di inaproc_realisasi_lines. Kalau masih null, coba lagi sebentar atau antrekan lewat harvest-requests.
 type DetailProvenance = { source_id: 'inaproc'; source_url: string; fetched_at: string; ingestion_run_id: number };
 interface EkatalogItemDetail {
   line_no: number; order_id: string | null; kode_produk: string | null; nama_produk: string | null;
