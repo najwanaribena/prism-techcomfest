@@ -1,6 +1,7 @@
 // On-demand INAPROC harvest requests:
 //   POST /v1/realization/harvest-requests        ask for an institution/year table or one package detail
 //   GET  /v1/realization/harvest-requests/{id}   status of a request
+//   GET  /v1/realization/harvest-requests/{id}/rows   rows captured so far by a running table harvest
 // The API only records the request. The harvester process (node src/cli.ts harvest-daemon) runs
 // queued requests one at a time with signed HTTP fetches; see pipelines/inaproc/harvest-requests.ts.
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
@@ -11,6 +12,7 @@ import {
   FAILED_COOLDOWN_MINUTES,
   HarvestRequestError,
   readHarvestRequest,
+  readHarvestRequestRows,
 } from '../../pipelines/inaproc/harvest-requests.ts';
 import { ErrorSchema } from '../schemas.ts';
 
@@ -49,6 +51,26 @@ const HarvestRequestSchema = z
   .openapi('HarvestRequest');
 
 const ResponseSchema = z.object({ data: HarvestRequestSchema, notes: z.array(z.string()) });
+
+const PROVISIONAL_ROWS_NOTES = [
+  'Rows captured so far by a running table harvest, in dashboard order, before validation. Provisional and incomplete: label them as such. Empty when the request is not a running scope request; once it is done, read the loaded table from /v1/realization instead.',
+];
+
+const RowsResponseSchema = z
+  .object({
+    data: z.array(z.record(z.string(), z.unknown())).openapi({
+      description: 'kode_paket, nama_paket, nama_satuan_kerja, nama_penyedia, sumber_transaksi, status_paket, total_nilai',
+    }),
+    meta: z.object({
+      loaded: z.number().int().openapi({ description: 'Rows captured so far (pageable total)' }),
+      rows_total: z.number().int().nullable().openapi({ description: 'Dashboard total for the whole table' }),
+      offset: z.number().int(),
+      limit: z.number().int(),
+      status: z.enum(['queued', 'running', 'done', 'failed']),
+    }),
+    notes: z.array(z.string()),
+  })
+  .openapi('HarvestProvisionalRows');
 
 const BodySchema = z
   .object({
@@ -131,6 +153,42 @@ export function harvestRequestRoutes(sql: Sql) {
       const view = await readHarvestRequest(sql, id);
       if (!view) return c.json({ error: { code: 'not_found', message: `harvest request ${id} not found` } }, 404);
       return c.json({ data: view, notes: HARVEST_REQUEST_NOTES }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/realization/harvest-requests/{id}/rows',
+      tags: ['Realization (INAPROC)'],
+      summary: 'Rows captured so far by a running table harvest (provisional, paged)',
+      description: PROVISIONAL_ROWS_NOTES[0],
+      request: {
+        params: z.object({ id: z.coerce.number().int().min(1).openapi({ example: 1 }) }),
+        query: z.object({
+          offset: z.coerce.number().int().min(0).default(0),
+          limit: z.coerce.number().int().min(1).max(100).default(20),
+        }),
+      },
+      responses: {
+        200: { description: 'Provisional rows', content: { 'application/json': { schema: RowsResponseSchema } } },
+        404: { description: 'Unknown request', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      c.header('Cache-Control', 'no-store');
+      const { id } = c.req.valid('param');
+      const { offset, limit } = c.req.valid('query');
+      const page = await readHarvestRequestRows(sql, id, { offset, limit });
+      if (!page) return c.json({ error: { code: 'not_found', message: `harvest request ${id} not found` } }, 404);
+      return c.json(
+        {
+          data: page.rows,
+          meta: { loaded: page.loaded, rows_total: page.request.progress?.rows_total ?? null, offset, limit, status: page.request.status },
+          notes: PROVISIONAL_ROWS_NOTES,
+        },
+        200,
+      );
     },
   );
 

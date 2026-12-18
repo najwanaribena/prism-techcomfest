@@ -292,6 +292,7 @@ describe('harvest job arguments', () => {
       '--refresh',
       '--delay-ms=0',
       '--max-pages=20',
+      '--concurrency=20',
     ]);
     expect(opts).toEqual({
       year: 2025,
@@ -301,6 +302,7 @@ describe('harvest job arguments', () => {
       refresh: true,
       delayMs: 0,
       maxPages: 20,
+      concurrency: 20,
     });
   });
 
@@ -333,6 +335,7 @@ describe('harvest job arguments', () => {
       limit: DEFAULT_DETAIL_LIMIT,
       refresh: false,
       delayMs: null,
+      concurrency: null,
     });
     expect(
       parseDetailHarvestArgs(['--year=2025', '--institution=D5', '--kind=ekatalog', '--limit=0', '--refresh']),
@@ -344,6 +347,7 @@ describe('harvest job arguments', () => {
       limit: 0,
       refresh: true,
       delayMs: null,
+      concurrency: null,
     });
     expect(parseDetailHarvestArgs(['--kind=tender']).kinds).toEqual(['tender']);
     expect(parseDetailHarvestArgs(['--kind=all']).kinds).toEqual(['ekatalog', 'tender']);

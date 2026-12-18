@@ -58,6 +58,22 @@ export interface CapturedDetail {
   fetchedAt: Date;
 }
 
+export class RequestGate {
+  private pausedUntil = 0;
+
+  async wait(): Promise<void> {
+    for (;;) {
+      const wait = this.pausedUntil - Date.now();
+      if (wait <= 0) return;
+      await sleep(Math.min(wait, 5_000));
+    }
+  }
+
+  pause(ms: number): void {
+    if (ms > 0) this.pausedUntil = Math.max(this.pausedUntil, Date.now() + ms);
+  }
+}
+
 export interface DashboardSessionOptions {
   /** Minimum pause after the previous dashboard API response before the next request. */
   delayMs?: number;
@@ -65,6 +81,8 @@ export interface DashboardSessionOptions {
   retries?: number;
   /** Injectable for unit tests; defaults to global fetch. */
   fetchImpl?: typeof fetch;
+  /** Shared cooldown gate so a 429 pauses every worker session. */
+  gate?: RequestGate;
 }
 
 /** Headers the dashboard page's JS sends for a signed /dashboard-api request. */
@@ -125,6 +143,7 @@ export class DashboardSession {
   private readonly timeoutMs: number;
   private readonly retries: number;
   private readonly fetchImpl: typeof fetch;
+  private readonly gate: RequestGate;
   private delayMs: number;
   private lastResponseAt = 0;
   private closed = false;
@@ -134,6 +153,7 @@ export class DashboardSession {
     this.timeoutMs = opts.timeoutMs ?? 30_000;
     this.retries = opts.retries ?? 2;
     this.fetchImpl = opts.fetchImpl ?? fetch;
+    this.gate = opts.gate ?? new RequestGate();
   }
 
   static async start(opts: DashboardSessionOptions = {}): Promise<DashboardSession> {
@@ -153,9 +173,12 @@ export class DashboardSession {
   }
 
   private async pause(): Promise<void> {
-    if (this.delayMs <= 0 || this.lastResponseAt === 0) return;
-    const wait = this.delayMs - (Date.now() - this.lastResponseAt);
-    if (wait > 0) await sleep(wait);
+    await this.gate.wait();
+    if (this.delayMs > 0 && this.lastResponseAt > 0) {
+      const wait = this.delayMs - (Date.now() - this.lastResponseAt);
+      if (wait > 0) await sleep(wait);
+    }
+    await this.gate.wait();
   }
 
   private retryAfterMs(header: string | null): number {
@@ -205,6 +228,7 @@ export class DashboardSession {
       }
       if (res.status === 429) {
         const wait = this.retryAfterMs(res.headers.get('retry-after'));
+        this.gate.pause(wait);
         await sleep(wait);
         this.lastResponseAt = Date.now();
         lastError = new HarvestHttpError(429, url, `rate limited; waited ${Math.round(wait / 1000)} s`);

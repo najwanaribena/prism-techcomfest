@@ -4,9 +4,11 @@
 //   inaproc:harvest-details  -> capture package detail responses (E-Katalog 6.0 item lines, Tender
 //                               detail + schedule) for packages already in the tables.
 //
-// Both jobs reuse ONE DashboardSession HTTP client and process their queue sequentially with a
-// polite delay between requests; scope progress is stored in inaproc_harvest_scopes so an
-// interrupted run resumes where it left off.
+// Both jobs use a worker pool (INAPROC_HARVEST_CONCURRENCY / --concurrency, default 4; max 50),
+// each worker owning one DashboardSession with a polite delay and a shared RequestGate so a 429
+// pauses every worker. Table pagination within one (institution, year) scope stays sequential
+// because the next page depends on the previous page's cursor. Scope progress is stored in
+// inaproc_harvest_scopes so an interrupted run resumes where it left off.
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -26,7 +28,7 @@ import {
   type DetailKind,
   type HarvestArgs,
 } from './dashboard-parse.ts';
-import { DashboardSession, HarvestBlockedError, HarvestHttpError } from './dashboard-session.ts';
+import { DashboardSession, HarvestBlockedError, HarvestHttpError, RequestGate } from './dashboard-session.ts';
 import { HARVEST_REL, loadInstitutionLookup, storeParsedRealisasiFile } from './realisasi.ts';
 import { parseRealisasiHarvestJsonl, serializeRealisasiHarvest, type HarvestMeta } from './realisasi-parse.ts';
 
@@ -34,6 +36,12 @@ function resolveDelayMs(argDelay: number | null | undefined): number {
   const raw = argDelay ?? Number(process.env.INAPROC_HARVEST_DELAY_MS ?? config.sourceDelayMs);
   if (!Number.isFinite(raw) || raw < 0) throw new Error(`invalid INAPROC harvest delay "${raw}"`);
   return raw;
+}
+
+function resolveConcurrency(arg: number | null | undefined): number {
+  const raw = arg ?? Number(process.env.INAPROC_HARVEST_CONCURRENCY ?? 4);
+  if (!Number.isFinite(raw) || raw < 1) throw new Error(`invalid INAPROC harvest concurrency "${raw}"`);
+  return Math.min(Math.trunc(raw), 50);
 }
 
 function fileStamp(date: Date): string {
@@ -77,7 +85,7 @@ async function harvestOneScope(
   const rows: Record<string, unknown>[] = [...table.rows];
   let pages = 1;
   let cursor = table.nextCursor;
-  await recordScopeProgress(sql, target, { totalRows, captured: rows.length, pages, previewRows: table.rows });
+  await recordScopeProgress(sql, target, { totalRows, captured: rows.length, pages, previewRows: table.rows, pageRows: table.rows });
   const neededPages = Math.ceil(totalRows / HARVEST_PAGE_LIMIT);
   if (neededPages > maxPages) {
     // Stop after one page instead of paging through a table that cannot finish within the cap.
@@ -95,7 +103,7 @@ async function harvestOneScope(
       throw new Error(`dashboard total changed during harvest (${totalRows} → ${table.totalRows}); retry later`);
     }
     rows.push(...table.rows);
-    await recordScopeProgress(sql, target, { totalRows, captured: rows.length, pages });
+    await recordScopeProgress(sql, target, { totalRows, captured: rows.length, pages, pageRows: table.rows });
     if (table.hasMore) {
       if (!table.nextCursor) throw new Error('pagination says hasMore but nextCursor is empty');
       if (table.nextCursor === cursor) throw new Error('pagination cursor did not advance');
@@ -180,23 +188,46 @@ async function harvestOneScope(
 const PREVIEW_FIELDS = ['kode_paket', 'nama_paket', 'nama_satuan_kerja', 'nama_penyedia', 'sumber_transaksi', 'status_paket', 'total_nilai'] as const;
 const PREVIEW_MAX_ROWS = 100;
 
-/** Per-page progress (and, on the first page, a provisional preview) for on-demand requests. */
+const previewRow = (r: Record<string, unknown>) => Object.fromEntries(PREVIEW_FIELDS.map((f) => [f, r[f] ?? null]));
+
+/**
+ * Per-page progress for on-demand requests: counts, a provisional preview of the first page, and
+ * the page's rows in inaproc_harvest_provisional_rows (so the web can page through rows loaded
+ * so far). `pageRows` are the rows just captured; they end at position `captured`.
+ */
 async function recordScopeProgress(
   sql: Sql,
   target: HarvestTarget,
-  p: { totalRows: number; captured: number; pages: number; previewRows?: Record<string, unknown>[] },
+  p: { totalRows: number; captured: number; pages: number; previewRows?: Record<string, unknown>[]; pageRows?: Record<string, unknown>[] },
 ): Promise<void> {
-  const preview = p.previewRows
-    ? p.previewRows.slice(0, PREVIEW_MAX_ROWS).map((r) => Object.fromEntries(PREVIEW_FIELDS.map((f) => [f, r[f] ?? null])))
-    : null;
-  await sql`
-    update inaproc_harvest_scopes set
-      table_total_rows = ${p.totalRows}, rows_captured = ${p.captured}, pages = ${p.pages},
-      preview = coalesce(${preview ? sql.json(preview as never) : null}, preview), updated_at = now()
-    where institution_code = ${target.code} and year = ${target.year}`;
+  const preview = p.previewRows ? p.previewRows.slice(0, PREVIEW_MAX_ROWS).map(previewRow) : null;
+  const firstRowNo = p.captured - (p.pageRows?.length ?? 0) + 1;
+  const provisional = (p.pageRows ?? []).map((r, i) => ({
+    institution_code: target.code,
+    year: target.year,
+    row_no: firstRowNo + i,
+    row: previewRow(r),
+  }));
+  await sql.begin(async (tx) => {
+    if (provisional.length > 0) {
+      await tx`
+        insert into inaproc_harvest_provisional_rows ${tx(provisional as never[])}
+        on conflict (institution_code, year, row_no) do update set row = excluded.row`;
+    }
+    await tx`
+      update inaproc_harvest_scopes set
+        table_total_rows = ${p.totalRows}, rows_captured = ${p.captured}, pages = ${p.pages},
+        preview = coalesce(${preview ? tx.json(preview as never) : null}, preview), updated_at = now()
+      where institution_code = ${target.code} and year = ${target.year}`;
+  });
+}
+
+async function clearProvisionalRows(sql: Sql, target: HarvestTarget): Promise<void> {
+  await sql`delete from inaproc_harvest_provisional_rows where institution_code = ${target.code} and year = ${target.year}`;
 }
 
 async function markScopeRunning(sql: Sql, target: HarvestTarget, sourceUrl: string, runId: number): Promise<void> {
+  await clearProvisionalRows(sql, target);
   await sql`
     insert into inaproc_harvest_scopes
       (institution_code, year, institution_name, status, source_url, last_run_id, started_at, finished_at, last_error, updated_at)
@@ -209,6 +240,7 @@ async function markScopeRunning(sql: Sql, target: HarvestTarget, sourceUrl: stri
 }
 
 async function markScopeDone(sql: Sql, target: HarvestTarget, result: HarvestOneResult): Promise<void> {
+  await clearProvisionalRows(sql, target);
   await sql`
     update inaproc_harvest_scopes set
       institution_name = coalesce(${result.institutionName || null}, institution_name),
@@ -218,6 +250,7 @@ async function markScopeDone(sql: Sql, target: HarvestTarget, result: HarvestOne
 }
 
 async function markScopeFailed(sql: Sql, target: HarvestTarget, message: string): Promise<void> {
+  await clearProvisionalRows(sql, target);
   await sql`
     update inaproc_harvest_scopes set
       status = 'failed', last_error = ${message.slice(0, 2000)}, finished_at = now(), updated_at = now()
@@ -228,6 +261,7 @@ async function markScopeFailed(sql: Sql, target: HarvestTarget, message: string)
 export async function harvestInaprocDashboard(sql: Sql, args: string[]) {
   const opts: HarvestArgs = parseHarvestArgs(args);
   const delayMs = resolveDelayMs(opts.delayMs);
+  const concurrency = resolveConcurrency(opts.concurrency);
 
   if (!opts.all && !opts.refresh) {
     const done = new Set(
@@ -249,94 +283,111 @@ export async function harvestInaprocDashboard(sql: Sql, args: string[]) {
     sql,
     'inaproc',
     'realisasi:harvest',
-    { year: opts.year, institutions: opts.institutions, all: opts.all, limit: opts.limit, refresh: opts.refresh },
+    { year: opts.year, institutions: opts.institutions, all: opts.all, limit: opts.limit, refresh: opts.refresh, concurrency },
     async (run) => {
       const lookup = await loadInstitutionLookup(sql);
-      let session: DashboardSession | null = null;
-      try {
-        session = await DashboardSession.start({ delayMs });
 
-        let targets: HarvestTarget[] = [];
-        if (opts.all) {
+      let targets: HarvestTarget[] = [];
+      if (opts.all) {
+        const filterSession = await DashboardSession.start({ delayMs });
+        try {
           const byCode = new Map<string, string>();
           for (const jenis of ['1', '2', '3', '4', '5']) {
-            const items = await session.fetchKlpdList(opts.year, jenis);
+            const items = await filterSession.fetchKlpdList(opts.year, jenis);
             for (const item of items) if (!byCode.has(item.code)) byCode.set(item.code, item.name);
           }
           targets = [...byCode.entries()].map(([code, name]) => ({ code, name, year: opts.year }));
-        } else {
-          targets = opts.institutions.map((code) => ({ code, name: null, year: opts.year }));
+        } finally {
+          await filterSession.close();
         }
+      } else {
+        targets = opts.institutions.map((code) => ({ code, name: null, year: opts.year }));
+      }
 
-        let queue = targets;
-        if (!opts.refresh) {
-          const done = new Set(
-            (
-              await sql<{ institution_code: string }[]>`
-                select institution_code from inaproc_harvest_scopes where year = ${opts.year} and status = 'done'`
-            ).map((r) => r.institution_code),
-          );
-          queue = queue.filter((t) => !done.has(t.code));
-        }
-        const skippedDone = targets.length - queue.length;
-        if (opts.limit !== null) queue = queue.slice(0, opts.limit);
-        if (queue.length === 0) {
-          return {
-            skipped: true,
-            message: `no pending scopes for ${opts.year} (${skippedDone} already done); pass --refresh to recapture`,
-          };
-        }
+      let queue = targets;
+      if (!opts.refresh) {
+        const done = new Set(
+          (
+            await sql<{ institution_code: string }[]>`
+              select institution_code from inaproc_harvest_scopes where year = ${opts.year} and status = 'done'`
+          ).map((r) => r.institution_code),
+        );
+        queue = queue.filter((t) => !done.has(t.code));
+      }
+      const skippedDone = targets.length - queue.length;
+      if (opts.limit !== null) queue = queue.slice(0, opts.limit);
+      if (queue.length === 0) {
+        return {
+          skipped: true,
+          message: `no pending scopes for ${opts.year} (${skippedDone} already done); pass --refresh to recapture`,
+        };
+      }
 
-        let harvested = 0;
-        let failed = 0;
-        let rowsRead = 0;
-        let rowsUpserted = 0;
-        let pagesTotal = 0;
-        let lastCheckpoint = '';
-        const notes: string[] = [];
-        let fatal: Error | null = null;
+      const gate = new RequestGate();
+      const sessions: DashboardSession[] = [];
+      let harvested = 0;
+      let failed = 0;
+      let rowsRead = 0;
+      let rowsUpserted = 0;
+      let pagesTotal = 0;
+      let lastCheckpoint = '';
+      const notes: string[] = [];
+      const fatalRef: { error: Error | null } = { error: null };
+      let nextTarget = 0;
 
-        for (const target of queue) {
-          const sourceUrl = realisasiListUrl({ year: target.year, institutionCode: target.code, limit: HARVEST_PAGE_LIMIT });
-          await markScopeRunning(sql, target, sourceUrl, run.id);
-          try {
-            const result = await harvestOneScope(sql, session, run.id, lookup, target, opts.maxPages ?? DEFAULT_MAX_PAGES);
-            await markScopeDone(sql, target, result);
-            harvested++;
-            rowsRead += result.rows;
-            rowsUpserted += result.rowsUpserted;
-            pagesTotal += result.pages;
-            lastCheckpoint = `${target.code} ${target.year}: ${result.rows} rows, ${result.pages} pages`;
-            notes.push(`${target.code} ${target.year}: ${result.rows} rows (${result.pages} pages)`);
-            await run.update({
-              rowsRead,
-              rowsUpserted,
-              checkpoint: lastCheckpoint,
-              artifactPath: HARVEST_REL,
-              message: notes.slice(-15).join('\n').slice(0, 4000),
-            });
-          } catch (err) {
-            const sessionDead = !session.isAlive();
-            if (sessionDead || err instanceof HarvestBlockedError || (err instanceof HarvestHttpError && (err.status === 403 || err.status === 401))) {
-              const fatalError = sessionDead ? new Error(`harvest session closed: ${err instanceof Error ? err.message : String(err)}`) : err;
-              await markScopeFailed(sql, target, fatalError instanceof Error ? fatalError.message : String(fatalError));
-              fatal = fatalError instanceof Error ? fatalError : new Error(String(fatalError));
-              break;
+      try {
+        const workerCount = Math.max(1, Math.min(concurrency, queue.length));
+        for (let i = 0; i < workerCount; i++) sessions.push(await DashboardSession.start({ delayMs, gate }));
+
+        await Promise.all(
+          sessions.map(async (session) => {
+            for (;;) {
+              if (fatalRef.error) return;
+              const index = nextTarget++;
+              const target = queue[index];
+              if (!target) return;
+              const sourceUrl = realisasiListUrl({ year: target.year, institutionCode: target.code, limit: HARVEST_PAGE_LIMIT });
+              await markScopeRunning(sql, target, sourceUrl, run.id);
+              try {
+                const result = await harvestOneScope(sql, session, run.id, lookup, target, opts.maxPages ?? DEFAULT_MAX_PAGES);
+                await markScopeDone(sql, target, result);
+                harvested++;
+                rowsRead += result.rows;
+                rowsUpserted += result.rowsUpserted;
+                pagesTotal += result.pages;
+                lastCheckpoint = `${target.code} ${target.year}: ${result.rows} rows, ${result.pages} pages`;
+                notes.push(`${target.code} ${target.year}: ${result.rows} rows (${result.pages} pages)`);
+                await run.update({
+                  rowsRead,
+                  rowsUpserted,
+                  checkpoint: lastCheckpoint,
+                  artifactPath: HARVEST_REL,
+                  message: notes.slice(-15).join('\n').slice(0, 4000),
+                });
+              } catch (err) {
+                const sessionDead = !session.isAlive();
+                if (sessionDead || err instanceof HarvestBlockedError || (err instanceof HarvestHttpError && (err.status === 403 || err.status === 401))) {
+                  const fatalError = sessionDead ? new Error(`harvest session closed: ${err instanceof Error ? err.message : String(err)}`) : err;
+                  await markScopeFailed(sql, target, fatalError instanceof Error ? fatalError.message : String(fatalError));
+                  if (!fatalRef.error) fatalRef.error = fatalError instanceof Error ? fatalError : new Error(String(fatalError));
+                  return;
+                }
+                failed++;
+                const message = err instanceof Error ? err.message : String(err);
+                await markScopeFailed(sql, target, message);
+                notes.push(`${target.code} ${target.year}: failed: ${message}`);
+                await run.update({ message: notes.slice(-15).join('\n').slice(0, 4000) });
+              }
             }
-            failed++;
-            const message = err instanceof Error ? err.message : String(err);
-            await markScopeFailed(sql, target, message);
-            notes.push(`${target.code} ${target.year}: failed: ${message}`);
-            await run.update({ message: notes.slice(-15).join('\n').slice(0, 4000) });
-          }
-        }
+          }),
+        );
 
-        if (fatal) throw fatal;
+        if (fatalRef.error) throw fatalRef.error;
         if (harvested === 0 && failed > 0) {
           throw new Error(`all ${failed} scope(s) failed: ${notes.at(-1) ?? 'unknown error'}`);
         }
         const summary = [
-          `harvested ${harvested} scope(s), skipped ${skippedDone} already done${failed ? `, ${failed} failed` : ''}`,
+          `harvested ${harvested} scope(s), skipped ${skippedDone} already done${failed ? `, ${failed} failed` : ''} (concurrency=${Math.min(concurrency, queue.length)})`,
           ...notes.slice(-15),
         ]
           .filter(Boolean)
@@ -352,7 +403,7 @@ export async function harvestInaprocDashboard(sql: Sql, args: string[]) {
           message: summary,
         };
       } finally {
-        await session?.close();
+        await Promise.all(sessions.map((session) => session.close()));
       }
     },
   );
@@ -459,6 +510,7 @@ async function findDetailCandidates(sql: Sql, opts: ReturnType<typeof parseDetai
 export async function harvestInaprocDetails(sql: Sql, args: string[]) {
   const opts = parseDetailHarvestArgs(args);
   const delayMs = resolveDelayMs(opts.delayMs);
+  const concurrency = resolveConcurrency(opts.concurrency);
   const candidates = await findDetailCandidates(sql, opts);
   if (candidates.length === 0) {
     return { skipped: true, message: 'no pending INAPROC details for the requested filters' };
@@ -468,7 +520,7 @@ export async function harvestInaprocDetails(sql: Sql, args: string[]) {
     sql,
     'inaproc',
     'realisasi:harvest-details',
-    { year: opts.year, institutions: opts.institutions, kodes: opts.kodes, kinds: opts.kinds, limit: opts.limit, refresh: opts.refresh },
+    { year: opts.year, institutions: opts.institutions, kodes: opts.kodes, kinds: opts.kinds, limit: opts.limit, refresh: opts.refresh, concurrency },
     async (run) => {
       const counters: DetailJobCounters = { stored: 0, withDetail: 0, emptyDetail: 0, errors: 0, notes: [] };
 
@@ -489,46 +541,67 @@ export async function harvestInaprocDetails(sql: Sql, args: string[]) {
         counters.notes.push(`${describeDetailCandidate(candidate)}: failed: ${message}`);
       };
 
-      let session: DashboardSession | null = null;
-      const isFatal = (err: unknown) =>
-        err instanceof HarvestBlockedError ||
-        (err instanceof HarvestHttpError && (err.status === 403 || err.status === 401)) ||
-        !session?.isAlive();
+      const gate = new RequestGate();
+      const sessions: DashboardSession[] = [];
+      const fatalRef: { error: Error | null } = { error: null };
+      let nextIndex = 0;
+      let processed = 0;
 
       try {
-        session = await DashboardSession.start({ delayMs });
-        let processed = 0;
-        for (const candidate of candidates) {
-          const kind = detailKindForSource(candidate.sumber_transaksi);
-          if (!kind) continue;
-          try {
-            const captured = await session.captureDetailByUrl(candidate.kode_paket, kind, candidate.year);
-            await record(candidate, captured);
-          } catch (err) {
-            if (isFatal(err)) throw err;
-            recordError(candidate, err);
-          }
-          processed++;
-          if (processed % 25 === 0 || processed === candidates.length) {
-            await run.update({
-              rowsRead: processed,
-              rowsUpserted: counters.stored,
-              rowsRejected: counters.errors || undefined,
-              message: [
-                `stored ${counters.stored} detail(s): ${counters.withDetail} with detail, ${counters.emptyDetail} returned null`,
-                ...counters.notes.slice(-15),
-              ]
-                .join('\n')
-                .slice(0, 4000),
-            });
-          }
-        }
+        const workerCount = Math.max(1, Math.min(concurrency, candidates.length));
+        for (let i = 0; i < workerCount; i++) sessions.push(await DashboardSession.start({ delayMs, gate }));
 
+        await Promise.all(
+          sessions.map(async (session) => {
+            const isFatal = (err: unknown) =>
+              err instanceof HarvestBlockedError ||
+              (err instanceof HarvestHttpError && (err.status === 403 || err.status === 401)) ||
+              !session.isAlive();
+
+            for (;;) {
+              if (fatalRef.error) return;
+              const index = nextIndex++;
+              const candidate = candidates[index];
+              if (!candidate) return;
+              const kind = detailKindForSource(candidate.sumber_transaksi);
+              if (!kind) {
+                processed++;
+                continue;
+              }
+              try {
+                const captured = await session.captureDetailByUrl(candidate.kode_paket, kind, candidate.year);
+                await record(candidate, captured);
+              } catch (err) {
+                if (isFatal(err)) {
+                  if (!fatalRef.error) fatalRef.error = err instanceof Error ? err : new Error(String(err));
+                  return;
+                }
+                recordError(candidate, err);
+              }
+              processed++;
+              if (processed % 25 === 0 || processed === candidates.length) {
+                await run.update({
+                  rowsRead: processed,
+                  rowsUpserted: counters.stored,
+                  rowsRejected: counters.errors || undefined,
+                  message: [
+                    `stored ${counters.stored} detail(s): ${counters.withDetail} with detail, ${counters.emptyDetail} returned null (concurrency=${Math.min(concurrency, candidates.length)})`,
+                    ...counters.notes.slice(-15),
+                  ]
+                    .join('\n')
+                    .slice(0, 4000),
+                });
+              }
+            }
+          }),
+        );
+
+        if (fatalRef.error) throw fatalRef.error;
         if (counters.stored === 0 && counters.errors > 0) {
           throw new Error(`all detail requests failed: ${counters.notes.at(-1) ?? 'unknown error'}`);
         }
         const message = [
-          `stored ${counters.stored} detail(s) from ${candidates.length} candidate(s): ${counters.withDetail} with detail, ${counters.emptyDetail} returned null${counters.errors ? `, ${counters.errors} error(s)` : ''}`,
+          `stored ${counters.stored} detail(s) from ${candidates.length} candidate(s): ${counters.withDetail} with detail, ${counters.emptyDetail} returned null${counters.errors ? `, ${counters.errors} error(s)` : ''} (concurrency=${Math.min(concurrency, candidates.length)})`,
           ...counters.notes.slice(-15),
         ]
           .filter(Boolean)
@@ -542,7 +615,7 @@ export async function harvestInaprocDetails(sql: Sql, args: string[]) {
           message,
         };
       } finally {
-        await session?.close();
+        await Promise.all(sessions.map((session) => session.close()));
       }
     },
   );

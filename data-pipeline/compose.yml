@@ -106,6 +106,7 @@ services:
     environment:
       <<: *app-env
       INAPROC_HARVEST_DELAY_MS: ${INAPROC_HARVEST_DELAY_MS:-1000}
+      INAPROC_HARVEST_CONCURRENCY: ${INAPROC_HARVEST_CONCURRENCY:-4}
       HARVEST_POLL_MS: ${HARVEST_POLL_MS:-500}
     volumes:
       - ./data/raw:/data/raw

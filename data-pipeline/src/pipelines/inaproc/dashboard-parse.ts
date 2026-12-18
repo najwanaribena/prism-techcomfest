@@ -166,9 +166,9 @@ export function parseTableResponse(body: string): TableResponse {
 // --- CLI argument parsing ----------------------------------------------------------------
 
 const USAGE_HARVEST =
-  'Usage: run inaproc:harvest [--year=YYYY] [--all | --institution=CODE[,CODE…]] [--limit=N] [--refresh] [--delay-ms=N] [--max-pages=N]';
+  'Usage: run inaproc:harvest [--year=YYYY] [--all | --institution=CODE[,CODE…]] [--limit=N] [--refresh] [--delay-ms=N] [--max-pages=N] [--concurrency=N]';
 const USAGE_DETAILS =
-  'Usage: run inaproc:harvest-details [--year=YYYY] [--institution=CODE[,CODE…]] [--kode=KODE_PAKET[,…]] [--kind=ekatalog|tender|all] [--limit=N] [--refresh] [--delay-ms=N]';
+  'Usage: run inaproc:harvest-details [--year=YYYY] [--institution=CODE[,CODE…]] [--kode=KODE_PAKET[,…]] [--kind=ekatalog|tender|all] [--limit=N] [--refresh] [--delay-ms=N] [--concurrency=N]';
 export const DEFAULT_DETAIL_LIMIT = 500;
 export const DEFAULT_MAX_PAGES = 5000;
 
@@ -236,10 +236,11 @@ export interface HarvestArgs {
   refresh: boolean;
   delayMs: number | null;
   maxPages: number;
+  concurrency: number | null;
 }
 
 export function parseHarvestArgs(args: string[]): HarvestArgs {
-  const flags = parseFlags(args, new Set(['year', 'institution', 'limit', 'delay-ms', 'max-pages']), new Set(['all', 'refresh']), USAGE_HARVEST);
+  const flags = parseFlags(args, new Set(['year', 'institution', 'limit', 'delay-ms', 'max-pages', 'concurrency']), new Set(['all', 'refresh']), USAGE_HARVEST);
   const year = flags.values.has('year') ? parseYear(flags.values.get('year')!.at(-1)!) : currentJakartaYear();
   const institutions = [...new Set((flags.values.get('institution') ?? []).flatMap(parseInstitutionList))];
   const all = flags.booleans.has('all');
@@ -248,7 +249,8 @@ export function parseHarvestArgs(args: string[]): HarvestArgs {
   const limit = flags.values.has('limit') ? parsePositiveInt(flags.values.get('limit')!.at(-1)!, 'limit') : null;
   const delayMs = flags.values.has('delay-ms') ? parsePositiveInt(flags.values.get('delay-ms')!.at(-1)!, 'delay-ms', { allowZero: true }) : null;
   const maxPages = flags.values.has('max-pages') ? parsePositiveInt(flags.values.get('max-pages')!.at(-1)!, 'max-pages') : DEFAULT_MAX_PAGES;
-  return { year, institutions, all, limit, refresh: flags.booleans.has('refresh'), delayMs, maxPages };
+  const concurrency = flags.values.has('concurrency') ? parsePositiveInt(flags.values.get('concurrency')!.at(-1)!, 'concurrency') : null;
+  return { year, institutions, all, limit, refresh: flags.booleans.has('refresh'), delayMs, maxPages, concurrency };
 }
 
 export interface DetailHarvestArgs {
@@ -260,10 +262,11 @@ export interface DetailHarvestArgs {
   limit: number;
   refresh: boolean;
   delayMs: number | null;
+  concurrency: number | null;
 }
 
 export function parseDetailHarvestArgs(args: string[]): DetailHarvestArgs {
-  const flags = parseFlags(args, new Set(['year', 'institution', 'kode', 'kind', 'limit', 'delay-ms']), new Set(['refresh']), USAGE_DETAILS);
+  const flags = parseFlags(args, new Set(['year', 'institution', 'kode', 'kind', 'limit', 'delay-ms', 'concurrency']), new Set(['refresh']), USAGE_DETAILS);
   const year = flags.values.has('year') ? parseYear(flags.values.get('year')!.at(-1)!) : null;
   const institutions = [...new Set((flags.values.get('institution') ?? []).flatMap(parseInstitutionList))];
   let kinds: DetailKind[] = [...DETAIL_KINDS];
@@ -279,6 +282,7 @@ export function parseDetailHarvestArgs(args: string[]): DetailHarvestArgs {
   const delayMs = flags.values.has('delay-ms')
     ? parsePositiveInt(flags.values.get('delay-ms')!.at(-1)!, 'delay-ms', { allowZero: true })
     : null;
+  const concurrency = flags.values.has('concurrency') ? parsePositiveInt(flags.values.get('concurrency')!.at(-1)!, 'concurrency') : null;
   const kodes = [
     ...new Set(
       (flags.values.get('kode') ?? []).flatMap((v) =>
@@ -292,7 +296,7 @@ export function parseDetailHarvestArgs(args: string[]): DetailHarvestArgs {
   for (const kode of kodes) {
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(kode)) throw new Error(`invalid kode_paket "${kode}"\n${USAGE_DETAILS}`);
   }
-  return { year, institutions, kodes, kinds, limit, refresh: flags.booleans.has('refresh'), delayMs };
+  return { year, institutions, kodes, kinds, limit, refresh: flags.booleans.has('refresh'), delayMs, concurrency };
 }
 
 // --- Detail normalisation ----------------------------------------------------------------

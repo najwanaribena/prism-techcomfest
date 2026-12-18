@@ -117,6 +117,37 @@ export async function readHarvestRequest(sql: Sql, id: number): Promise<HarvestR
   return row ? toView(sql, row) : null;
 }
 
+export interface ProvisionalRowsPage {
+  request: HarvestRequestView;
+  /** Rows loaded so far, in dashboard order; empty unless a scope request is running. */
+  rows: Record<string, unknown>[];
+  /** Rows loaded so far (the pageable total). */
+  loaded: number;
+}
+
+/**
+ * Page through the provisional rows of a running table harvest (rows captured so far, not yet
+ * validated). Null for an unknown request.
+ */
+export async function readHarvestRequestRows(
+  sql: Sql,
+  id: number,
+  { offset, limit }: { offset: number; limit: number },
+): Promise<ProvisionalRowsPage | null> {
+  const [row] = await sql<Row[]>`select * from inaproc_harvest_requests where id = ${id}`;
+  if (!row) return null;
+  const request = await toView(sql, row);
+  if (row.kind !== 'scope' || row.status !== 'running') return { request, rows: [], loaded: 0 };
+  const [count] = await sql<{ n: number }[]>`
+    select count(*)::int as n from inaproc_harvest_provisional_rows
+    where institution_code = ${row.institution_code} and year = ${row.year}`;
+  const rows = await sql<{ row: Record<string, unknown> }[]>`
+    select row from inaproc_harvest_provisional_rows
+    where institution_code = ${row.institution_code} and year = ${row.year}
+    order by row_no offset ${offset} limit ${limit}`;
+  return { request, rows: rows.map((r) => r.row), loaded: count?.n ?? 0 };
+}
+
 /** Default year for a scope request: the newest year already harvested/imported, else last year. */
 export async function defaultRequestYear(sql: Sql): Promise<number> {
   const [row] = await sql<{ y: number | null }[]>`

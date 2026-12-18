@@ -51,13 +51,13 @@ export const jobs: Record<string, Job> = {
   },
   'inaproc:harvest': {
     description:
-      'HTTP fetch harvest of data.inaproc.id/realisasi tables for a queue of institutions/years (signed dashboard API, no browser). Args: --year=YYYY (--all | --institution=CODE[,CODE]) [--limit=N] [--refresh] [--delay-ms=N].',
+      'HTTP fetch harvest of data.inaproc.id/realisasi tables for a queue of institutions/years (signed dashboard API, no browser). Args: --year=YYYY (--all | --institution=CODE[,CODE]) [--limit=N] [--refresh] [--delay-ms=N] [--concurrency=N].',
     schedule: null,
     run: harvestInaprocDashboard,
   },
   'inaproc:harvest-details': {
     description:
-      'HTTP fetch capture of Realisasi package detail responses (E-Katalog 6.0 items, Tender detail + jadwal). Args: [--year=YYYY] [--institution=CODE] [--kind=ekatalog|tender|all] [--limit=N] [--refresh].',
+      'HTTP fetch capture of Realisasi package detail responses (E-Katalog 6.0 items, Tender detail + jadwal). Args: [--year=YYYY] [--institution=CODE] [--kind=ekatalog|tender|all] [--limit=N] [--refresh] [--concurrency=N].',
     schedule: null,
     run: harvestInaprocDetails,
   },

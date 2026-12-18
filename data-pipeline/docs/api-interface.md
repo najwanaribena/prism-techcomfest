@@ -736,6 +736,7 @@ Kalau halaman membuka instansi yang realisasinya belum dimuat (`loaded: false`) 
 |---|---|---|
 | `POST` | `/realization/harvest-requests` | body `{ "institution": "D265", "year"?: 2025 }` (tabel realisasi satu instansi; default tahun = tahun terbaru yang sudah dimuat) **atau** `{ "kode_paket": "..." }` (detail satu paket). `202` = masuk antrean, `200` = sudah ada / sudah antre / baru gagal. `404` instansi/paket tidak dikenal, `422` tahun di luar rentang atau sumber transaksi tidak punya detail, `503` antrean penuh. |
 | `GET` | `/realization/harvest-requests/{id}` | status permintaan (`no-store`). |
+| `GET` | `/realization/harvest-requests/{id}/rows?offset=&limit=` | baris yang **sudah** terambil oleh harvest tabel yang sedang berjalan, urutan dashboard, `limit` ≤ 100 (`no-store`). `meta.loaded` = jumlah baris yang bisa dipaginasi sejauh ini, `meta.rows_total` = total tabel di dashboard. Sementara & belum divalidasi; kosong bila permintaan bukan scope yang sedang `running`. Setelah `done`, baca tabel resmi dari `/realization`. |
 
 ```ts
 interface HarvestRequest {
