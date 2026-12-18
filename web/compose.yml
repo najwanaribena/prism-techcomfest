@@ -11,7 +11,8 @@ services:
     ports:
       - "127.0.0.1:${WEB_DB_PORT:-5435}:5432"
     volumes:
-      - prism_web_pgdata:/var/lib/postgresql/data
+      # Postgres 18+ keeps its data in a versioned subfolder of /var/lib/postgresql.
+      - prism_web_pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U prism_web -d prism_web"]
       interval: 5s
