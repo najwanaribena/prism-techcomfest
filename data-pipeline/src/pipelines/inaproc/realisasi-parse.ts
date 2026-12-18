@@ -106,63 +106,54 @@ export function downloadedAtFromName(fileName: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** Parse a whole CSV. Throws on a header that is not the known export, or on a malformed row. */
-export function parseRealisasiCsv(bytes: Buffer | string): { lines: RealisasiLine[]; scopes: Scope[] } {
-  const records = parse(bytes, { bom: true, skip_empty_lines: true, relax_column_count: false }) as string[][];
-  const header = (records.shift() ?? []).map((h) => h.trim());
-  if (header.join(',') !== REALISASI_COLUMNS.join(',')) {
-    throw new Error(`not an INAPROC Realisasi export: header is "${header.join(',')}"`);
+type CsvRecord = Record<(typeof REALISASI_COLUMNS)[number], string>;
+
+/** One line of a parsed source record (CSV row or dashboard API table row). */
+function normalizeRealisasiRecord(r: CsvRecord, row: number): RealisasiLine {
+  const institution = text(r.nama_instansi);
+  const kodePaket = text(r.kode_paket);
+  const sumber = text(r.sumber_transaksi);
+  const year = Number(text(r.tahun_anggaran));
+  if (!institution || !kodePaket || !sumber || !Number.isInteger(year)) {
+    throw new Error(`row ${row}: missing nama_instansi, kode_paket, sumber_transaksi or tahun_anggaran`);
   }
+  const satker = parseSatker(r.nama_satuan_kerja);
+  const kodeRup = text(r.kode_rup);
+  try {
+    return {
+      institution_name: institution,
+      satker_raw: r.nama_satuan_kerja.trim(),
+      satker_name: satker.name,
+      satker_code: satker.code,
+      kode_paket: kodePaket,
+      kode_rup_raw: kodeRup,
+      kode_rups: parseKodeRups(kodeRup),
+      year,
+      sumber_transaksi: sumber,
+      sumber_dana: text(r.sumber_dana),
+      supplier_name: text(r.nama_penyedia),
+      metode_pengadaan: text(r.metode_pengadaan),
+      jenis_pengadaan: text(r.jenis_pengadaan),
+      nama: r.nama_paket.trim(),
+      status_paket: text(r.status_paket),
+      tahapan_pengadaan: text(r.tahapan_pengadaan),
+      is_tahun_jamak: parseYesNo(r.is_tahun_jamak),
+      informasi_tahun_jamak: text(r.informasi_tahun_jamak),
+      nilai_pagu: parseAmount(r.nilai_pagu),
+      total_nilai: parseAmount(r.total_nilai),
+      nilai_pdn: parseAmount(r.nilai_pdn),
+      nilai_umk: parseAmount(r.nilai_umk),
+      line_no: 0,
+      lines_in_order: 0,
+      source_row: row,
+    };
+  } catch (err) {
+    throw new Error(`row ${row}: ${(err as Error).message}`);
+  }
+}
 
-  const lines: RealisasiLine[] = records.map((rec, i) => {
-    const r = Object.fromEntries(REALISASI_COLUMNS.map((c, j) => [c, rec[j] ?? ''])) as Record<
-      (typeof REALISASI_COLUMNS)[number],
-      string
-    >;
-    const row = i + 1;
-    const institution = text(r.nama_instansi);
-    const kodePaket = text(r.kode_paket);
-    const sumber = text(r.sumber_transaksi);
-    const year = Number(text(r.tahun_anggaran));
-    if (!institution || !kodePaket || !sumber || !Number.isInteger(year)) {
-      throw new Error(`row ${row}: missing nama_instansi, kode_paket, sumber_transaksi or tahun_anggaran`);
-    }
-    const satker = parseSatker(r.nama_satuan_kerja);
-    const kodeRup = text(r.kode_rup);
-    try {
-      return {
-        institution_name: institution,
-        satker_raw: r.nama_satuan_kerja.trim(),
-        satker_name: satker.name,
-        satker_code: satker.code,
-        kode_paket: kodePaket,
-        kode_rup_raw: kodeRup,
-        kode_rups: parseKodeRups(kodeRup),
-        year,
-        sumber_transaksi: sumber,
-        sumber_dana: text(r.sumber_dana),
-        supplier_name: text(r.nama_penyedia),
-        metode_pengadaan: text(r.metode_pengadaan),
-        jenis_pengadaan: text(r.jenis_pengadaan),
-        nama: r.nama_paket.trim(),
-        status_paket: text(r.status_paket),
-        tahapan_pengadaan: text(r.tahapan_pengadaan),
-        is_tahun_jamak: parseYesNo(r.is_tahun_jamak),
-        informasi_tahun_jamak: text(r.informasi_tahun_jamak),
-        nilai_pagu: parseAmount(r.nilai_pagu),
-        total_nilai: parseAmount(r.total_nilai),
-        nilai_pdn: parseAmount(r.nilai_pdn),
-        nilai_umk: parseAmount(r.nilai_umk),
-        line_no: 0,
-        lines_in_order: 0,
-        source_row: row,
-      };
-    } catch (err) {
-      throw new Error(`row ${row}: ${(err as Error).message}`);
-    }
-  });
-
-  // Multi-line orders (E-Katalog 5.0 lists one row per item): number the lines of each order.
+/** Number lines of multi-line orders (E-Katalog 5.0 lists one row per item) and group scopes. */
+function finalizeLines(lines: RealisasiLine[]): { lines: RealisasiLine[]; scopes: Scope[] } {
   const groups = new Map<string, RealisasiLine[]>();
   for (const l of lines) {
     const key = `${l.sumber_transaksi}\u0000${l.kode_paket}`;
@@ -181,6 +172,120 @@ export function parseRealisasiCsv(bytes: Buffer | string): { lines: RealisasiLin
     scopes.set(key, s);
   }
   return { lines, scopes: [...scopes.values()] };
+}
+
+/** Parse a whole CSV. Throws on a header that is not the known export, or on a malformed row. */
+export function parseRealisasiCsv(bytes: Buffer | string): { lines: RealisasiLine[]; scopes: Scope[] } {
+  const records = parse(bytes, { bom: true, skip_empty_lines: true, relax_column_count: false }) as string[][];
+  const header = (records.shift() ?? []).map((h) => h.trim());
+  if (header.join(',') !== REALISASI_COLUMNS.join(',')) {
+    throw new Error(`not an INAPROC Realisasi export: header is "${header.join(',')}"`);
+  }
+  const lines = records.map((rec, i) => {
+    const r = Object.fromEntries(REALISASI_COLUMNS.map((c, j) => [c, rec[j] ?? ''])) as CsvRecord;
+    return normalizeRealisasiRecord(r, i + 1);
+  });
+  return finalizeLines(lines);
+}
+
+/**
+ * Dashboard API table rows use JSON types (null, numbers, booleans) instead of CSV text.
+ * Convert them to the same text shape the CSV parser uses, so one normaliser handles both.
+ */
+function jsonValueToText(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'boolean') return value ? 'yes' : 'no';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('unexpected non-finite number');
+    const s = String(value);
+    return /[eE]/.test(s) ? value.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 10 }) : s;
+  }
+  throw new Error('unexpected JSON value in table row');
+}
+
+export interface HarvestMeta {
+  institution_code: string;
+  year: number;
+  source_url: string;
+  captured_at: string;
+  table_total_rows: number;
+  pages: number;
+}
+
+/**
+ * Raw artifact of one harvested (institution, year) from data.inaproc.id:
+ * first line is metadata, every following line is one raw tableRows object.
+ */
+export function serializeRealisasiHarvest(meta: HarvestMeta, rows: unknown[]): Buffer {
+  const lines = [
+    JSON.stringify({ _type: 'meta', ...meta }),
+    ...rows.map((row) => JSON.stringify({ _type: 'row', row })),
+  ];
+  return Buffer.from(`${lines.join('\n')}\n`, 'utf8');
+}
+
+export function parseRealisasiHarvestJsonl(bytes: Buffer | string): {
+  meta: HarvestMeta;
+  lines: RealisasiLine[];
+  scopes: Scope[];
+  rows: number;
+} {
+  const textBytes = typeof bytes === 'string' ? bytes : bytes.toString('utf8');
+  const rawLines = textBytes.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (rawLines.length === 0) throw new Error('empty harvest artifact');
+  let metaObj: Record<string, unknown>;
+  try {
+    metaObj = JSON.parse(rawLines[0]!) as Record<string, unknown>;
+  } catch {
+    throw new Error('harvest artifact line 1 is not valid JSON');
+  }
+  if (metaObj._type !== 'meta') throw new Error('harvest artifact does not start with a meta line');
+  const institutionCode = typeof metaObj.institution_code === 'string' ? metaObj.institution_code.trim() : '';
+  const year = Number(metaObj.year);
+  const sourceUrl = typeof metaObj.source_url === 'string' ? metaObj.source_url.trim() : '';
+  const capturedAt = typeof metaObj.captured_at === 'string' ? metaObj.captured_at.trim() : '';
+  const totalRows = Number(metaObj.table_total_rows);
+  const pages = Number(metaObj.pages);
+  if (!institutionCode || !sourceUrl || !capturedAt || !Number.isInteger(year) || !Number.isInteger(totalRows) || totalRows < 0 || !Number.isInteger(pages) || pages < 0) {
+    throw new Error('harvest artifact meta is missing required fields');
+  }
+  if (Number.isNaN(new Date(capturedAt).getTime())) throw new Error('harvest artifact captured_at is not a date');
+  const meta: HarvestMeta = {
+    institution_code: institutionCode,
+    year,
+    source_url: sourceUrl,
+    captured_at: capturedAt,
+    table_total_rows: totalRows,
+    pages,
+  };
+
+  const lines: RealisasiLine[] = [];
+  for (let i = 1; i < rawLines.length; i++) {
+    let obj: Record<string, unknown>;
+    try {
+      obj = JSON.parse(rawLines[i]!) as Record<string, unknown>;
+    } catch {
+      throw new Error(`harvest artifact line ${i + 1} is not valid JSON`);
+    }
+    if (obj._type !== 'row' || !obj.row || typeof obj.row !== 'object' || Array.isArray(obj.row)) {
+      throw new Error(`harvest artifact line ${i + 1} is not a row record`);
+    }
+    const rawRow = obj.row as Record<string, unknown>;
+    try {
+      const rec = Object.fromEntries(
+        REALISASI_COLUMNS.map((c) => [c, jsonValueToText(rawRow[c])]),
+      ) as CsvRecord;
+      lines.push(normalizeRealisasiRecord(rec, i));
+    } catch (err) {
+      const message = (err as Error).message;
+      throw new Error(message.startsWith(`row ${i}:`) ? message : `line ${i}: ${message}`);
+    }
+  }
+  if (lines.length !== meta.table_total_rows) {
+    throw new Error(`harvest artifact has ${lines.length} rows but meta says ${meta.table_total_rows}`);
+  }
+  return { meta, ...finalizeLines(lines), rows: lines.length };
 }
 
 /**

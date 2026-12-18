@@ -1,6 +1,6 @@
 # PRISM Data API: gambaran untuk tim web
 
-> **Draf v0.6, 18 Desember 2026.** Pegangan untuk tim web (dan coding agent-nya): data apa yang ada, bentuknya, fitur apa yang bisa dibangun di atasnya, dan aturan tampilannya. Bentuknya belum dikunci. Kalau UI butuh field atau endpoint lain, catat dan kabari tim data.
+> **Draf v0.7, 18 Desember 2026.** Pegangan untuk tim web (dan coding agent-nya): data apa yang ada, bentuknya, fitur apa yang bisa dibangun di atasnya, dan aturan tampilannya. Bentuknya belum dikunci. Kalau UI butuh field atau endpoint lain, catat dan kabari tim data.
 >
 > - Spec yang selalu sesuai kode: `GET /openapi.json` (snapshot: [`api-examples/openapi.json`](api-examples/openapi.json)).
 > - Contoh respons **asli** per endpoint ada di [`api-examples/`](api-examples/) dan siap dipakai sebagai fixture.
@@ -144,9 +144,9 @@ Status: **Siap** = endpoint sudah ada · **Sebagian** = bisa, dengan batasan · 
 | 16 | Ringkasan RUP per instansi (pagu per jenis/metode) | `/institutions/{code}/rup-summary` | Siap | Cakupan parsial, tampilkan `coverage` |
 | 17 | Opsi dropdown filter (tahun, jenis pengadaan, metode, sumber dana, provinsi, kab/kota) | `/rup/facets` | Siap | Bisa per tahun/instansi; `?provinsi=` mengisi kab/kota |
 | 18 | **Peta per provinsi** (realisasi Pemprov, porsi PDN, paket RUP per lokasi) | `/regions/provinces` | Sebagian | 38 provinsi. Geometri batas wilayah disediakan web (cek lisensinya). Lihat §8.4 |
-| 19 | **Realisasi per paket/pesanan** (e-Katalog, non tender, pencatatan, swakelola), penyedia, status, PDN | `/institutions/{code}/realization`, `/realization`, `/realization/coverage` | Sebagian | Hanya instansi/tahun yang CSV-nya sudah diunduh tim (cek `coverage`). Lihat §8.5 |
+| 19 | **Realisasi per paket/pesanan** (e-Katalog, non tender, pencatatan, swakelola), penyedia, status, PDN | `/institutions/{code}/realization`, `/realization`, `/realization/coverage` | Sebagian | Hanya instansi/tahun yang CSV-nya diunduh tim atau hasil harvest dashboard sudah dimuat (cek `coverage`). Lihat §8.5 |
 | 19b | **Cari barang yang dibeli** (nama barang di pesanan e-Katalog 5.0, nama paket lainnya) | `/realization?q=`, `/search` | Sebagian | Nilai baris, **bukan harga satuan** |
-| 19c | Rincian barang pesanan e-Katalog 6.0 (produk, jumlah, harga satuan) | tautan `inaproc_url` | Tautan saja | Data hanya di halaman detail INAPROC |
+| 19c | Rincian barang pesanan e-Katalog 6.0 (produk, jumlah, harga satuan) + detail Tender (jadwal) | `/realization/{kode_paket}/detail` | Siap (paket yang sudah diambil) | Disimpan dari tampilan detail dashboard untuk paket yang diproses job `inaproc:harvest-details`. `null` = belum diambil. Lihat §8.5 |
 | 20 | Perbandingan harga (e-Katalog / harga pasar) | n/a | Belum bisa | Tidak ada harga satuan, jumlah, dan spesifikasi yang sepadan di data publik yang kita punya |
 | 21 | Ekspor CSV | n/a | Direncanakan | |
 
@@ -186,6 +186,7 @@ interface Provenance {
 | `pagu`, `total_pagu`, `plan.budget_amount` | "Pagu (rencana)" | Batas anggaran yang direncanakan | SiRUP, OCDS plan |
 | `tender_min_value` | "Perkiraan HPS*" | **Dugaan** HPS. Penerbit tidak mengonfirmasinya, dan 819 award melebihi nilai ini. | OCDS |
 | `award_value` | "Nilai penetapan pemenang" | Hasil pemilihan. **Bukan** nilai kontrak atau pembayaran. | OCDS |
+| `harga_satuan` / `subtotal` (detail E-Katalog 6.0) | "Harga satuan" / "Subtotal" | Nilai transaksi per barang dari halaman detail pesanan; **bukan** harga tayang katalog | INAPROC (detail) |
 | `rup_value_idr` | "Nilai RUP 2025" | Total rencana instansi | LKPP |
 | `realization_value_idr` | "Realisasi 2025" | Total realisasi instansi | LKPP |
 | `pdn_realization_value_idr` | "Realisasi produk dalam negeri 2025" | Bagian realisasi untuk PDN | LKPP |
@@ -616,7 +617,7 @@ interface Provinces { data: ProvinceRow[]; lkpp: { year: number | null; fetched_
 
 ### 8.5 Realisasi per paket/pesanan (Data INAPROC)
 
-Datanya berasal dari tabel "Realisasi" di data.inaproc.id, yang **diunduh tim per instansi per tahun**. Jadi cakupannya hanya instansi yang sudah diunduh, dan selalu tampilkan cakupan itu (`/realization/coverage`, atau `coverage` di ringkasan instansi).
+Datanya berasal dari tabel "Realisasi" di data.inaproc.id, yang **diunduh tim per instansi per tahun** (CSV manual) atau **dihasilkan job harvest dashboard** (`inaproc:harvest`, baris yang sama, lihat `data-acquisition.md`). Jadi cakupannya hanya instansi/tahun yang sudah dimuat, dan selalu tampilkan cakupan itu (`/realization/coverage`, atau `coverage` di ringkasan instansi).
 
 ```ts
 interface RealizationLine {
@@ -683,6 +684,45 @@ interface RealizationCoverageRow {
 - **Pesanan multi-barang e-Katalog 5.0:** ambil semua barisnya dengan `kode_paket=`, lalu tampilkan sebagai daftar barang.
 - **Tombol "Lihat rincian di INAPROC"** kalau `inaproc_url` ada.
 
+**Detail per paket (opsional, hasil `inaproc:harvest-details`):**
+
+```ts
+// GET /realization/{kode_paket}/detail → selalu 200; ekatalog/tender null = belum ditangkap
+type DetailProvenance = { source_id: 'inaproc'; source_url: string; fetched_at: string; ingestion_run_id: number };
+interface EkatalogItemDetail {
+  line_no: number; order_id: string | null; kode_produk: string | null; nama_produk: string | null;
+  kode_kategori: string | null; nama_kategori: string | null;
+  harga_asli: number | null; harga_satuan: number | null; kuantitas: number | null; subtotal: number | null;
+  is_inovasi: boolean | null; tahun_anggaran: number | null;
+}
+interface RealizationDetail {
+  data: {
+    kode_paket: string;
+    ekatalog: {
+      has_detail: boolean; sumber_transaksi: string | null; year: number | null; institution_code: string | null;
+      provenance: DetailProvenance;
+      pesanan: {
+        order_id: string | null; jenis_klpd: string | null; nama_klpd: string | null; nama_satker: string | null;
+        nama_paket: string | null; jenis_pengadaan: string | null; metode_pengadaan: string | null;
+        lokasi: Record<string, unknown>[] | null; data_rup: Record<string, unknown>[];
+      } | null;
+      items: EkatalogItemDetail[];
+    } | null;
+    tender: {
+      has_detail: boolean; sumber_transaksi: string | null; year: number | null; institution_code: string | null;
+      provenance: DetailProvenance;
+      detail: Record<string, unknown> | null;   // field sumber, mis. nama_tender, nilai_hps, nilai_pagu, kode_tender, tanggal_tender, ...
+      jadwal: Record<string, unknown>[] | null; // [{ tahapan, mulai, akhir }, ...]
+    } | null;
+  };
+  notes: string[];
+}
+```
+
+- `ekatalog` terisi untuk pesanan **E-Katalog 6.0** yang sudah diproses; `tender` untuk sumber **Tender** (`Tender`, `Tender Versi 5`, dsb.). E-Katalog 5.0 dan Non Tender mengembalikan `detail=null` di sumber, jadi tidak diambil.
+- `has_detail: false` berarti detail sudah dicoba tetapi sumber menjawab `null`; `null` pada `ekatalog`/`tender` berarti belum pernah dicoba. UI bisa memakai `inaproc_url` sebagai tombol "Lihat di INAPROC" tetap.
+- Harga dan jumlah di `items` adalah nilai transaksi dari detail pesanan; jangan menyebutnya harga tayang katalog. Untuk ringkasan per paket, `total_nilai` di daftar realisasi tetap "nilai tercatat".
+
 **Aturan tampilan:**
 - `total_nilai` ditulis "nilai tercatat". Jangan menyebutnya harga satuan atau nilai kontrak.
 - Selalu tampilkan sumber ("Data INAPROC, diunduh {downloaded_at}") dan cakupannya.
@@ -692,7 +732,7 @@ interface RealizationCoverageRow {
 
 | Panggilan | Waktu (lokal) |
 |---|---|
-| Detail (`/tenders/{ocid}`, `/suppliers/{id}`, `/institutions/{code}`), statistik | 5–20 ms |
+| Detail (`/tenders/{ocid}`, `/suppliers/{id}`, `/institutions/{code}`, `/realization/{kode_paket}/detail`), statistik | 5–20 ms |
 | `/tenders` dengan filter instansi atau penyedia | 10–20 ms |
 | `/tenders` tanpa filter, urut nilai, atau pencarian judul `q` | 100–400 ms |
 | `/rup` | 10–50 ms |

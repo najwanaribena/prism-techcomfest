@@ -1,9 +1,12 @@
-// INAPROC "Realisasi" packages and orders (from CSVs downloaded by hand per institution and year):
+// INAPROC "Realisasi" packages and orders (from CSVs downloaded by hand, or harvested from the
+// public Realisasi dashboard through a headful browser; both land in the same tables):
 //   GET /v1/realization                         search/filter rows (packages, or item lines of E-Katalog 5.0 orders)
 //   GET /v1/realization/coverage                which institution/year/source exports are loaded
+//   GET /v1/realization/{kode_paket}/detail     captured package detail (E-Katalog 6.0 items, Tender detail + schedule)
 //   GET /v1/institutions/{code}/realization     per-institution summary for one year
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Sql } from '../../db/client.ts';
+import { parseLokasi, textOrNull } from '../../pipelines/inaproc/dashboard-parse.ts';
 import { inaprocDetailUrl } from '../../pipelines/inaproc/realisasi-parse.ts';
 import { ErrorSchema, PageMetaSchema, PaginationQuery } from '../schemas.ts';
 
@@ -11,12 +14,94 @@ const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export const REALIZATION_NOTES = [
-  'Source: Data INAPROC (LKPP), "Realisasi" table, exported with "Download CSV" per institution and year by the PRISM team. Only the institutions and years listed in /v1/realization/coverage are loaded; absence of a package elsewhere means "not loaded", not "no spending".',
+  'Source: Data INAPROC (LKPP), "Realisasi" table, exported with "Download CSV" per institution and year by the PRISM team or harvested from the public Realisasi dashboard with the same rows. Only the institutions and years listed in /v1/realization/coverage are loaded; absence of a package elsewhere means "not loaded", not "no spending".',
   'total_nilai is the value recorded for the package/order (for multi-line E-Katalog 5.0 orders: the value of one line). It is not a unit price; the export has no quantities.',
   'nilai_pagu is the plan (pagu); it is often 0 on catalogue lines.',
   'supplier_name is the name as written in the export. The export has no supplier id, so suppliers are grouped by exact name only.',
   'inaproc_url links to the package page on data.inaproc.id (item details of E-Katalog 6.0 orders are shown there); it is null for transaction sources whose page format is not verified.',
 ];
+
+export const REALIZATION_DETAIL_NOTES = [
+  'Package details are captured from the public detail view of data.inaproc.id. Only some packages have a detail response; a null kind means it has not been captured yet.',
+  'ekatalog detail exists for E-Katalog 6.0 orders and lists the ordered items with quantity, unit price and subtotal (transaction values, not catalogue display prices). E-Katalog 5.0 / Non Tender detail responses return detail=null at the source.',
+  'tender detail exists for Tender sources: the source detail fields and the tender schedule (jadwal) when present.',
+  'Unit prices and quantities here come from the detail response; a Realisasi table row alone only has the recorded package/line value (total_nilai).',
+];
+
+const DetailProvenanceSchema = z.object({
+  source_id: z.literal('inaproc'),
+  source_url: z.string(),
+  fetched_at: z.string(),
+  ingestion_run_id: z.number().int(),
+});
+
+const DetailMetaSchema = z.object({
+  has_detail: z.boolean(),
+  sumber_transaksi: z.string().nullable(),
+  year: z.number().int().nullable(),
+  institution_code: z.string().nullable(),
+  provenance: DetailProvenanceSchema,
+});
+
+const EkatalogOrderSchema = z.object({
+  order_id: z.string().nullable(),
+  jenis_klpd: z.string().nullable(),
+  nama_klpd: z.string().nullable(),
+  nama_satker: z.string().nullable(),
+  nama_paket: z.string().nullable(),
+  jenis_pengadaan: z.string().nullable(),
+  metode_pengadaan: z.string().nullable(),
+  lokasi: z.array(z.record(z.string(), z.unknown())).nullable(),
+  data_rup: z.array(z.record(z.string(), z.unknown())),
+});
+
+const EkatalogItemSchema = z.object({
+  line_no: z.number().int(),
+  order_id: z.string().nullable(),
+  kode_produk: z.string().nullable(),
+  nama_produk: z.string().nullable(),
+  kode_kategori: z.string().nullable(),
+  nama_kategori: z.string().nullable(),
+  harga_asli: z.number().nullable(),
+  harga_satuan: z.number().nullable(),
+  kuantitas: z.number().nullable(),
+  subtotal: z.number().nullable(),
+  is_inovasi: z.boolean().nullable(),
+  tahun_anggaran: z.number().int().nullable(),
+});
+
+const EkatalogDetailSchema = DetailMetaSchema.extend({
+  pesanan: EkatalogOrderSchema.nullable(),
+  items: z.array(EkatalogItemSchema),
+});
+
+const TenderDetailSchema = DetailMetaSchema.extend({
+  detail: z.record(z.string(), z.unknown()).nullable(),
+  jadwal: z.array(z.record(z.string(), z.unknown())).nullable(),
+});
+
+function recordArray(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((v): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
+}
+
+function normalizeEkatalogPesanan(detail: unknown): z.infer<typeof EkatalogOrderSchema> | null {
+  if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return null;
+  const raw = (detail as Record<string, unknown>).pesanan;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const p = raw as Record<string, unknown>;
+  return {
+    order_id: textOrNull(p.order_id),
+    jenis_klpd: textOrNull(p.jenis_klpd),
+    nama_klpd: textOrNull(p.nama_klpd),
+    nama_satker: textOrNull(p.nama_satker),
+    nama_paket: textOrNull(p.nama_paket),
+    jenis_pengadaan: textOrNull(p.jenis_pengadaan),
+    metode_pengadaan: textOrNull(p.metode_pengadaan),
+    lokasi: parseLokasi(p.lokasi),
+    data_rup: recordArray(p.data_rup),
+  };
+}
 
 const LineSchema = z
   .object({
@@ -338,6 +423,111 @@ export function realizationRoutes(sql: Sql) {
           },
           coverage: coverage.filter((r) => r.year === year),
           notes: REALIZATION_NOTES,
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/realization/{kode_paket}/detail',
+      tags: ['Realization (INAPROC)'],
+      summary: 'Captured package detail (E-Katalog 6.0 items, Tender detail + schedule)',
+      description: REALIZATION_DETAIL_NOTES.map((n) => `- ${n}`).join('\n'),
+      request: {
+        params: z.object({
+          kode_paket: z
+            .string()
+            .regex(/^[A-Za-z0-9_-]{1,80}$/)
+            .openapi({ example: '01K99F2KVQY66E2XY51WYG63S6' }),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'Captured details; kinds are null when not captured yet',
+          content: {
+            'application/json': {
+              schema: z.object({
+                data: z.object({
+                  kode_paket: z.string(),
+                  ekatalog: EkatalogDetailSchema.nullable(),
+                  tender: TenderDetailSchema.nullable(),
+                }),
+                notes: z.array(z.string()),
+              }),
+            },
+          },
+        },
+        400: { description: 'Invalid kode_paket', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const { kode_paket } = c.req.valid('param');
+      const rows = await sql<Record<string, any>[]>`
+        select id, kode_paket, detail_kind, sumber_transaksi, year, institution_code, has_detail,
+               detail, jadwal, source_url, fetched_at, ingestion_run_id
+        from inaproc_realisasi_details where kode_paket = ${kode_paket}`;
+
+      let ekatalog: z.infer<typeof EkatalogDetailSchema> | null = null;
+      let tender: z.infer<typeof TenderDetailSchema> | null = null;
+      for (const row of rows) {
+        const provenance = {
+          source_id: 'inaproc' as const,
+          source_url: String(row.source_url),
+          fetched_at: new Date(row.fetched_at).toISOString(),
+          ingestion_run_id: Number(row.ingestion_run_id),
+        };
+        const base = {
+          has_detail: Boolean(row.has_detail),
+          sumber_transaksi: row.sumber_transaksi ?? null,
+          year: row.year ?? null,
+          institution_code: row.institution_code ?? null,
+          provenance,
+        };
+        if (row.detail_kind === 'ekatalog') {
+          const items = row.has_detail
+            ? await sql<Record<string, any>[]>`
+                select line_no, order_id, kode_produk, nama_produk, kode_kategori, nama_kategori,
+                       harga_asli, harga_satuan, kuantitas, subtotal, is_inovasi, tahun_anggaran
+                from inaproc_realisasi_ekatalog_items
+                where detail_id = ${row.id} order by line_no`
+            : [];
+          ekatalog = {
+            ...base,
+            pesanan: row.has_detail ? normalizeEkatalogPesanan(row.detail) : null,
+            items: items.map((item) => ({
+              line_no: item.line_no,
+              order_id: item.order_id ?? null,
+              kode_produk: item.kode_produk ?? null,
+              nama_produk: item.nama_produk ?? null,
+              kode_kategori: item.kode_kategori ?? null,
+              nama_kategori: item.nama_kategori ?? null,
+              harga_asli: num(item.harga_asli),
+              harga_satuan: num(item.harga_satuan),
+              kuantitas: num(item.kuantitas),
+              subtotal: num(item.subtotal),
+              is_inovasi: item.is_inovasi ?? null,
+              tahun_anggaran: item.tahun_anggaran ?? null,
+            })),
+          };
+        } else if (row.detail_kind === 'tender') {
+          tender = {
+            ...base,
+            detail:
+              row.has_detail && row.detail && typeof row.detail === 'object' && !Array.isArray(row.detail)
+                ? (row.detail as Record<string, unknown>)
+                : null,
+            jadwal: Array.isArray(row.jadwal) ? recordArray(row.jadwal) : null,
+          };
+        }
+      }
+
+      return c.json(
+        {
+          data: { kode_paket, ekatalog, tender },
+          notes: REALIZATION_DETAIL_NOTES,
         },
         200,
       );

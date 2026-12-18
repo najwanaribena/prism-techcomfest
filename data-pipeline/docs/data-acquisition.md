@@ -17,7 +17,7 @@ Semua angka beban di sini **hitungan dari hasil uji 17 Des 2026**, bukan janji. 
 | S1 OCDS | **Batch impor sekali** (cek ulang bulanan) | Bulanan | Datanya statis; publisher praktis berhenti di 2023 |
 | S4 LKPP | **Batch impor**, cek metadata | Harian (1 request) | Dataset tahunan, jarang berubah |
 | S2 SiRUP | **Worker per jam** (inkremental paket baru) + **on-demand + cache** untuk detail | **Per jam** untuk paket baru; detail TTL 24 jam | Ini satu-satunya sumber yang live dan bisa diambil inkremental dengan murah |
-| S3 INAPROC | **Impor CSV manual** | **Harian paling cepat** | Sumbernya sendiri sinkron sekali sehari (sekitar 02.42 WIB). Ambil per jam tidak ada gunanya |
+| S3 INAPROC | **Impor CSV manual + harvest dashboard (Chrome headful + CDP)** | **Harian paling cepat** | Sumbernya sendiri sinkron sekali sehari (sekitar 02.42 WIB). Harvest bersifat manual per instansi/tahun |
 | S5 e-Katalog | Tidak dipakai | — | S&K belum terverifikasi |
 
 **Apakah update per jam berat?**
@@ -77,9 +77,9 @@ Endpoint: `/sirup/caripaketctr/search` (lihat `scripts/audit/sirup_search.py` da
 - Solusinya: refresh mingguan untuk instansi yang "dipantau" atau paling sering dibuka. Caranya pencarian per instansi; format filter `kldi` belum diketahui, jadi sementara pakai `search[value]` nama instansi.
 - **Jangan** mengambil ulang seluruh 4 juta paket.
 
-### S3 — Data INAPROC (CSV manual)
+### S3 — Data INAPROC (CSV manual + harvest dashboard)
 
-**Realisasi: sudah ada importer** (job `inaproc:realisasi`, 18 Des 2026).
+**Realisasi: sudah ada importer CSV** (job `inaproc:realisasi`, 18 Des 2026).
 
 Cara mengunduh, oleh anggota tim di Chrome biasa:
 1. Buka https://data.inaproc.id/realisasi.
@@ -88,6 +88,8 @@ Cara mengunduh, oleh anggota tim di Chrome biasa:
 4. Klik **Download CSV**. File bernama `data_dashboard_realisasi_table_{YYYYMMDD_HHMMSS}_{id}.csv`. Waktu di nama file adalah UTC dan dipakai sebagai waktu unduh, jadi **jangan ganti nama filenya**.
 5. Taruh file di `data/raw/inbox/inaproc/realisasi/`. Di mini PC: `~/Documents/prism-techcomfest/data-pipeline/data/raw/inbox/inaproc/realisasi/`.
 6. Worker memeriksa folder itu tiap jam (menit ke-20). Untuk impor langsung: `docker compose exec worker node src/cli.ts run inaproc:realisasi`.
+
+Supaya tidak perlu memindahkan file sendiri, jalankan `scripts/ops/ship-inaproc.sh --watch` di laptop pengunduh. Skrip ini memantau `~/Downloads`, mengirim CSV baru ke inbox di mini PC (rsync lewat ssh), lalu langsung menjalankan impor. Tanpa `--watch`, skrip mengirim sekali.
 
 Yang dilakukan importer:
 - Setiap file diimpor **sekali**, dikenali dari sha256-nya, dan tercatat di `inaproc_realisasi_files`.
@@ -101,9 +103,48 @@ Validasi pada Kab. Tegal 2025:
 
 **RUP INAPROC:** belum ada importer. Data RUP per paket diambil dari SiRUP (S2).
 
-**Rincian barang per pesanan e-Katalog 6.0** (produk, jumlah, harga satuan) **tidak ada di CSV**. Datanya hanya tampil di halaman detail tiap pesanan (lihat `data-source-audit.md` S3). API PRISM menautkan setiap pesanan ke halaman itu (`inaproc_url`). Untuk pesanan **e-Katalog 5.0**, CSV-nya sudah berisi satu baris per barang (nama barang + nilai baris), tanpa jumlah dan harga satuan.
+**Rincian barang per pesanan e-Katalog 6.0** (produk, jumlah, harga satuan) **tidak ada di CSV**. Datanya hanya tampil di halaman detail tiap pesanan (lihat `data-source-audit.md` S3). API PRISM menautkan setiap pesanan ke halaman itu (`inaproc_url`), dan untuk paket yang sudah diproses `inaproc:harvest-details`, rinciannya tersedia di `GET /v1/realization/{kode_paket}/detail`. Untuk pesanan **e-Katalog 5.0**, CSV-nya sudah berisi satu baris per barang (nama barang + nilai baris), tanpa jumlah dan harga satuan.
 
-**Yang tidak dilakukan:** crawler otomatis (headless atau headful) yang menyedot `/dashboard-api`. Endpoint ini sengaja menolak klien non-browser, dan volumenya sekitar 5 juta baris per tahun. Kalau butuh otomatisasi, ajukan permohonan resmi lewat https://data.lkpp.go.id/request-data.
+**Harvest dashboard Realisasi (Chrome headful + CDP)** (job `inaproc:harvest` dan `inaproc:harvest-details`, 18 Des 2026).
+
+Tim mengonfirmasi 18 Des 2026 bahwa pengambilan data Realisasi melalui sesi browser Chrome biasa (headful) yang membuka halaman publiknya diperbolehkan. Harvester **tidak memalsukan header** `x-request-time`/`x-secret`: ia membuka `https://data.inaproc.id/realisasi?tahun={TA}&instansi={kode}&limit=100` dengan Chrome asli berprofil sementara, sehingga JavaScript halaman sendiri yang menandatangani request; respons JSON-nya ditangkap lewat Chrome DevTools Protocol (WebSocket mentah, tanpa dependency browser tambahan). Nilai `instansi` adalah kode K/L/PD yang sama dengan kode di master kita (terverifikasi D5/D142), dan query URL mengisi filter halaman. `limit=100` adalah batas pilihan UI.
+
+- **Satu Chrome, satu tab, satu antrean.** Semua scope `(instansi, tahun)` diproses berurutan, tidak paralel. Progres tersimpan di `inaproc_harvest_scopes` (status, halaman, baris, error). Scope `done` dilewati kecuali `--refresh`; scope `failed`/terputus dilanjutkan run berikutnya. `--all` mengambil daftar instansi dari filter dashboard per jenis (1–5).
+- **Jeda sopan.** Default `INAPROC_HARVEST_DELAY_MS` = `SOURCE_DELAY_MS` (1000 ms) setelah respons dashboard terakhir sebelum aksi berikutnya. Respons `429` dihormati (`Retry-After`, jeda 15–120 dtk). Request analytics diblokir; aset situs tetap dimuat agar halaman bekerja wajar. Kalau Cloudflare menampilkan "Akses Ditolak"/challenge, job berhenti dengan error dan **tidak** mencoba menembusnya.
+- **Validasi & penyimpanan.** Tiap halaman tabel (`/dashboard-api/realisasi/table`, paginasi cursor lewat tombol "Berikutnya" milik halaman) divalidasi: filter tahun/instansi, `tableTotalRows` konsisten, dan jumlah baris terkumpul harus sama dengan total; kalau tidak, scope ditandai gagal **tanpa** menghapus data lama. Hasil lengkap diarsipkan sebagai JSONL mentah di `data/raw/harvest/inaproc/realisasi/{tahun}/` dan dicatat di `inaproc_realisasi_files`; barisnya masuk lewat normalizer yang sama dengan CSV, memakai kode instansi dari filter dashboard, dan scope lama yang hilang dari sumber dibersihkan. Nilai mentah API dipertahankan (mis. `nilai_pdn`/`nilai_umk` bisa `null` di API walau CSV ekspor menulis `0`).
+- **Detail per paket.** `inaproc:harvest-details` menelusuri daftar Realisasi per instansi/tahun lalu mengklik tautan `kode_paket` baris (navigasi SPA, tetap satu tab) untuk menangkap respons detail: E-Katalog 6.0 (`/dashboard-api/realisasi/detail/ekatalog?kode=`: produk, kategori, kuantitas, harga satuan, subtotal) dan Tender (`/dashboard-api/realisasi/detail?kode=` + `/dashboard-api/realisasi/detail/jadwal`). E-Katalog 5.0/Non Tender mengembalikan `detail=null` di sumber, jadi tidak diantrikan. Respons disimpan di `inaproc_realisasi_details` + `inaproc_realisasi_ekatalog_items` (percobaan `detail=null` disimpan `has_detail=false` agar tidak diulang) dan diekspos lewat `GET /v1/realization/{kode_paket}/detail`. Default `--limit=500` per run (`--limit=0` semua), `--refresh` mengambil ulang.
+- **Runtime.** Butuh Chrome/Chromium headful + Node 24 di mesin yang menjalankan CLI. Job ini **manual**, tidak dijadwalkan di container worker (image worker tidak berisi Chrome). Di laptop: jalankan dari `data-pipeline/` dengan `DATABASE_URL` menunjuk DB pipeline (untuk DB mini PC, buka tunnel SSH ke `127.0.0.1:5434` lalu arahkan `DATABASE_URL` ke sana). Di mesin tanpa `DISPLAY`, klien otomatis membungkus Chrome dengan `xvfb-run -a` bila tersedia (mini PC sudah punya Xvfb + Chrome; bila Node 24 dipasang di sana, harvest bisa dijalankan langsung di mini PC).
+
+```bash
+cd data-pipeline
+node --env-file=.env src/cli.ts run inaproc:harvest --year=2025 --institution=D5
+node --env-file=.env src/cli.ts run inaproc:harvest --year=2025 --institution=D5,D142 --limit=2 --delay-ms=500
+node --env-file=.env src/cli.ts run inaproc:harvest --year=2025 --all --limit=20
+node --env-file=.env src/cli.ts run inaproc:harvest-details --year=2025 --institution=D5 --kind=ekatalog --limit=500
+node --env-file=.env src/cli.ts run inaproc:harvest-details --year=2025 --institution=D5 --kind=tender --limit=50
+```
+
+Hasil uji 18 Des 2026: Kab. Aceh Barat (D5) 2025 — 2.843 baris, 29 halaman, ±20 dtk (jeda 300 ms); Kab. Tegal (D142) 2025 — 8.507 baris, 86 halaman, ±50 dtk (jeda 150 ms), total per sumber transaksi identik dengan CSV ekspor; detail E-Katalog 6.0/Tender tervalidasi (mis. 4 barang, jadwal 12 tahap).
+
+**Jalur otomatis yang resmi: INAPROC API Gateway** (ditemukan 18 Des 2026, dokumentasi di https://data.inaproc.id/docs).
+- Base `https://data.inaproc.id/api/v1/...`, dengan token Bearer dan IP publik yang didaftarkan.
+- Endpoint per K/L/PD dan tahun memakai paginasi cursor, mis.:
+  - `ekatalog/paket-e-purchasing`
+  - `tender/tender-selesai-nilai`, `tender/non-tender-selesai`
+  - `tender/pencatatan-non-tender-realisasi`, `tender/pencatatan-swakelola-realisasi`
+  - `rup/paket-penyedia`
+  - `dashboard/realisasi/detail/paket`
+- **Cara mendapat akses:**
+  1. Buat akun INAPROC.
+  2. Kirim Surat Permohonan Akses ke LKPP.
+  3. Minta role "Data Integrator", yang disetujui admin instansi.
+  4. Ajukan token di https://data.inaproc.id/portal.
+  - Reviu LKPP 1–3 hari kerja.
+- **Siapa yang bisa mengajukan:** dokumentasi menyebut K/L/PD. ITB terdaftar sebagai K/L/PD (`I104`), jadi pengajuan bisa lewat ITB.
+- S&K penggunaan data dan rate limit pasti belum tercantum, jadi perlu dikonfirmasi saat mengajukan.
+- Begitu token ada, impor semua instansi bisa dijadwalkan otomatis (job baru, menggantikan CSV manual).
+
+**Yang tidak dilakukan:** memalsukan header tanda tangan, memakai Chrome headless untuk menembus Cloudflare, atau mengakali CAPTCHA/challenge; menjalankan request paralel; menyedot seluruh `/dashboard-api` (volumenya sekitar 5 juta baris per tahun) di luar scope yang diminta. Kalau butuh otomatisasi penuh/terjadwal, jalur resminya tetap INAPROC API Gateway atau permohonan data lewat https://data.lkpp.go.id/request-data.
 
 ### S5 — e-Katalog
 

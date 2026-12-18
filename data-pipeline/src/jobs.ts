@@ -1,5 +1,6 @@
 // Registry of pipeline jobs, shared by the CLI (manual runs) and the worker (scheduled runs).
 import type { Sql } from './db/client.ts';
+import { harvestInaprocDashboard, harvestInaprocDetails } from './pipelines/inaproc/harvest.ts';
 import { importInaprocRealisasi } from './pipelines/inaproc/realisasi.ts';
 import { importLkppAggregates } from './pipelines/lkpp/aggregates.ts';
 import { importInstitutions } from './pipelines/lkpp/institutions.ts';
@@ -46,6 +47,18 @@ export const jobs: Record<string, Job> = {
     description: 'INAPROC Realisasi CSVs downloaded by hand into RAW_DATA_DIR/inbox/inaproc/realisasi/ (new files only)',
     schedule: '20 * * * *', // hourly at :20 WIB; only reads the local inbox folder
     run: importInaprocRealisasi,
+  },
+  'inaproc:harvest': {
+    description:
+      'Headful Chrome/CDP harvest of data.inaproc.id/realisasi tables for a queue of institutions/years. Args: --year=YYYY (--all | --institution=CODE[,CODE]) [--limit=N] [--refresh] [--delay-ms=N]. Needs Chrome on the host (xvfb-run on headless machines).',
+    schedule: null,
+    run: harvestInaprocDashboard,
+  },
+  'inaproc:harvest-details': {
+    description:
+      'Headful Chrome/CDP capture of Realisasi package detail responses (E-Katalog 6.0 items, Tender detail + jadwal). Args: [--year=YYYY] [--institution=CODE] [--kind=ekatalog|tender|all] [--limit=N] [--refresh]. Needs Chrome on the host.',
+    schedule: null,
+    run: harvestInaprocDetails,
   },
   'ocds:refresh-summaries': {
     description: 'Rebuild OCDS materialized views (runs automatically after ocds:import)',

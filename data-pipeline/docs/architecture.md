@@ -40,16 +40,22 @@
 | `ocds_tenders`, `ocds_awards`, `ocds_award_suppliers` | Proses tender ICW, award, dan pemenang (ODbL). `buyer_id` = kode K/L/PD (bisa kosong, terutama 2014–2016) |
 | `ocds_plans` | Record rencana (RUP) ICW 2020–2023, terhubung ke tender lewat `kode_rup` |
 | `ocds_award_facts`, `ocds_supplier_summary`, `ocds_yearly_stats` | Materialized view untuk endpoint cepat; di-refresh `CONCURRENTLY` setelah impor |
+| `inaproc_realisasi_files`, `inaproc_realisasi_scopes`, `inaproc_realisasi_lines` | Realisasi INAPROC dari CSV manual atau harvest dashboard; scope `(instansi, tahun, sumber transaksi)` diganti oleh unduhan/harvest terbaru, setiap file/artefak tercatat sha256 + path arsip |
+| `inaproc_harvest_scopes` | Antrean & progres harvest dashboard per `(kode instansi, tahun)`: status, jumlah halaman/baris, file hasil, error terakhir (dipakai untuk resume/`--refresh`) |
+| `inaproc_realisasi_details`, `inaproc_realisasi_ekatalog_items` | Respons detail paket hasil `inaproc:harvest-details`: detail E-Katalog 6.0 (header pesanan + baris barang dengan kuantitas/harga satuan/subtotal) dan detail Tender + jadwal; `has_detail=false` menandai sumber menjawab `null` |
 
 Prinsip yang berlaku untuk semua tabel:
 - **Nilai mentah sumber disimpan apa adanya**, dan normalisasi masuk kolom terpisah.
 - **Setiap baris bisa ditelusuri** ke `ingestion_runs` (sumber, waktu ambil, file arsip).
 - **Nama instansi tidak pernah dicocokkan secara fuzzy.** Pemetaan manual (`method = 'manual'`) dibuat tim dengan bukti, dan tidak akan ditimpa oleh aturan otomatis.
 
-Tabel berikutnya ditambahkan per vertical slice sebagai migration baru:
-- paket RUP SiRUP + cache detail,
-- realisasi INAPROC,
-- tabel agregat untuk `/stats`.
+Tabel per vertical slice ditambahkan sebagai migration baru:
+- paket RUP SiRUP + cache detail (0005–0006),
+- indikator buyer OCDS (0007),
+- realisasi INAPROC (0008),
+- antrean harvest dashboard + detail paket (0009).
+
+**Harvest dashboard INAPROC.** Job `inaproc:harvest` dan `inaproc:harvest-details` (manual, lihat `data-acquisition.md`) menjalankan Chrome headful di mesin host dan berbicara Chrome DevTools Protocol lewat WebSocket mentah (`src/lib/chrome-cdp.ts`, `src/pipelines/inaproc/dashboard-session.ts`): satu browser, satu tab, antrean scope berurutan dengan jeda sopan. API/worker container tetap tidak berisi Chrome dan tidak pernah memanggil sumber eksternal saat melayani request. Detail paket hasil harvest diekspos lewat `GET /v1/realization/{kode_paket}/detail`.
 
 ## Menjalankan
 
