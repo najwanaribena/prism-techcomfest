@@ -1,5 +1,17 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, CalendarClock, FileText, Loader2, Map as MapIcon, Receipt, Shuffle } from 'lucide-react';
+import {
+  ArrowRight,
+  BarChart2,
+  BookA,
+  CalendarClock,
+  FileText,
+  Loader2,
+  Map as MapIcon,
+  MessageSquare,
+  Receipt,
+  Shuffle,
+  Tag as TagIcon,
+} from 'lucide-react';
 import {
   getRandomInstitutionCode,
   getRealizationCoverage,
@@ -11,6 +23,7 @@ import { formatCompactRupiah, formatNumber } from '../services/formatters';
 import { goToAuth, navigateTo, type SectionName } from '../services/router';
 import { useAuth } from '../hooks/useAuth';
 import { Brand, Button, OcdsAttribution, Skeleton } from '../components/ui';
+import { InstitutionLogo } from '../components/InstitutionLogo';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { QuickSearch } from '../components/DashboardLayout';
 
@@ -25,6 +38,51 @@ interface Stage {
   figure: string | null;
   figureLabel: string;
 }
+
+const FEATURED_INSTITUTIONS = [
+  { code: 'K10', label: 'Kemenkeu', name: 'Kementerian Keuangan' },
+  { code: 'K73', label: 'Kementerian PU', name: 'Kementerian Pekerjaan Umum' },
+  { code: 'D122', label: 'Pemprov Jateng', name: 'Pemerintah Daerah Provinsi Jawa Tengah' },
+  { code: 'D142', label: 'Kab. Tegal', name: 'Pemerintah Daerah Kabupaten Tegal' },
+  { code: 'PT4', label: 'UNDIP', name: 'Universitas Diponegoro' },
+] as const;
+
+const HIGHLIGHTS: Array<{
+  icon: typeof MapIcon;
+  title: string;
+  desc: string;
+  cta: string;
+  route: SectionName;
+}> = [
+  {
+    icon: MapIcon,
+    title: 'Peta 38 Provinsi',
+    desc: 'Lihat serapan realisasi, porsi produk dalam negeri, dan indikator tiap pemerintah provinsi di satu peta.',
+    cta: 'Buka peta',
+    route: 'peta',
+  },
+  {
+    icon: TagIcon,
+    title: 'Bandingkan Harga e-Katalog',
+    desc: 'Telusuri transaksi realisasi INAPROC sampai per barang, lalu cek perbandingan harganya ke marketplace.',
+    cta: 'Lihat realisasi',
+    route: 'realisasi',
+  },
+  {
+    icon: BarChart2,
+    title: 'Indikator Pola Pengadaan',
+    desc: 'Bandingkan rasio realisasi, konsentrasi penyedia (HHI), dan penanda perlu ditinjau antar instansi sejenis.',
+    cta: 'Lihat peringkat',
+    route: 'peringkat',
+  },
+  {
+    icon: MessageSquare,
+    title: 'Forum Diskusi & Kamus',
+    desc: 'Bahas temuan data secara terbuka di forum publik, lengkap dengan kamus istilah pengadaan.',
+    cta: 'Buka forum',
+    route: 'forum',
+  },
+];
 
 function StageCard({ stage, loading }: { stage: Stage; loading: boolean }) {
   const Icon = stage.icon;
@@ -46,7 +104,7 @@ function StageCard({ stage, loading }: { stage: Stage; loading: boolean }) {
         {loading ? (
           <Skeleton className="h-6 w-24" />
         ) : (
-          <div className="text-lg font-semibold tabular-nums">{stage.figure ?? '–'}</div>
+          <div className="text-lg font-semibold tabular-nums">{stage.figure ?? '-'}</div>
         )}
         <div className="text-xs text-muted-foreground">
           {stage.figureLabel} · {stage.period}
@@ -80,7 +138,7 @@ export function LandingPage() {
       icon: CalendarClock,
       title: 'Rencana',
       what: 'Paket yang direncanakan instansi beserta pagunya.',
-      period: 'TA 2026–2027',
+      period: 'TA 2026-2027',
       source: 'SiRUP',
       route: 'rup',
       figure: rupQuery.data ? formatNumber(rupStored) : null,
@@ -91,7 +149,7 @@ export function LandingPage() {
       icon: FileText,
       title: 'Tender',
       what: 'Siapa yang ikut, siapa yang menang, dan nilainya.',
-      period: '2014–2023',
+      period: '2014-2023',
       source: 'OCDS ICW',
       route: 'tender',
       figure: statsQuery.data ? formatNumber(tenderTotal) : null,
@@ -131,6 +189,7 @@ export function LandingPage() {
                 ['instansi', 'Instansi'],
                 ['realisasi', 'Realisasi'],
                 ['forum', 'Forum'],
+                ['kamus', 'Kamus'],
               ] as const
             ).map(([id, label]) => (
               <Button key={id} variant="ghost" size="sm" className="text-muted-foreground" onClick={() => navigateTo(id)}>
@@ -172,7 +231,24 @@ export function LandingPage() {
             <div className="mt-8 flex w-full justify-center">
               <QuickSearch size="lg" />
             </div>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+
+            {/* Quick institution chips with local logos */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+              <span className="mr-1 text-xs text-muted-foreground">Coba lihat:</span>
+              {FEATURED_INSTITUTIONS.map((inst) => (
+                <button
+                  key={inst.code}
+                  type="button"
+                  onClick={() => navigateTo('instansi', inst.code)}
+                  className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs transition hover:border-primary/40 hover:bg-accent"
+                >
+                  <InstitutionLogo code={inst.code} name={inst.name} size="xs" className="size-4 border-0" />
+                  <span>{inst.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
               <Button variant="outline" size="sm" onClick={() => navigateTo('peta')}>
                 <MapIcon />
                 Lihat peta
@@ -217,11 +293,71 @@ export function LandingPage() {
             </p>
           </div>
         </section>
+
+        {/* Key features */}
+        <section className="border-t bg-background">
+          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight">Yang bisa kamu cek di PRISM</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Semua data publik terbuka dibaca tanpa login.
+                </p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => navigateTo('kamus')}>
+                <BookA />
+                Buka kamus istilah
+              </Button>
+            </div>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              {HIGHLIGHTS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.title}
+                    type="button"
+                    onClick={() => navigateTo(item.route)}
+                    className="group flex items-start gap-4 rounded-xl border bg-card p-5 text-left shadow-xs transition hover:border-primary/40 hover:shadow-md"
+                  >
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary dark:bg-blue-950/60">
+                      <Icon className="size-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-semibold">{item.title}</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">{item.desc}</p>
+                      <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary">
+                        {item.cta}
+                        <ArrowRight
+                          className="size-3.5 transition-transform group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>PRISM · Public Resource Intelligence &amp; Spending Monitor</span>
+      <footer className="border-t bg-page">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="font-medium text-foreground">PRISM</span>
+            <button type="button" onClick={() => navigateTo('sumber')} className="hover:text-foreground">
+              Sumber data
+            </button>
+            <button type="button" onClick={() => navigateTo('kamus')} className="hover:text-foreground">
+              Kamus
+            </button>
+            <a href="/privasi" className="hover:text-foreground">
+              Privasi
+            </a>
+            <a href="/ketentuan" className="hover:text-foreground">
+              Ketentuan
+            </a>
+          </div>
           <OcdsAttribution />
         </div>
       </footer>
