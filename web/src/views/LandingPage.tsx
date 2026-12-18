@@ -166,7 +166,13 @@ export function LandingPage() {
           <Brand onClick={() => navigateTo('landing')} />
           <div className="flex items-center gap-2">
             {!user && (
-              <Button variant="ghost" size="sm" onClick={() => goToAuth('masuk')}>
+              <Button
+                variant="ghost"
+                size="sm"
+                // Over the hero aura a grey hover looks muddy; use a light accent tint until the header turns solid.
+                className={scrolled ? undefined : 'hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/15'}
+                onClick={() => goToAuth('masuk')}
+              >
                 Masuk
               </Button>
             )}
