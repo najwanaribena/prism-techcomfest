@@ -44,16 +44,67 @@ export async function fetchMe(): Promise<{ user: AuthUser | null; dbConfigured: 
   return { user: res.data, dbConfigured: res.db_configured !== false, googleEnabled: res.google_enabled === true };
 }
 
+export interface SignupResult {
+  email: string;
+  verificationRequired: boolean;
+  resendAfterSeconds: number;
+  user: AuthUser | null;
+}
+
 export async function signup(payload: {
   name: string;
   email: string;
   password: string;
-}): Promise<AuthUser> {
-  const res = await requestJson<One<AuthUser>>('/api/auth/signup', {
+}): Promise<SignupResult> {
+  const res = await requestJson<{
+    data: {
+      email: string;
+      verification_required?: boolean;
+      resend_after_seconds?: number;
+      id?: string;
+      name?: string;
+      created_at?: string;
+    };
+  }>('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  const d = res.data;
+  if (d.verification_required) {
+    return {
+      email: d.email,
+      verificationRequired: true,
+      resendAfterSeconds: d.resend_after_seconds ?? 60,
+      user: null,
+    };
+  }
+  return {
+    email: d.email,
+    verificationRequired: false,
+    resendAfterSeconds: 0,
+    user: d.id ? { id: d.id, name: d.name ?? '', email: d.email, created_at: d.created_at ?? '' } : null,
+  };
+}
+
+export async function verifyEmail(payload: { email: string; code: string }): Promise<AuthUser> {
+  const res = await requestJson<One<AuthUser>>('/api/auth/verify-email', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
   return res.data;
+}
+
+export async function resendVerification(payload: {
+  email: string;
+}): Promise<{ resendAfterSeconds: number }> {
+  const res = await requestJson<{ data: { sent: boolean; resend_after_seconds: number } }>(
+    '/api/auth/resend-verification',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+  return { resendAfterSeconds: res.data.resend_after_seconds ?? 60 };
 }
 
 export async function login(payload: { email: string; password: string }): Promise<AuthUser> {

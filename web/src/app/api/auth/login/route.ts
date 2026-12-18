@@ -1,4 +1,4 @@
-import { type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { attachSessionCookie, createSession, verifyPassword } from '../../../../lib/auth';
 import { getDb } from '../../../../lib/db';
@@ -14,6 +14,7 @@ interface UserRow {
   name: string;
   email: string;
   password_hash: string | null;
+  email_verified_at: string | null;
   created_at: string;
 }
 
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     const sql = getDb();
     const rows = await sql<UserRow[]>`
-      SELECT id, name, email, password_hash, created_at
+      SELECT id, name, email, password_hash, email_verified_at, created_at
       FROM users
       WHERE email = ${input.email}
       LIMIT 1
@@ -35,12 +36,25 @@ export async function POST(request: NextRequest) {
     }
 
     if (!user.password_hash) {
-      return jsonError(401, 'google_account', 'Akun ini dibuat dengan Google. Pilih "Lanjutkan dengan Google".');
+      return jsonError(401, 'google_account', 'Akun ini dibuat dengan Google. Pilih "Masuk dengan Google".');
     }
 
     const ok = await verifyPassword(input.password, user.password_hash);
     if (!ok) {
       return jsonError(401, 'invalid_credentials', 'Email atau kata sandi salah.');
+    }
+
+    if (!user.email_verified_at) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'email_unverified',
+            message: 'Email belum diverifikasi. Masukkan kode 6 digit dari email Anda atau kirim ulang kode.',
+          },
+          email: user.email,
+        },
+        { status: 403 }
+      );
     }
 
     const { rawToken, expiresAt } = await createSession(user.id);

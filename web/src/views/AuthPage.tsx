@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Mail } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { ApiClientError } from '../services/apiClient';
 import { navigateTo, navigateToPath, safeReturnPath } from '../services/router';
@@ -31,7 +31,7 @@ function goBack(target: string | null) {
 }
 
 export function AuthPage({ mode, params }: { mode: 'masuk' | 'daftar'; params: URLSearchParams }) {
-  const { user, loading, dbConfigured, googleEnabled, login, signup } = useAuth();
+  const { user, loading, dbConfigured, googleEnabled, login, signup, verifyEmail, resendVerification } = useAuth();
   const back = params.get('kembali');
   const reason = params.get('alasan');
   const googleError = GOOGLE_ERRORS[params.get('galat') ?? ''] ?? null;
@@ -41,14 +41,31 @@ export function AuthPage({ mode, params }: { mode: 'masuk' | 'daftar'; params: U
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // OTP verification step (non-Google signup or unverified login)
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const isLogin = mode === 'masuk';
 
   useEffect(() => {
     setError(null);
+    setNotice(null);
     setPassword('');
+    setPendingEmail(null);
+    setOtpCode('');
   }, [mode]);
 
-  // Already signed in (or just signed in): return to where the visitor came from.
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
+
+  // Already signed in (or just signed in / verified): return to where the visitor came from.
   useEffect(() => {
     if (!loading && user) goBack(back);
   }, [loading, user, back]);
@@ -56,14 +73,62 @@ export function AuthPage({ mode, params }: { mode: 'masuk' | 'daftar'; params: U
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setSubmitting(true);
     try {
-      if (isLogin) await login(email, password);
-      else await signup(name, email, password);
+      if (isLogin) {
+        await login(email, password);
+      } else {
+        const res = await signup(name, email, password);
+        if (res.verificationRequired) {
+          setPendingEmail(res.email);
+          setOtpCode('');
+          setResendCooldown(res.resendAfterSeconds);
+          setNotice('Kode verifikasi 6 digit telah dikirim ke email Anda.');
+        }
+      }
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Gagal memproses permintaan. Coba lagi.');
+      if (err instanceof ApiClientError && err.code === 'email_unverified') {
+        setPendingEmail(email.trim().toLowerCase());
+        setOtpCode('');
+        setResendCooldown(0);
+        setNotice('Akun Anda belum diverifikasi. Masukkan kode dari email atau kirim ulang kode baru.');
+      } else {
+        setError(err instanceof ApiClientError ? err.message : 'Gagal memproses permintaan. Coba lagi.');
+      }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingEmail) return;
+    setError(null);
+    setNotice(null);
+    setSubmitting(true);
+    try {
+      await verifyEmail(pendingEmail, otpCode);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Gagal memverifikasi kode. Coba lagi.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!pendingEmail || resendCooldown > 0 || resending) return;
+    setError(null);
+    setNotice(null);
+    setResending(true);
+    try {
+      const res = await resendVerification(pendingEmail);
+      setResendCooldown(res.resendAfterSeconds);
+      setNotice('Kode verifikasi baru telah dikirim. Periksa kotak masuk atau folder spam.');
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Gagal mengirim ulang kode. Coba lagi.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -82,110 +147,193 @@ export function AuthPage({ mode, params }: { mode: 'masuk' | 'daftar'; params: U
 
       <main className="flex flex-1 items-start justify-center px-4 pt-10 pb-16 sm:pt-16">
         <div className="w-full max-w-sm animate-fade-up">
-          <div className="mb-6 text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {isLogin ? 'Masuk ke PRISM' : 'Buat akun'}
-            </h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              {isLogin ? 'Untuk ikut berdiskusi di forum.' : 'Gratis. Data tetap bisa dibuka tanpa akun.'}
-            </p>
-          </div>
-
-          <div className="rounded-xl border bg-card p-6 shadow-xs">
-            {reason && (
-              <p className="mb-4 rounded-md bg-blue-50 px-3 py-2 text-[13px] text-blue-900">{reason}</p>
-            )}
-            {!dbConfigured && (
-              <p className="mb-4 flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
-                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                Fitur akun sedang tidak tersedia.
-              </p>
-            )}
-            {(error ?? googleError) && (
-              <p className="mb-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-800" role="alert">
-                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                {error ?? googleError}
-              </p>
-            )}
-
-            {googleEnabled && (
-              <>
-                <Button asChild variant="outline" className="w-full">
-                  <a href={googleHref}>
-                    <GoogleLogo />
-                    {isLogin ? 'Masuk dengan Google' : 'Daftar dengan Google'}
-                  </a>
-                </Button>
-                <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="h-px flex-1 bg-border" />
-                  atau dengan email
-                  <span className="h-px flex-1 bg-border" />
+          {pendingEmail ? (
+            <>
+              <div className="mb-6 text-center">
+                <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <Mail className="size-5" aria-hidden="true" />
                 </div>
-              </>
-            )}
+                <h1 className="text-2xl font-semibold tracking-tight">Verifikasi email</h1>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  Masukkan kode 6 digit yang dikirim ke <span className="font-medium text-foreground">{pendingEmail}</span>.
+                </p>
+              </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {!isLogin && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="auth-name">Nama</Label>
-                  <Input
-                    id="auth-name"
-                    required
-                    minLength={2}
-                    maxLength={80}
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
+              <div className="rounded-xl border bg-card p-6 shadow-xs">
+                {notice && (
+                  <p className="mb-4 flex items-start gap-2 rounded-md bg-blue-50 px-3 py-2 text-[13px] text-blue-900">
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    {notice}
+                  </p>
+                )}
+                {error && (
+                  <p className="mb-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-800" role="alert">
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    {error}
+                  </p>
+                )}
+
+                <form onSubmit={handleVerifyOtp} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="auth-otp">Kode verifikasi</Label>
+                    <Input
+                      id="auth-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      autoFocus
+                      required
+                      maxLength={6}
+                      placeholder="000000"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className="h-11 text-center font-mono text-xl tracking-[0.4em]"
+                    />
+                    <p className="text-xs text-muted-foreground">Kode berlaku 15 menit. Cek juga folder spam jika belum masuk.</p>
+                  </div>
+
+                  <Button type="submit" className="w-full" disabled={submitting || otpCode.length !== 6}>
+                    {submitting && <Loader2 className="animate-spin" />}
+                    Verifikasi
+                  </Button>
+                </form>
+
+                <div className="mt-4 flex items-center justify-between border-t pt-4 text-xs">
+                  <button
+                    type="button"
+                    disabled={resendCooldown > 0 || resending}
+                    onClick={() => void handleResend()}
+                    className="font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+                  >
+                    {resending
+                      ? 'Mengirim…'
+                      : resendCooldown > 0
+                        ? `Kirim ulang (${resendCooldown} dtk)`
+                        : 'Kirim ulang kode'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingEmail(null);
+                      setOtpCode('');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    Gunakan email lain
+                  </button>
                 </div>
-              )}
-              <div className="space-y-1.5">
-                <Label htmlFor="auth-email">Email</Label>
-                <Input
-                  id="auth-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="nama@contoh.id"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="auth-password">Kata sandi</Label>
-                <Input
-                  id="auth-password"
-                  type="password"
-                  required
-                  minLength={isLogin ? 1 : 8}
-                  autoComplete={isLogin ? 'current-password' : 'new-password'}
-                  placeholder={isLogin ? undefined : 'Minimal 8 karakter'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+            </>
+          ) : (
+            <>
+              <div className="mb-6 text-center">
+                <h1 className="text-2xl font-semibold tracking-tight">
+                  {isLogin ? 'Masuk ke PRISM' : 'Buat akun'}
+                </h1>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  {isLogin ? 'Untuk ikut berdiskusi di forum.' : 'Gratis. Data tetap bisa dibuka tanpa akun.'}
+                </p>
               </div>
-              <Button type="submit" className="w-full" disabled={submitting || !dbConfigured}>
-                {submitting && <Loader2 className="animate-spin" />}
-                {isLogin ? 'Masuk' : 'Daftar'}
-              </Button>
-            </form>
-          </div>
 
-          <p className="mt-5 text-center text-sm text-muted-foreground">
-            {isLogin ? 'Belum punya akun? ' : 'Sudah punya akun? '}
-            <button
-              type="button"
-              onClick={() => switchTo(isLogin ? 'daftar' : 'masuk')}
-              className="font-medium text-primary hover:underline"
-            >
-              {isLogin ? 'Daftar' : 'Masuk'}
-            </button>
-          </p>
-          <p className="mt-3 text-center text-xs text-muted-foreground">
-            {isLogin ? 'Lihat ' : 'Dengan mendaftar, Anda menyetujui '}
-            <a href="/ketentuan" className="underline hover:text-foreground">Ketentuan Layanan</a> dan{' '}
-            <a href="/privasi" className="underline hover:text-foreground">Kebijakan Privasi</a>.
-          </p>
+              <div className="rounded-xl border bg-card p-6 shadow-xs">
+                {reason && (
+                  <p className="mb-4 rounded-md bg-blue-50 px-3 py-2 text-[13px] text-blue-900">{reason}</p>
+                )}
+                {!dbConfigured && (
+                  <p className="mb-4 flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    Fitur akun sedang tidak tersedia.
+                  </p>
+                )}
+                {(error ?? googleError) && (
+                  <p className="mb-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-800" role="alert">
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    {error ?? googleError}
+                  </p>
+                )}
+
+                {googleEnabled && (
+                  <>
+                    <Button asChild variant="outline" className="w-full">
+                      <a href={googleHref}>
+                        <GoogleLogo />
+                        {isLogin ? 'Masuk dengan Google' : 'Daftar dengan Google'}
+                      </a>
+                    </Button>
+                    <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+                      <span className="h-px flex-1 bg-border" />
+                      atau dengan email
+                      <span className="h-px flex-1 bg-border" />
+                    </div>
+                  </>
+                )}
+
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  {!isLogin && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="auth-name">Nama</Label>
+                      <Input
+                        id="auth-name"
+                        required
+                        minLength={2}
+                        maxLength={80}
+                        autoComplete="name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </div>
+                  )}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="auth-email">Email</Label>
+                    <Input
+                      id="auth-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      placeholder="nama@contoh.id"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="auth-password">Kata sandi</Label>
+                    <Input
+                      id="auth-password"
+                      type="password"
+                      required
+                      minLength={isLogin ? 1 : 8}
+                      autoComplete={isLogin ? 'current-password' : 'new-password'}
+                      placeholder={isLogin ? undefined : 'Minimal 8 karakter'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
+                  <Button type="submit" className="w-full" disabled={submitting || !dbConfigured}>
+                    {submitting && <Loader2 className="animate-spin" />}
+                    {isLogin ? 'Masuk' : 'Daftar'}
+                  </Button>
+                </form>
+              </div>
+
+              <p className="mt-5 text-center text-sm text-muted-foreground">
+                {isLogin ? 'Belum punya akun? ' : 'Sudah punya akun? '}
+                <button
+                  type="button"
+                  onClick={() => switchTo(isLogin ? 'daftar' : 'masuk')}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {isLogin ? 'Daftar' : 'Masuk'}
+                </button>
+              </p>
+              <p className="mt-3 text-center text-xs text-muted-foreground">
+                {isLogin ? 'Lihat ' : 'Dengan mendaftar, Anda menyetujui '}
+                <a href="/ketentuan" className="underline hover:text-foreground">Ketentuan Layanan</a> dan{' '}
+                <a href="/privasi" className="underline hover:text-foreground">Kebijakan Privasi</a>.
+              </p>
+            </>
+          )}
         </div>
       </main>
     </div>

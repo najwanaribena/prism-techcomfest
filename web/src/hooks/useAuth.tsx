@@ -24,7 +24,9 @@ interface AuthContextValue {
   /** Navigate to the login/signup page (kept under its old name for existing callers). */
   openAuthModal: (mode?: AuthModalMode, message?: string | null) => void;
   login: (email: string, password: string) => Promise<void>;
-  signup: (name: string, email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string) => Promise<webApi.SignupResult>;
+  verifyEmail: (email: string, code: string) => Promise<void>;
+  resendVerification: (email: string) => Promise<{ resendAfterSeconds: number }>;
   logout: () => Promise<void>;
 }
 
@@ -68,9 +70,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signup = useCallback(async (name: string, email: string, password: string) => {
-    const created = await webApi.signup({ name, email, password });
-    setUser(created);
+    const result = await webApi.signup({ name, email, password });
+    if (result.user) setUser(result.user);
     setDbConfigured(true);
+    return result;
+  }, []);
+
+  const verifyEmail = useCallback(async (email: string, code: string) => {
+    const verified = await webApi.verifyEmail({ email, code });
+    setUser(verified);
+    setDbConfigured(true);
+  }, []);
+
+  const resendVerification = useCallback(async (email: string) => {
+    return webApi.resendVerification({ email });
   }, []);
 
   const logout = useCallback(async () => {
@@ -88,6 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         openAuthModal,
         login,
         signup,
+        verifyEmail,
+        resendVerification,
         logout,
       }}
     >
