@@ -2,47 +2,16 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { NextResponse } from 'next/server';
 
-const GEOJSON_URLS = [
-  'https://raw.githubusercontent.com/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces/main/GeoJSON/indonesia-38-provinces.geojson',
-  'https://raw.githubusercontent.com/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces/main/indonesia-38-provinces.geojson',
-];
+// Batas 38 provinsi disimpan lokal (public/geo) supaya halaman peta tidak bergantung pada sumber
+// eksternal saat runtime. Sumber: denyherianto/indonesia-geojson-topojson-maps-with-38-provinces,
+// file GeoJSON/indonesia-38-provinces.geojson, lisensi data CC BY 4.0 (diunduh 18 Des 2026, tanpa perubahan).
+const GEOJSON_PATH = path.join(process.cwd(), 'public', 'geo', 'indonesia-38-provinces.geojson');
 
 let cachedGeoJson: string | null = null;
 
 async function loadGeoJson(): Promise<string> {
-  if (cachedGeoJson) return cachedGeoJson;
-
-  // Cek file lokal di public/geo jika tersedia
-  try {
-    const localPath = path.join(process.cwd(), 'public', 'geo', 'indonesia-38-provinces.geojson');
-    const content = await readFile(localPath, 'utf8');
-    if (content.trim().startsWith('{')) {
-      cachedGeoJson = content;
-      return content;
-    }
-  } catch {
-    // lanjut fetch dari GitHub MIT repo
-  }
-
-  let lastError: unknown = null;
-  for (const url of GEOJSON_URLS) {
-    try {
-      const res = await fetch(url, {
-        headers: { Accept: 'application/json' },
-        next: { revalidate: 86400 },
-      });
-      if (!res.ok) continue;
-      const text = await res.text();
-      if (text.trim().startsWith('{')) {
-        cachedGeoJson = text;
-        return text;
-      }
-    } catch (err) {
-      lastError = err;
-    }
-  }
-
-  throw lastError ?? new Error('Gagal mengunduh batas wilayah 38 provinsi Indonesia.');
+  cachedGeoJson ??= await readFile(GEOJSON_PATH, 'utf8');
+  return cachedGeoJson;
 }
 
 export async function GET(): Promise<NextResponse> {
@@ -64,7 +33,7 @@ export async function GET(): Promise<NextResponse> {
           message: 'Data batas wilayah provinsi tidak dapat dimuat saat ini.',
         },
       },
-      { status: 502 }
+      { status: 500 }
     );
   }
 }

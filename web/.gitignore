@@ -23,3 +23,6 @@ GEMINI.md
 .windsurf/
 .agent/
 .agents/
+
+# TypeScript incremental build cache
+*.tsbuildinfo

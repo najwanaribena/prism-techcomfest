@@ -601,7 +601,16 @@ export function MapPage() {
             >
               denyherianto/indonesia-geojson-topojson-maps-with-38-provinces
             </a>{' '}
-            (lisensi MIT).
+            (lisensi{' '}
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-slate-800"
+            >
+              CC BY 4.0
+            </a>
+            , tanpa perubahan).
           </span>
           <span>Klik provinsi pada peta atau baris tabel di bawah untuk menyematkan detail.</span>
         </div>
