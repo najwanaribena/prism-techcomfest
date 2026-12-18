@@ -1,27 +1,28 @@
-// Headful-browser session for data.inaproc.id/realisasi.
+// HTTP session for data.inaproc.id/realisasi dashboard API.
 //
-// One Chrome instance and one page are reused for the whole queue of scopes/details. We never forge
-// the dashboard's request headers: we open the Realisasi page with its own filter query parameters
-// (and click its own "Berikutnya" / package links) so the page's JavaScript makes the signed
-// requests, then intercept the JSON responses through raw Chrome DevTools Protocol.
-import { CdpPage, launchChrome, type CdpEvent, type LaunchedChrome } from '../../lib/chrome-cdp.ts';
+// The dashboard's frontend JS signs each /dashboard-api request with:
+//   x-request-time = Date.now().toString()
+//   x-secret       = base64(reverse(x-request-time))
+// (verified in the public page bundle on 2026-12-18; direct fetch with these headers returns
+// HTTP 200 without any browser/cookies). We keep the calls sequential with a polite delay,
+// respect 429 Retry-After, and validate every response just like before.
 import {
   DASHBOARD_DETAIL_PATH,
+  DASHBOARD_EKATALOG_DETAIL_PATH,
   DASHBOARD_JADWAL_PATH,
+  DASHBOARD_TABLE_PATH,
   HARVEST_PAGE_LIMIT,
-  detailRequestKind,
-  detailRequestMatches,
-  jadwalRequestMatches,
+  INAPROC_ORIGIN,
   parseTableResponse,
   realisasiDetailUrl,
-  realisasiFilterUrl,
-  realisasiListUrl,
-  tableRequestMatches,
   type DetailKind,
   type TableResponse,
 } from './dashboard-parse.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const DEFAULT_USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36';
 
 export class HarvestBlockedError extends Error {}
 export class HarvestHttpError extends Error {
@@ -29,35 +30,18 @@ export class HarvestHttpError extends Error {
   url: string;
   constructor(status: number, url: string, message = `dashboard API answered HTTP ${status}`) {
     super(message);
+    this.name = 'HarvestHttpError';
     this.status = status;
     this.url = url;
   }
 }
-export class DetailLinkNotFoundError extends Error {}
 
-export interface ApiResponse {
-  seq: number;
-  requestId: string;
+export interface HttpResult {
   url: string;
   status: number;
-  body: string | null;
   headers: Record<string, string>;
+  text: string;
   receivedAt: number;
-}
-
-interface Waiter {
-  predicate: (response: ApiResponse) => boolean;
-  resolve: (response: ApiResponse) => void;
-  reject: (error: Error) => void;
-  timer: NodeJS.Timeout;
-  sinceSeq: number;
-  label: string;
-  done: boolean;
-}
-
-export interface ExpectedResponse {
-  promise: Promise<ApiResponse>;
-  cancel: () => void;
 }
 
 export interface ListScope {
@@ -75,66 +59,85 @@ export interface CapturedDetail {
 }
 
 export interface DashboardSessionOptions {
-  /** Minimum pause after the previous dashboard API response before triggering the next action. */
+  /** Minimum pause after the previous dashboard API response before the next request. */
   delayMs?: number;
-  executable?: string;
   timeoutMs?: number;
+  retries?: number;
+  /** Injectable for unit tests; defaults to global fetch. */
+  fetchImpl?: typeof fetch;
 }
 
-/** Non-API browser requests we do not need; blocking them makes page loads lighter. */
-const BLOCKED_URL_PATTERNS = [
-  '*google-analytics.com*',
-  '*googletagmanager.com*',
-  '*cloudflareinsights.com*',
-  '*cdn-cgi/rum*',
-  '*doubleclick.net*',
-  '*googleadservices.com*',
-];
+/** Headers the dashboard page's JS sends for a signed /dashboard-api request. */
+export function inaprocSignedHeaders(nowMs = Date.now()): Record<string, string> {
+  const requestTime = String(Math.trunc(nowMs));
+  const secret = Buffer.from(requestTime.split('').reverse().join(''), 'utf8').toString('base64');
+  const headers: Record<string, string> = {
+    accept: 'application/json',
+    'accept-language': 'en-US,en;q=0.9,id;q=0.8',
+    'cache-control': 'no-cache',
+    pragma: 'no-cache',
+    referer: `${INAPROC_ORIGIN}/realisasi`,
+    'sec-ch-ua': '"Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"',
+    'sec-ch-ua-mobile': '?0',
+    'sec-ch-ua-platform': '"Linux"',
+    'sec-fetch-dest': 'empty',
+    'sec-fetch-mode': 'cors',
+    'sec-fetch-site': 'same-origin',
+    'user-agent': process.env.INAPROC_USER_AGENT?.trim() || DEFAULT_USER_AGENT,
+    'x-request-time': requestTime,
+    'x-secret': secret,
+  };
+  const cookie = process.env.INAPROC_COOKIE?.trim();
+  if (cookie) headers.cookie = cookie;
+  return headers;
+}
 
-function jsonBody(response: ApiResponse): unknown {
-  if (response.body === null) throw new Error(`empty body from ${response.url}`);
+/** Direct API URL for a table page (same query shape the dashboard page uses). */
+export function dashboardTableApiUrl(opts: {
+  year: number;
+  institutionCode?: string | null;
+  limit?: number;
+  page?: number;
+  cursor?: string | null;
+}): string {
+  const url = new URL(DASHBOARD_TABLE_PATH, INAPROC_ORIGIN);
+  url.searchParams.set('tahun', String(opts.year));
+  if (opts.institutionCode) url.searchParams.set('instansi', opts.institutionCode);
+  const page = opts.page ?? 1;
+  if (page > 1) {
+    url.searchParams.set('page', String(page));
+    if (opts.cursor) url.searchParams.set('cursor', opts.cursor);
+  }
+  url.searchParams.set('limit', String(opts.limit ?? HARVEST_PAGE_LIMIT));
+  return url.toString();
+}
+
+function parseJsonBody(result: HttpResult): unknown {
+  if (!result.text.trim()) throw new Error(`empty body from ${result.url}`);
   try {
-    return JSON.parse(response.body);
+    return JSON.parse(result.text);
   } catch {
-    throw new Error(`response from ${response.url} is not JSON: ${response.body.slice(0, 160)}`);
+    throw new Error(`response from ${result.url} is not JSON: ${result.text.slice(0, 160)}`);
   }
 }
 
 export class DashboardSession {
-  private readonly chrome: LaunchedChrome;
-  private readonly page: CdpPage;
   private readonly timeoutMs: number;
+  private readonly retries: number;
+  private readonly fetchImpl: typeof fetch;
   private delayMs: number;
-  private readonly unsubscribe: (() => void)[] = [];
-  private readonly requests = new Map<string, { url: string; status: number; headers: Record<string, string> }>();
-  private readonly recent: ApiResponse[] = [];
-  private readonly waiters = new Set<Waiter>();
-  private seq = 0;
-  private lastApiResponseAt = 0;
+  private lastResponseAt = 0;
   private closed = false;
 
-  private constructor(chrome: LaunchedChrome, page: CdpPage, opts: DashboardSessionOptions) {
-    this.chrome = chrome;
-    this.page = page;
+  private constructor(opts: DashboardSessionOptions) {
     this.delayMs = opts.delayMs ?? 1000;
     this.timeoutMs = opts.timeoutMs ?? 30_000;
+    this.retries = opts.retries ?? 2;
+    this.fetchImpl = opts.fetchImpl ?? fetch;
   }
 
   static async start(opts: DashboardSessionOptions = {}): Promise<DashboardSession> {
-    const chrome = await launchChrome({ executable: opts.executable });
-    let page: CdpPage | null = null;
-    try {
-      const pageCreated = await CdpPage.create(chrome.connection);
-      page = pageCreated;
-      await pageCreated.setBlockedUrls(BLOCKED_URL_PATTERNS);
-      const session = new DashboardSession(chrome, pageCreated, opts);
-      session.attachNetwork();
-      return session;
-    } catch (err) {
-      await page?.close().catch(() => {});
-      await chrome.close();
-      throw err;
-    }
+    return new DashboardSession(opts);
   }
 
   setDelay(delayMs: number): void {
@@ -142,167 +145,101 @@ export class DashboardSession {
   }
 
   isAlive(): boolean {
-    return !this.closed && this.page.isAlive();
+    return !this.closed;
   }
 
-  private attachNetwork(): void {
-    this.unsubscribe.push(
-      this.page.onEvent((event: CdpEvent) => {
-        if (this.closed) return;
-        if (event.method === 'Network.requestWillBeSent') {
-          const request = event.params.request as { url?: string } | undefined;
-          const url = request?.url ?? '';
-          if (this.isDashboardApi(url)) {
-            this.requests.set(event.params.requestId as string, { url, status: 0, headers: {} });
-          }
-          return;
-        }
-        if (event.method === 'Network.responseReceived') {
-          const record = this.requests.get(event.params.requestId as string);
-          const response = event.params.response as { url?: string; status?: number; headers?: Record<string, string> } | undefined;
-          if (record && response) {
-            record.status = Number(response.status ?? 0);
-            record.headers = response.headers ?? {};
-            if (response.url) record.url = response.url;
-          }
-          return;
-        }
-        if (event.method === 'Network.loadingFinished') {
-          const requestId = event.params.requestId as string;
-          const record = this.requests.get(requestId);
-          if (!record) return;
-          this.requests.delete(requestId);
-          void this.captureBody(requestId, record);
-          return;
-        }
-        if (event.method === 'Network.loadingFailed') {
-          const requestId = event.params.requestId as string;
-          const record = this.requests.get(requestId);
-          if (record) this.requests.delete(requestId);
-        }
-      }),
-    );
+  async close(): Promise<void> {
+    this.closed = true;
   }
 
-  private isDashboardApi(url: string): boolean {
-    return url.startsWith('https://data.inaproc.id/dashboard-api/');
-  }
-
-  private async captureBody(requestId: string, record: { url: string; status: number; headers: Record<string, string> }): Promise<void> {
-    let body: string | null = null;
-    try {
-      const result = await this.page.send<{ body: string; base64Encoded?: boolean }>('Network.getResponseBody', { requestId }, 10_000);
-      body = result.base64Encoded ? Buffer.from(result.body, 'base64').toString('utf8') : result.body;
-    } catch {
-      body = null;
-    }
-    this.emitApiResponse({ requestId, url: record.url, status: record.status, body, headers: record.headers, receivedAt: Date.now() });
-  }
-
-  private emitApiResponse(partial: Omit<ApiResponse, 'seq'>): void {
-    const response: ApiResponse = { ...partial, seq: ++this.seq };
-    this.lastApiResponseAt = Date.now();
-    this.recent.push({ ...response, body: null });
-    if (this.recent.length > 30) this.recent.shift();
-    for (const waiter of [...this.waiters]) {
-      if (waiter.done || response.seq <= waiter.sinceSeq) continue;
-      let matches = false;
-      try {
-        matches = waiter.predicate(response);
-      } catch {
-        matches = false;
-      }
-      if (!matches) continue;
-      waiter.done = true;
-      clearTimeout(waiter.timer);
-      this.waiters.delete(waiter);
-      waiter.resolve(response);
-    }
-  }
-
-  expectResponse(predicate: (response: ApiResponse) => boolean, label: string, timeoutMs = this.timeoutMs): ExpectedResponse {
-    let waiter!: Waiter;
-    const promise = new Promise<ApiResponse>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (waiter.done) return;
-        waiter.done = true;
-        this.waiters.delete(waiter);
-        const seen = this.recent
-          .slice(-5)
-          .map((r) => `${r.status} ${new URL(r.url).pathname}${new URL(r.url).search}`)
-          .join(', ');
-        reject(new Error(`${label}: no matching dashboard response within ${timeoutMs} ms (recent: ${seen})`));
-      }, timeoutMs);
-      waiter = { predicate, resolve, reject, timer, sinceSeq: this.seq, label, done: false };
-      this.waiters.add(waiter);
-    });
-    void promise.catch(() => {});
-    return {
-      promise,
-      cancel: () => {
-        if (waiter.done) return;
-        waiter.done = true;
-        clearTimeout(waiter.timer);
-        this.waiters.delete(waiter);
-      },
-    };
-  }
-
-  /** Wait until the previous dashboard response is at least `delayMs` old (polite pacing). */
-  async pause(): Promise<void> {
-    if (this.delayMs <= 0 || this.lastApiResponseAt === 0) return;
-    const wait = this.delayMs - (Date.now() - this.lastApiResponseAt);
+  private async pause(): Promise<void> {
+    if (this.delayMs <= 0 || this.lastResponseAt === 0) return;
+    const wait = this.delayMs - (Date.now() - this.lastResponseAt);
     if (wait > 0) await sleep(wait);
   }
 
-  async detectBlock(): Promise<string | null> {
-    try {
-      const info = await this.page.evaluate<{ title: string; text: string; href: string }>(`(() => ({
-        title: document.title || '',
-        text: (document.body?.innerText || '').slice(0, 1500),
-        href: location.href
-      }))()`);
-      if (/akses ditolak|just a moment|attention required|access denied|verify you are human|cf-challenge/i.test(`${info.title}\n${info.text}`)) {
-        return `${info.title} (${info.href})`;
-      }
-    } catch {
-      /* page may be navigating */
-    }
-    return null;
-  }
-
-  private async waitForDom(expression: string, timeoutMs = 10_000, label = 'page state'): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      try {
-        if (await this.page.evaluate<boolean>(expression)) return;
-      } catch {
-        /* page transitioning */
-      }
-      await sleep(100);
-    }
-    throw new Error(`timed out waiting for ${label}`);
-  }
-
-  /** Give React a moment to paint the rows of the page we just received (best effort). */
-  private async waitForTableRendered(expectedRows: number): Promise<void> {
-    if (expectedRows <= 0) return;
-    try {
-      await this.waitForDom(
-        `document.querySelectorAll('tbody tr').length >= ${expectedRows}`,
-        3000,
-        'table rows to render',
-      );
-    } catch {
-      /* a changed layout must not make the harvest fail; the next action has its own wait */
-    }
-  }
-
-  private async retryAfterMs(response: ApiResponse): Promise<number> {
-    const header = Object.entries(response.headers).find(([k]) => k.toLowerCase() === 'retry-after')?.[1];
+  private retryAfterMs(header: string | null): number {
     const seconds = Number(header);
     if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, 120_000);
+    if (header) {
+      const dateMs = Date.parse(header);
+      if (Number.isFinite(dateMs)) return Math.min(Math.max(dateMs - Date.now(), 0), 120_000);
+    }
     return Math.min(Math.max(this.delayMs * 5, 5000), 60_000);
+  }
+
+  private async request(url: string, opts: { retries?: number } = {}): Promise<HttpResult> {
+    const retries = opts.retries ?? this.retries;
+    let lastError: Error = new HarvestHttpError(500, url);
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      await this.pause();
+      let res: Response;
+      try {
+        res = await this.fetchImpl(url, {
+          method: 'GET',
+          headers: inaprocSignedHeaders(),
+          signal: AbortSignal.timeout(this.timeoutMs),
+          redirect: 'follow',
+        });
+      } catch (err) {
+        this.lastResponseAt = Date.now();
+        lastError = new Error(
+          `request failed for ${url}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        if (attempt < retries) {
+          await sleep(Math.min(1000 * (attempt + 1), 5000));
+          continue;
+        }
+        throw lastError;
+      }
+
+      this.lastResponseAt = Date.now();
+      const text = await res.text().catch(() => '');
+
+      if (res.status === 401 || res.status === 403) {
+        throw new HarvestHttpError(
+          res.status,
+          url,
+          `dashboard API answered HTTP ${res.status}${text ? `: ${text.slice(0, 160)}` : ''}`,
+        );
+      }
+      if (res.status === 429) {
+        const wait = this.retryAfterMs(res.headers.get('retry-after'));
+        await sleep(wait);
+        this.lastResponseAt = Date.now();
+        lastError = new HarvestHttpError(429, url, `rate limited; waited ${Math.round(wait / 1000)} s`);
+        if (attempt < retries) continue;
+        throw lastError;
+      }
+      if (res.status >= 500) {
+        lastError = new HarvestHttpError(res.status, url);
+        if (attempt < retries) {
+          await sleep(Math.min(1000 * (attempt + 1), 5000));
+          continue;
+        }
+        throw lastError;
+      }
+      if (res.status !== 200) throw new HarvestHttpError(res.status, url);
+
+      const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+      if (
+        contentType.includes('text/html') ||
+        /^\s*<!doctype html|^\s*<html/i.test(text.slice(0, 200))
+      ) {
+        throw new HarvestBlockedError(
+          `data.inaproc.id returned HTML instead of JSON (likely Cloudflare challenge, HTTP ${res.status})`,
+        );
+      }
+
+      return {
+        url,
+        status: res.status,
+        headers: Object.fromEntries(res.headers.entries()),
+        text,
+        receivedAt: Date.now(),
+      };
+    }
+    throw lastError;
   }
 
   private assertTableForScope(table: TableResponse, scope: ListScope): void {
@@ -314,333 +251,104 @@ export class DashboardSession {
     if (Array.isArray(table.filters.instansi)) {
       const codes = (table.filters.instansi as unknown[]).map(String);
       if (!codes.includes(scope.institutionCode)) {
-        throw new Error(`table response is for institutions ${codes.join(',') || '(none)'}, expected ${scope.institutionCode}`);
+        throw new Error(
+          `table response is for institutions ${codes.join(',') || '(none)'}, expected ${scope.institutionCode}`,
+        );
       }
     }
   }
 
-  /**
-   * Open the Realisasi list page for one (year, institution) filter via its URL query parameters,
-   * so the page's own client issues the signed table request we intercept.
-   */
   async openListPage(
     scope: ListScope,
-    opts: { page?: number; cursor?: string | null; timeoutMs?: number; retries?: number } = {},
-  ): Promise<{ response: ApiResponse; table: TableResponse; url: string }> {
+    opts: { page?: number; cursor?: string | null; retries?: number } = {},
+  ): Promise<{ response: HttpResult; table: TableResponse; url: string }> {
     const page = opts.page ?? 1;
     const cursor = opts.cursor ?? null;
-    const url = realisasiListUrl({ year: scope.year, institutionCode: scope.institutionCode, limit: HARVEST_PAGE_LIMIT, page, cursor });
-    const retries = opts.retries ?? 1;
-    let lastError: Error = new Error('list page failed');
-    for (let attempt = 0; attempt <= retries; attempt++) {
-      const waiter = this.expectResponse(
-        (r) => tableRequestMatches(r.url, { year: scope.year, institutionCode: scope.institutionCode, page, cursor }),
-        `table ${scope.institutionCode} ${scope.year} page ${page}`,
-        opts.timeoutMs ?? this.timeoutMs,
-      );
-      try {
-        await this.pause();
-        await this.page.navigate(url);
-        const response = await waiter.promise;
-        if (response.status === 429) {
-          const wait = await this.retryAfterMs(response);
-          await sleep(wait);
-          throw new HarvestHttpError(429, response.url, `rate limited; waited ${Math.round(wait / 1000)} s`);
-        }
-        if (response.status !== 200) throw new HarvestHttpError(response.status, response.url);
-        const table = parseTableResponse(response.body ?? '');
-        this.assertTableForScope(table, scope);
-        await this.waitForTableRendered(table.rows.length);
-        return { response, table, url };
-      } catch (err) {
-        waiter.cancel();
-        lastError = err instanceof Error ? err : new Error(String(err));
-        const block = await this.detectBlock();
-        if (block) throw new HarvestBlockedError(`data.inaproc.id rejected the browser session: ${block}`);
-        if (attempt < retries) await sleep(1500);
-      }
-    }
-    throw lastError;
+    const url = dashboardTableApiUrl({
+      year: scope.year,
+      institutionCode: scope.institutionCode,
+      limit: HARVEST_PAGE_LIMIT,
+      page,
+      cursor,
+    });
+    const response = await this.request(url, { retries: opts.retries });
+    const table = parseTableResponse(response.text);
+    if (table.page !== page) throw new Error(`expected page ${page}, got ${table.page}`);
+    this.assertTableForScope(table, scope);
+    return { response, table, url };
   }
 
-  /** Capture the next page by clicking the page's own "Berikutnya" button; recover via direct URL if needed. */
+  /** Fetch the next table page directly (previously needed clicking "Berikutnya" in the browser). */
   async clickNextPage(
     scope: ListScope,
     expected: { page: number; cursor: string },
-    fallbackUrl: string,
-    opts: { timeoutMs?: number } = {},
-  ): Promise<{ response: ApiResponse; table: TableResponse }> {
-    const timeoutMs = opts.timeoutMs ?? this.timeoutMs;
-    const predicate = (r: ApiResponse) =>
-      tableRequestMatches(r.url, { year: scope.year, institutionCode: scope.institutionCode, page: expected.page, cursor: expected.cursor });
-    const waiter = this.expectResponse(predicate, `table ${scope.institutionCode} ${scope.year} page ${expected.page}`, timeoutMs);
-    try {
-      await this.pause();
-      const clicked = await this.page.evaluate<string>(`(() => {
-        const buttons = [...document.querySelectorAll('button')];
-        const b = buttons.find((el) => !el.disabled && (el.textContent || '').includes('Berikutnya'));
-        if (!b) return '';
-        b.click();
-        return (b.textContent || '').trim();
-      })()`);
-      if (!clicked) throw new Error('the "Berikutnya" button is missing or disabled');
-      const response = await waiter.promise;
-      waiter.cancel();
-      if (response.status === 429) {
-        const wait = await this.retryAfterMs(response);
-        await sleep(wait);
-        throw new HarvestHttpError(429, response.url, `rate limited; waited ${Math.round(wait / 1000)} s`);
-      }
-      if (response.status !== 200) throw new HarvestHttpError(response.status, response.url);
-      const table = parseTableResponse(response.body ?? '');
-      if (table.page !== expected.page) throw new Error(`expected page ${expected.page}, got ${table.page}`);
-      this.assertTableForScope(table, scope);
-      await this.waitForTableRendered(table.rows.length);
-      return { response, table };
-    } catch (err) {
-      waiter.cancel();
-      if (err instanceof HarvestHttpError || err instanceof HarvestBlockedError) throw err;
-      // Recover by opening the exact page URL (includes limit + cursor); one retry.
-      const retryWaiter = this.expectResponse(predicate, `table ${scope.institutionCode} ${scope.year} page ${expected.page} (reload)`, timeoutMs);
-      try {
-        await this.pause();
-        await this.page.navigate(fallbackUrl);
-        const response = await retryWaiter.promise;
-        retryWaiter.cancel();
-        if (response.status !== 200) throw new HarvestHttpError(response.status, response.url);
-        const table = parseTableResponse(response.body ?? '');
-        if (table.page !== expected.page) throw new Error(`expected page ${expected.page}, got ${table.page}`);
-        this.assertTableForScope(table, scope);
-        await this.waitForTableRendered(table.rows.length);
-        return { response, table };
-      } catch (recoveryError) {
-        retryWaiter.cancel();
-        const block = await this.detectBlock();
-        if (block) throw new HarvestBlockedError(`data.inaproc.id rejected the browser session: ${block}`);
-        throw recoveryError;
-      }
-    }
+    _fallbackUrl?: string,
+  ): Promise<{ response: HttpResult; table: TableResponse }> {
+    const { response, table } = await this.openListPage(scope, {
+      page: expected.page,
+      cursor: expected.cursor,
+    });
+    return { response, table };
   }
 
-  private detailLinkExpression(kode: string): string {
-    return `(() => {
-      const kode = ${JSON.stringify(kode)};
-      for (const a of document.querySelectorAll('tbody a.ina-table__link')) {
-        try {
-          const u = new URL(a.href, location.origin);
-          if (u.searchParams.get('kode') === kode && u.searchParams.get('detail_sumber')) {
-            a.click();
-            return u.toString();
-          }
-        } catch {}
-      }
-      return null;
-    })()`;
-  }
-
-  private async returnToList(): Promise<void> {
-    let clicked = false;
-    const clickDeadline = Date.now() + 5000;
-    while (Date.now() < clickDeadline) {
-      try {
-        clicked = await this.page.evaluate<boolean>(`(() => {
-          const b = [...document.querySelectorAll('button')].find((el) => (el.textContent || '').includes('Kembali ke daftar'));
-          if (!b) return false;
-          b.click();
-          return true;
-        })()`);
-      } catch {
-        clicked = false;
-      }
-      if (clicked) break;
-      await sleep(100);
-    }
-    if (!clicked) throw new Error('detail view did not show the "Kembali ke daftar" button');
-    await this.waitForDom(
-      `(() => {
-        if (new URL(location.href).searchParams.get('kode')) return false;
-        const body = document.body ? document.body.innerText : '';
-        return document.querySelectorAll('tbody tr').length > 0 || body.includes('Tidak ada data') || body.includes('Pilih instansi');
-      })()`,
-      10_000,
-      'list view after closing detail',
-    );
-  }
-
-  /**
-   * Click the package code link of one row on the current list page, intercept its detail response
-   * (and tender schedule), then return to the list. Returns null when that code is not on this page.
-   */
-  async captureDetailFromCurrentPage(
-    scope: ListScope,
-    kode: string,
-    kind: DetailKind,
-    opts: { timeoutMs?: number; jadwalTimeoutMs?: number } = {},
-  ): Promise<CapturedDetail | null> {
-    const timeoutMs = opts.timeoutMs ?? this.timeoutMs;
-    const detailWaiter = this.expectResponse(
-      (r) => detailRequestMatches(r.url, { kind, kode }),
-      `${kind} detail ${kode}`,
-      timeoutMs,
-    );
-    const jadwalWaiter =
-      kind === 'tender'
-        ? this.expectResponse(
-            (r) => detailRequestKind(r.url) === 'jadwal',
-            `jadwal ${kode}`,
-            opts.jadwalTimeoutMs ?? Math.min(timeoutMs, 6000),
-          )
-        : null;
-    let clicked = false;
-    let clickedHref: string | null = null;
-    try {
-      await this.pause();
-      clickedHref = await this.page.evaluate<string | null>(this.detailLinkExpression(kode));
-      if (!clickedHref) return null;
-      clicked = true;
-      const response = await detailWaiter.promise;
-      if (response.status === 429) {
-        const wait = await this.retryAfterMs(response);
-        await sleep(wait);
-        throw new HarvestHttpError(429, response.url, `rate limited; waited ${Math.round(wait / 1000)} s`);
-      }
-      if (response.status !== 200) throw new HarvestHttpError(response.status, response.url);
-      const raw = jsonBody(response);
-      if (!raw || typeof raw !== 'object' || !('detail' in raw)) {
-        throw new Error(`unexpected detail response shape for ${kode}`);
-      }
-      const detail = (raw as { detail: unknown }).detail;
-      let jadwal: unknown | null = null;
-      if (kind === 'tender' && detail && typeof detail === 'object') {
-        const kodeTender = String((detail as Record<string, unknown>).kode_tender ?? kode);
-        try {
-          const jresp = await jadwalWaiter!.promise;
-          if (jresp.status === 200 && jadwalRequestMatches(jresp.url, { kodeTender })) {
-            const jraw = jsonBody(jresp) as { jadwal?: unknown } | null;
-            if (jraw && Array.isArray(jraw.jadwal)) jadwal = jraw.jadwal;
-          }
-        } catch {
-          jadwal = null;
-        }
-      }
-      return { kode, kind, sourceUrl: clickedHref, detail, jadwal, fetchedAt: new Date() };
-    } finally {
-      detailWaiter.cancel();
-      jadwalWaiter?.cancel();
-      if (clicked) await this.returnToList().catch(() => {});
-    }
-  }
-
-  /**
-   * Fallback for packages whose institution code is unknown (not linkable via an institution filter):
-   * open the detail page URL directly and intercept its detail response.
-   */
   async captureDetailByUrl(
     kode: string,
     kind: DetailKind,
     year: number,
-    opts: { timeoutMs?: number; jadwalTimeoutMs?: number } = {},
   ): Promise<CapturedDetail> {
-    const timeoutMs = opts.timeoutMs ?? this.timeoutMs;
     const detailSumber = kind === 'ekatalog' ? 'E-Katalog 6.0' : 'Tender';
-    const url = realisasiDetailUrl({ year, kode, detailSumber });
-    const detailWaiter = this.expectResponse((r) => detailRequestMatches(r.url, { kind, kode }), `${kind} detail ${kode}`, timeoutMs);
-    const jadwalWaiter =
-      kind === 'tender'
-        ? this.expectResponse(
-            (r) => detailRequestKind(r.url) === 'jadwal',
-            `jadwal ${kode}`,
-            opts.jadwalTimeoutMs ?? Math.min(timeoutMs, 6000),
-          )
-        : null;
-    try {
-      await this.pause();
-      await this.page.navigate(url);
-      const response = await detailWaiter.promise;
-      if (response.status !== 200) throw new HarvestHttpError(response.status, response.url);
-      const raw = jsonBody(response);
-      if (!raw || typeof raw !== 'object' || !('detail' in raw)) {
-        throw new Error(`unexpected detail response shape for ${kode}`);
-      }
-      const detail = (raw as { detail: unknown }).detail;
-      let jadwal: unknown | null = null;
-      if (kind === 'tender' && detail && typeof detail === 'object') {
-        const kodeTender = String((detail as Record<string, unknown>).kode_tender ?? kode);
-        try {
-          const jresp = await jadwalWaiter!.promise;
-          if (jresp.status === 200 && jadwalRequestMatches(jresp.url, { kodeTender })) {
-            const jraw = jsonBody(jresp) as { jadwal?: unknown } | null;
-            if (jraw && Array.isArray(jraw.jadwal)) jadwal = jraw.jadwal;
-          }
-        } catch {
-          jadwal = null;
-        }
-      }
-      return { kode, kind, sourceUrl: url, detail, jadwal, fetchedAt: new Date() };
-    } finally {
-      detailWaiter.cancel();
-      jadwalWaiter?.cancel();
+    const sourceUrl = realisasiDetailUrl({ year, kode, detailSumber });
+    const apiPath =
+      kind === 'ekatalog'
+        ? `${DASHBOARD_EKATALOG_DETAIL_PATH}?kode=${encodeURIComponent(kode)}`
+        : `${DASHBOARD_DETAIL_PATH}?kode=${encodeURIComponent(kode)}`;
+    const response = await this.request(`${INAPROC_ORIGIN}${apiPath}`);
+    const raw = parseJsonBody(response);
+    if (!raw || typeof raw !== 'object' || !('detail' in raw)) {
+      throw new Error(`unexpected detail response shape for ${kode}`);
     }
-  }
-
-  /** Dashboard institution list for a year and institution type (jenis 1..5), fetched via the page. */
-  async fetchKlpdList(year: number, jenis: string): Promise<{ code: string; name: string }[]> {
-    const url = realisasiFilterUrl({ year, jenis });
-    const predicate = (r: ApiResponse) => {
+    const detail = (raw as { detail: unknown }).detail;
+    let jadwal: unknown | null = null;
+    if (kind === 'tender' && detail && typeof detail === 'object') {
+      const kodeTender = String((detail as Record<string, unknown>).kode_tender ?? kode);
       try {
-        const u = new URL(r.url);
-        return (
-          u.pathname === '/dashboard-api/filter/klpd' &&
-          u.searchParams.get('tahun') === String(year) &&
-          u.searchParams.get('jenis') === jenis
+        const jres = await this.request(
+          `${INAPROC_ORIGIN}${DASHBOARD_JADWAL_PATH}?kode_tender=${encodeURIComponent(kodeTender)}`,
+          { retries: 0 },
         );
-      } catch {
-        return false;
-      }
-    };
-    let lastError: Error = new Error('filter/klpd failed');
-    for (let attempt = 0; attempt <= 1; attempt++) {
-      const waiter = this.expectResponse(predicate, `institution list jenis=${jenis} ${year}`, this.timeoutMs);
-      try {
-        await this.pause();
-        await this.page.navigate(url);
-        const response = await waiter.promise;
-        if (response.status !== 200) throw new HarvestHttpError(response.status, response.url);
-        const raw = jsonBody(response) as { items?: unknown } | null;
-        const items = Array.isArray(raw?.items) ? raw.items : [];
-        const out: { code: string; name: string }[] = [];
-        for (const item of items) {
-          if (!item || typeof item !== 'object') continue;
-          const code = String((item as Record<string, unknown>).kode ?? '').trim();
-          const name = String((item as Record<string, unknown>).nama ?? '').trim();
-          if (/^[A-Z]{1,3}\d{1,5}$/.test(code)) out.push({ code, name });
-        }
-        return out;
+        const jraw = parseJsonBody(jres) as { jadwal?: unknown } | null;
+        if (jraw && Array.isArray(jraw.jadwal)) jadwal = jraw.jadwal;
       } catch (err) {
-        waiter.cancel();
-        lastError = err instanceof Error ? err : new Error(String(err));
-        const block = await this.detectBlock();
-        if (block) throw new HarvestBlockedError(`data.inaproc.id rejected the browser session: ${block}`);
-        if (attempt < 1) await sleep(1500);
+        if (err instanceof HarvestHttpError && (err.status === 401 || err.status === 403)) throw err;
+        if (err instanceof HarvestBlockedError) throw err;
+        jadwal = null;
       }
     }
-    throw lastError;
+    return { kode, kind, sourceUrl, detail, jadwal, fetchedAt: new Date() };
   }
 
-  async close(): Promise<void> {
-    if (this.closed) return;
-    this.closed = true;
-    for (const waiter of [...this.waiters]) {
-      waiter.done = true;
-      clearTimeout(waiter.timer);
-      waiter.reject(new Error('session closed'));
+  /** Dashboard institution list for a year and institution type (jenis 1..5). */
+  async fetchKlpdList(year: number, jenis: string): Promise<{ code: string; name: string }[]> {
+    const url = new URL('/dashboard-api/filter/klpd', INAPROC_ORIGIN);
+    url.searchParams.set('tahun', String(year));
+    url.searchParams.set('jenis', jenis);
+    const response = await this.request(url.toString());
+    const raw = parseJsonBody(response) as { items?: unknown } | null;
+    const items = Array.isArray(raw?.items) ? raw.items : [];
+    const out: { code: string; name: string }[] = [];
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue;
+      const code = String((item as Record<string, unknown>).kode ?? '').trim();
+      const name = String((item as Record<string, unknown>).nama ?? '').trim();
+      if (/^[A-Z]{1,3}\d{1,5}$/.test(code)) out.push({ code, name });
     }
-    this.waiters.clear();
-    for (const off of this.unsubscribe) off();
-    await this.page.close().catch(() => {});
-    await this.chrome.close().catch(() => {});
+    return out;
   }
 }
 
 // Keep path constants referenced for callers that only import the error classes.
-export const DASHBOARD_PATHS = { table: '/dashboard-api/realisasi/table', detail: DASHBOARD_DETAIL_PATH, jadwal: DASHBOARD_JADWAL_PATH };
+export const DASHBOARD_PATHS = {
+  table: DASHBOARD_TABLE_PATH,
+  detail: DASHBOARD_DETAIL_PATH,
+  jadwal: DASHBOARD_JADWAL_PATH,
+};

@@ -1,7 +1,7 @@
 // Imports INAPROC "Realisasi" datasets into the shared tables:
 //   - CSV exports downloaded by hand from data.inaproc.id (Realisasi → Download CSV), read by
 //     importInaprocRealisasi from RAW_DATA_DIR/inbox/inaproc/realisasi/.
-//   - Dashboard harvests produced by the headful Chrome/CDP harvester (harvest.ts), which archive
+//   - Dashboard harvests produced by the HTTP fetch harvester (harvest.ts), which archive
 //     an equivalent JSONL artifact and call the same storeParsedRealisasiFile().
 //
 // Each file/artifact is imported once (by sha256). For every (institution, year, sumber_transaksi)

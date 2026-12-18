@@ -753,7 +753,7 @@ interface HarvestRequest {
 // Respons: { data: HarvestRequest, notes: string[] }
 ```
 
-- API hanya **mencatat** permintaan. Proses terpisah (`harvester`, satu Chromium headful di Xvfb) memprosesnya satu per satu, terlama dulu, dengan jeda sopan yang sama seperti `inaproc:harvest`. Halaman tidak pernah menunggu sumber: tampilkan status, poll tiap ±3 detik, lalu muat ulang data saat `status = done`.
+- API hanya **mencatat** permintaan. Proses terpisah (`harvester`, klien HTTP fetch bertanda tangan tanpa browser) memprosesnya satu per satu, terlama dulu, dengan jeda sopan yang sama seperti `inaproc:harvest`. Halaman tidak pernah menunggu sumber: tampilkan status, poll tiap ±3 detik, lalu muat ulang data saat `status = done`.
 - Pengukuran lokal 18 Des 2026: detail satu paket ±5–6 detik; tabel instansi 2.329 baris (24 halaman) ±35 detik.
 - `preview` hanya untuk ditampilkan dengan label **sementara, belum lengkap dan belum divalidasi**. Data resmi baru masuk ke `/realization` setelah seluruh tabel terambil dan jumlah barisnya cocok dengan total dashboard.
 - Target yang gagal dijawab `failed` selama 15 menit sebelum bisa diantrekan lagi. Tabel lebih dari 400 halaman (40.000 baris) ditolak untuk permintaan on demand (`message` diawali `table too large`); muat lewat job manual.

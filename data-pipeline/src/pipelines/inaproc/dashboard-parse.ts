@@ -1,6 +1,6 @@
-// Pure helpers for harvesting data.inaproc.id/realisasi through a headful browser session:
+// Pure helpers for harvesting data.inaproc.id/realisasi through the signed dashboard HTTP API:
 // URL builders, CLI argument parsing, table response validation and detail normalisation.
-// No I/O or CDP here, so they can be unit-tested and reused by the harvester jobs.
+// No I/O here, so it can be unit-tested and reused by the harvester jobs.
 export const INAPROC_ORIGIN = 'https://data.inaproc.id';
 export const DASHBOARD_TABLE_PATH = '/dashboard-api/realisasi/table';
 export const DASHBOARD_DETAIL_PATH = '/dashboard-api/realisasi/detail';

@@ -1,12 +1,12 @@
-// Headful Chrome/CDP jobs for data.inaproc.id/realisasi:
+// Direct HTTP fetch jobs for data.inaproc.id/realisasi (signed /dashboard-api requests):
 //   inaproc:harvest          -> harvest full (institution, year) Realisasi tables into the normal
 //                               inaproc_realisasi_* tables via an archived JSONL artifact.
 //   inaproc:harvest-details  -> capture package detail responses (E-Katalog 6.0 item lines, Tender
 //                               detail + schedule) for packages already in the tables.
 //
-// Both jobs reuse ONE Chrome instance and ONE page (DashboardSession) and process their queue
-// sequentially with a polite delay between actions; scope progress is stored in
-// inaproc_harvest_scopes so an interrupted run resumes where it left off.
+// Both jobs reuse ONE DashboardSession HTTP client and process their queue sequentially with a
+// polite delay between requests; scope progress is stored in inaproc_harvest_scopes so an
+// interrupted run resumes where it left off.
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -88,14 +88,7 @@ async function harvestOneScope(
     if (!cursor) throw new Error('pagination says hasMore but nextCursor is empty');
     if (pages >= maxPages) throw new Error(`pagination exceeded max-pages=${maxPages}`);
     const nextPage = pages + 1;
-    const fallbackUrl = realisasiListUrl({
-      year: target.year,
-      institutionCode: target.code,
-      limit: HARVEST_PAGE_LIMIT,
-      page: nextPage,
-      cursor,
-    });
-    const next = await session.clickNextPage(scope, { page: nextPage, cursor }, fallbackUrl);
+    const next = await session.clickNextPage(scope, { page: nextPage, cursor });
     table = next.table;
     pages = nextPage;
     if (table.totalRows !== totalRows) {
@@ -231,7 +224,7 @@ async function markScopeFailed(sql: Sql, target: HarvestTarget, message: string)
     where institution_code = ${target.code} and year = ${target.year}`;
 }
 
-/** Harvest full Realisasi tables for a queue of (institution, year) scopes via one headful Chrome. */
+/** Harvest full Realisasi tables for a queue of (institution, year) scopes via direct HTTP fetch. */
 export async function harvestInaprocDashboard(sql: Sql, args: string[]) {
   const opts: HarvestArgs = parseHarvestArgs(args);
   const delayMs = resolveDelayMs(opts.delayMs);
@@ -323,9 +316,9 @@ export async function harvestInaprocDashboard(sql: Sql, args: string[]) {
               message: notes.slice(-15).join('\n').slice(0, 4000),
             });
           } catch (err) {
-            const browserDead = !session.isAlive();
-            if (browserDead || err instanceof HarvestBlockedError || (err instanceof HarvestHttpError && err.status === 403)) {
-              const fatalError = browserDead ? new Error(`browser session closed during harvest: ${err instanceof Error ? err.message : String(err)}`) : err;
+            const sessionDead = !session.isAlive();
+            if (sessionDead || err instanceof HarvestBlockedError || (err instanceof HarvestHttpError && (err.status === 403 || err.status === 401))) {
+              const fatalError = sessionDead ? new Error(`harvest session closed: ${err instanceof Error ? err.message : String(err)}`) : err;
               await markScopeFailed(sql, target, fatalError instanceof Error ? fatalError.message : String(fatalError));
               fatal = fatalError instanceof Error ? fatalError : new Error(String(fatalError));
               break;
@@ -478,27 +471,15 @@ export async function harvestInaprocDetails(sql: Sql, args: string[]) {
     { year: opts.year, institutions: opts.institutions, kodes: opts.kodes, kinds: opts.kinds, limit: opts.limit, refresh: opts.refresh },
     async (run) => {
       const counters: DetailJobCounters = { stored: 0, withDetail: 0, emptyDetail: 0, errors: 0, notes: [] };
-      const remaining = new Set(candidates.map((c) => c.kode_paket));
-      const byKey = new Map(candidates.map((c) => [c.kode_paket, c]));
-      const groups = new Map<string, { year: number; institutionCode: string | null; kodes: string[] }>();
-      for (const candidate of candidates) {
-        const kind = detailKindForSource(candidate.sumber_transaksi);
-        if (!kind) continue;
-        // Named packages (--kode) open their detail URL directly: scanning the list for a few
-        // packages would page through the whole institution table.
-        const code = opts.kodes.length > 0 ? null : candidate.institution_code;
-        const key = code ? `list:${code}:${candidate.year}` : `direct:${candidate.year}`;
-        const group = groups.get(key) ?? { year: candidate.year, institutionCode: code, kodes: [] };
-        if (!group.kodes.includes(candidate.kode_paket)) group.kodes.push(candidate.kode_paket);
-        groups.set(key, group);
-      }
 
-      const record = async (candidate: DetailCandidate, captured: Awaited<ReturnType<DashboardSession['captureDetailByUrl']>>) => {
+      const record = async (
+        candidate: DetailCandidate,
+        captured: Awaited<ReturnType<DashboardSession['captureDetailByUrl']>>,
+      ) => {
         const hasDetail = await storeCapturedDetail(sql, run.id, candidate, captured);
         counters.stored++;
         if (hasDetail) counters.withDetail++;
         else counters.emptyDetail++;
-        remaining.delete(candidate.kode_paket);
         if (!hasDetail) counters.notes.push(`${describeDetailCandidate(candidate)}: source returned detail=null (marked attempted)`);
       };
 
@@ -508,110 +489,39 @@ export async function harvestInaprocDetails(sql: Sql, args: string[]) {
         counters.notes.push(`${describeDetailCandidate(candidate)}: failed: ${message}`);
       };
 
+      let session: DashboardSession | null = null;
       const isFatal = (err: unknown) =>
         err instanceof HarvestBlockedError ||
         (err instanceof HarvestHttpError && (err.status === 403 || err.status === 401)) ||
         !session?.isAlive();
 
-      let session: DashboardSession | null = null;
       try {
         session = await DashboardSession.start({ delayMs });
-
-        for (const group of groups.values()) {
-          const pending = new Map<string, DetailCandidate>();
-          for (const kode of group.kodes) {
-            const candidate = byKey.get(kode);
-            if (candidate && remaining.has(kode)) pending.set(kode, candidate);
+        let processed = 0;
+        for (const candidate of candidates) {
+          const kind = detailKindForSource(candidate.sumber_transaksi);
+          if (!kind) continue;
+          try {
+            const captured = await session.captureDetailByUrl(candidate.kode_paket, kind, candidate.year);
+            await record(candidate, captured);
+          } catch (err) {
+            if (isFatal(err)) throw err;
+            recordError(candidate, err);
           }
-          if (pending.size === 0) continue;
-
-          if (group.institutionCode) {
-            const scope = { year: group.year, institutionCode: group.institutionCode };
-            let table: Awaited<ReturnType<DashboardSession['openListPage']>>['table'];
-            try {
-              table = (await session.openListPage(scope, { page: 1 })).table;
-            } catch (err) {
-              if (isFatal(err)) throw err;
-              const message = err instanceof Error ? err.message : String(err);
-              counters.errors++;
-              counters.notes.push(`list ${group.institutionCode} ${group.year}: failed: ${message}`);
-              continue; // leave these candidates pending for the next run
-            }
-            let page = 1;
-            let cursor = table.nextCursor;
-            let pageAborted = false;
-            while (!pageAborted) {
-              for (const row of table.rows) {
-                const kode = String(row.kode_paket ?? '').trim();
-                const candidate = pending.get(kode);
-                if (!candidate) continue;
-                const kind = detailKindForSource(candidate.sumber_transaksi);
-                if (!kind) {
-                  pending.delete(kode);
-                  continue;
-                }
-                try {
-                  const captured = await session.captureDetailFromCurrentPage(scope, kode, kind);
-                  if (captured) {
-                    await record(candidate, captured);
-                    pending.delete(kode);
-                  }
-                } catch (err) {
-                  if (isFatal(err)) throw err;
-                  recordError(candidate, err);
-                  pageAborted = true; // list DOM may be in an unknown state; resume next run
-                  break;
-                }
-              }
-              if (pageAborted || pending.size === 0 || !table.hasMore || !cursor) break;
-              const nextPage = page + 1;
-              try {
-                const fallbackUrl = realisasiListUrl({
-                  year: group.year,
-                  institutionCode: group.institutionCode,
-                  limit: HARVEST_PAGE_LIMIT,
-                  page: nextPage,
-                  cursor,
-                });
-                const next = await session.clickNextPage(scope, { page: nextPage, cursor }, fallbackUrl);
-                table = next.table;
-                page = nextPage;
-                cursor = table.nextCursor;
-              } catch (err) {
-                if (isFatal(err)) throw err;
-                const message = err instanceof Error ? err.message : String(err);
-                counters.errors++;
-                counters.notes.push(`list ${group.institutionCode} ${group.year} page ${nextPage}: failed: ${message}`);
-                pageAborted = true;
-              }
-            }
+          processed++;
+          if (processed % 25 === 0 || processed === candidates.length) {
+            await run.update({
+              rowsRead: processed,
+              rowsUpserted: counters.stored,
+              rowsRejected: counters.errors || undefined,
+              message: [
+                `stored ${counters.stored} detail(s): ${counters.withDetail} with detail, ${counters.emptyDetail} returned null`,
+                ...counters.notes.slice(-15),
+              ]
+                .join('\n')
+                .slice(0, 4000),
+            });
           }
-
-          // Direct detail-page fallback for candidates not matched on the list DOM or without a code.
-          for (const candidate of pending.values()) {
-            const kind = detailKindForSource(candidate.sumber_transaksi);
-            if (!kind) continue;
-            try {
-              const captured = await session.captureDetailByUrl(candidate.kode_paket, kind, candidate.year);
-              await record(candidate, captured);
-              pending.delete(candidate.kode_paket);
-            } catch (err) {
-              if (isFatal(err)) throw err;
-              recordError(candidate, err);
-            }
-          }
-
-          await run.update({
-            rowsRead: candidates.length - remaining.size,
-            rowsUpserted: counters.stored,
-            rowsRejected: counters.errors || undefined,
-            message: [
-              `stored ${counters.stored} detail(s): ${counters.withDetail} with detail, ${counters.emptyDetail} returned null`,
-              ...counters.notes.slice(-15),
-            ]
-              .join('\n')
-              .slice(0, 4000),
-          });
         }
 
         if (counters.stored === 0 && counters.errors > 0) {

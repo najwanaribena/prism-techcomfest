@@ -2,7 +2,7 @@
 //   POST /v1/realization/harvest-requests        ask for an institution/year table or one package detail
 //   GET  /v1/realization/harvest-requests/{id}   status of a request
 // The API only records the request. The harvester process (node src/cli.ts harvest-daemon) runs
-// queued requests one at a time with a headful browser; see pipelines/inaproc/harvest-requests.ts.
+// queued requests one at a time with signed HTTP fetches; see pipelines/inaproc/harvest-requests.ts.
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Sql } from '../../db/client.ts';
 import {
@@ -15,7 +15,7 @@ import {
 import { ErrorSchema } from '../schemas.ts';
 
 export const HARVEST_REQUEST_NOTES = [
-  'A request only queues work. A separate harvester process opens the public data.inaproc.id Realisasi dashboard in one headful browser and processes requests one at a time, oldest first, with a polite delay between source requests. Poll the request until status is done or failed, then reload the data endpoint.',
+  'A request only queues work. A separate harvester process queries the public data.inaproc.id Realisasi dashboard API (signed HTTP fetch, no browser) and processes requests one at a time, oldest first, with a polite delay between source requests. Poll the request until status is done or failed, then reload the data endpoint.',
   'kind=scope loads the whole Realisasi table of one institution and budget year (same rows as the "Download CSV" export). kind=detail captures one package detail (E-Katalog 6.0 items, or Tender detail + schedule).',
   `status=done with id=null means the data was already loaded and nothing was queued. A failed target is answered with its failure for ${FAILED_COOLDOWN_MINUTES} minutes before it can be queued again.`,
 ];

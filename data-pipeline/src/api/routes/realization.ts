@@ -1,5 +1,5 @@
 // INAPROC "Realisasi" packages and orders (from CSVs downloaded by hand, or harvested from the
-// public Realisasi dashboard through a headful browser; both land in the same tables):
+// public Realisasi dashboard HTTP API; both land in the same tables):
 //   GET /v1/realization                         search/filter rows (packages, or item lines of E-Katalog 5.0 orders)
 //   GET /v1/realization/coverage                which institution/year/source exports are loaded
 //   GET /v1/realization/{kode_paket}/detail     captured package detail (E-Katalog 6.0 items, Tender detail + schedule)

@@ -2,9 +2,9 @@
 //
 // The API only records what a visitor asked for (enqueueScopeRequest / enqueueDetailRequest).
 // The harvester process (runHarvestDaemon, `node src/cli.ts harvest-daemon`) takes requests one at
-// a time, oldest first, and runs the existing headful-Chrome jobs: inaproc:harvest for an
-// (institution, year) scope and inaproc:harvest-details for one package. One Chrome, sequential,
-// with the jobs' own polite delay, so visitor traffic never turns into parallel source requests.
+// a time, oldest first, and runs the existing harvest jobs: inaproc:harvest for an
+// (institution, year) scope and inaproc:harvest-details for one package. One sequential HTTP
+// session, with the jobs' own polite delay, so visitor traffic never turns into parallel source requests.
 import type { Sql } from '../../db/client.ts';
 import { currentJakartaYear, detailKindForSource, type DetailKind } from './dashboard-parse.ts';
 import { harvestInaprocDashboard, harvestInaprocDetails } from './harvest.ts';

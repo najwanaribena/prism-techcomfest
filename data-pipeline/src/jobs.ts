@@ -51,19 +51,19 @@ export const jobs: Record<string, Job> = {
   },
   'inaproc:harvest': {
     description:
-      'Headful Chrome/CDP harvest of data.inaproc.id/realisasi tables for a queue of institutions/years. Args: --year=YYYY (--all | --institution=CODE[,CODE]) [--limit=N] [--refresh] [--delay-ms=N]. Needs Chrome on the host (xvfb-run on headless machines).',
+      'HTTP fetch harvest of data.inaproc.id/realisasi tables for a queue of institutions/years (signed dashboard API, no browser). Args: --year=YYYY (--all | --institution=CODE[,CODE]) [--limit=N] [--refresh] [--delay-ms=N].',
     schedule: null,
     run: harvestInaprocDashboard,
   },
   'inaproc:harvest-details': {
     description:
-      'Headful Chrome/CDP capture of Realisasi package detail responses (E-Katalog 6.0 items, Tender detail + jadwal). Args: [--year=YYYY] [--institution=CODE] [--kind=ekatalog|tender|all] [--limit=N] [--refresh]. Needs Chrome on the host.',
+      'HTTP fetch capture of Realisasi package detail responses (E-Katalog 6.0 items, Tender detail + jadwal). Args: [--year=YYYY] [--institution=CODE] [--kind=ekatalog|tender|all] [--limit=N] [--refresh].',
     schedule: null,
     run: harvestInaprocDetails,
   },
   'inaproc:harvest-requests': {
     description:
-      'Process queued on-demand harvest requests (POST /v1/realization/harvest-requests) until the queue is empty. Args: [--max=N]. Needs Chrome; the harvester service runs this continuously (node src/cli.ts harvest-daemon).',
+      'Process queued on-demand harvest requests (POST /v1/realization/harvest-requests) until the queue is empty. Args: [--max=N]. The harvester service runs this continuously (node src/cli.ts harvest-daemon).',
     schedule: null,
     run: processHarvestRequests,
   },

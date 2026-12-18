@@ -96,7 +96,7 @@ services:
 
   harvester:
     # On-demand INAPROC harvests requested by visitors (POST /v1/realization/harvest-requests):
-    # one headful Chromium on a virtual display, one request at a time.
+    # signed Node fetch HTTP client (no browser), one request at a time.
     container_name: prism-harvester
     image: prism-harvester:latest
     build:
@@ -106,7 +106,6 @@ services:
     environment:
       <<: *app-env
       INAPROC_HARVEST_DELAY_MS: ${INAPROC_HARVEST_DELAY_MS:-1000}
-    shm_size: 1gb
     volumes:
       - ./data/raw:/data/raw
     depends_on:

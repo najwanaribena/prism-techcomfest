@@ -1,18 +1,12 @@
 # PRISM INAPROC harvester: processes on-demand harvest requests (node src/cli.ts harvest-daemon).
-# Same source as the API image, plus Chromium and Xvfb: the dashboard rejects headless clients,
-# so Chromium runs headful on a virtual display (xvfb-run, started by src/lib/chrome-cdp.ts).
+# Same source as the API image. Harvest calls data.inaproc.id directly with Node fetch using the
+# dashboard's x-request-time/x-secret signing (no browser/Chromium/Xvfb required).
 FROM node:24-bookworm-slim
-
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends chromium xvfb xauth ca-certificates fonts-liberation \
-  && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production \
     PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
-    RAW_DATA_DIR=/data/raw \
-    CHROME_BIN=/usr/bin/chromium \
-    CHROME_EXTRA_ARGS="--no-sandbox --disable-dev-shm-usage"
+    RAW_DATA_DIR=/data/raw
 RUN corepack enable
 
 WORKDIR /app
