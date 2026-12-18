@@ -26,6 +26,9 @@ const TendersPage = lazy(() =>
 const RupPage = lazy(() =>
   import('./views/RupPage').then((m) => ({ default: m.RupPage }))
 );
+const RealisasiPage = lazy(() =>
+  import('./views/RealisasiPage').then((m) => ({ default: m.RealisasiPage }))
+);
 const SuppliersPage = lazy(() =>
   import('./views/SuppliersPage').then((m) => ({ default: m.SuppliersPage }))
 );
@@ -80,6 +83,9 @@ export default function App() {
         {route.section === 'peringkat' && <RankingsPage params={route.params} />}
         {route.section === 'tender' && <TendersPage ocid={route.id} params={route.params} />}
         {route.section === 'rup' && <RupPage kodeRup={route.id} params={route.params} />}
+        {route.section === 'realisasi' && (
+          <RealisasiPage kodePaket={route.id} params={route.params} />
+        )}
         {route.section === 'penyedia' && <SuppliersPage id={route.id} />}
         {route.section === 'forum' && <ForumPage topicId={route.id} params={route.params} />}
         {route.section === 'sumber' && <SourcesPage />}

@@ -439,3 +439,145 @@ export interface ProvincesResponse {
   coverage: RupCoverage[];
   notes: string[];
 }
+
+// ---------------------------------------------------------------------------
+// Realisasi per paket/pesanan (Data INAPROC) — data-pipeline/docs/api-interface.md §8.5
+// ---------------------------------------------------------------------------
+
+export interface RealizationLine {
+  id: number;
+  institution: { code: string | null; name_in_source: string };
+  satker: { name: string; code: string | null };
+  kode_paket: string;
+  kode_rups: string[];
+  year: number;
+  sumber_transaksi: string;
+  sumber_dana: string | null;
+  supplier_name: string | null;
+  metode_pengadaan: string | null;
+  jenis_pengadaan: string | null;
+  nama: string;
+  line: { no: number; of: number };
+  status_paket: string | null;
+  tahapan_pengadaan: string | null;
+  nilai_pagu: number | null;
+  total_nilai: number | null;
+  nilai_pdn: number | null;
+  nilai_umk: number | null;
+  inaproc_url: string | null;
+  provenance: {
+    source_id: 'inaproc';
+    file_name: string;
+    downloaded_at: string | null;
+    ingestion_run_id: number;
+  };
+}
+
+export interface RealizationListResponse extends Page<RealizationLine> {
+  notes: string[];
+}
+
+export interface RealizationGroup {
+  value: string | null;
+  orders: number;
+  lines: number;
+  total_nilai: number | null;
+}
+
+export interface RealizationCoverageRow {
+  institution: { code: string | null; name: string | null; name_in_source: string };
+  year: number;
+  sumber_transaksi: string;
+  rows: number;
+  total_nilai: number | null;
+  downloaded_at: string | null;
+}
+
+export interface RealizationCoverageResponse {
+  data: RealizationCoverageRow[];
+  totals: { institutions: number; rows: number; total_nilai: number | null };
+  notes: string[];
+}
+
+export interface InstitutionRealizationResponse {
+  data: {
+    institution: { code: string; name: string };
+    loaded: boolean;
+    year: number | null;
+    available_years: number[];
+    orders: number;
+    lines: number;
+    total_nilai: number | null;
+    nilai_pdn: number | null;
+    pdn_share: number | null;
+    nilai_umk: number | null;
+    by_sumber_transaksi: RealizationGroup[];
+    by_status: RealizationGroup[];
+    by_jenis_pengadaan: RealizationGroup[];
+    top_suppliers: { name: string; orders: number; total_nilai: number | null; share: number | null }[];
+    lkpp_comparison: {
+      year: number;
+      lkpp_realization_value: number | null;
+      loaded_share: number | null;
+    } | null;
+  };
+  coverage: RealizationCoverageRow[];
+  notes: string[];
+}
+
+export interface RealizationDetailProvenance {
+  source_id: 'inaproc';
+  source_url: string;
+  fetched_at: string;
+  ingestion_run_id: number;
+}
+
+export interface EkatalogItemDetail {
+  line_no: number;
+  order_id: string | null;
+  kode_produk: string | null;
+  nama_produk: string | null;
+  kode_kategori: string | null;
+  nama_kategori: string | null;
+  harga_asli: number | null;
+  harga_satuan: number | null;
+  kuantitas: number | null;
+  subtotal: number | null;
+  is_inovasi: boolean | null;
+  tahun_anggaran: number | null;
+}
+
+export interface RealizationDetailResponse {
+  data: {
+    kode_paket: string;
+    ekatalog: {
+      has_detail: boolean;
+      sumber_transaksi: string | null;
+      year: number | null;
+      institution_code: string | null;
+      provenance: RealizationDetailProvenance;
+      pesanan: {
+        order_id: string | null;
+        jenis_klpd: string | null;
+        nama_klpd: string | null;
+        nama_satker: string | null;
+        nama_paket: string | null;
+        jenis_pengadaan: string | null;
+        metode_pengadaan: string | null;
+        lokasi: Record<string, unknown>[] | null;
+        data_rup: Record<string, unknown>[];
+      } | null;
+      items: EkatalogItemDetail[];
+    } | null;
+    tender: {
+      has_detail: boolean;
+      sumber_transaksi: string | null;
+      year: number | null;
+      institution_code: string | null;
+      provenance: RealizationDetailProvenance;
+      detail: Record<string, unknown> | null;
+      jadwal: Record<string, unknown>[] | null;
+    } | null;
+  };
+  notes: string[];
+}

@@ -25,6 +25,10 @@ import type {
   TenderDetail,
   TenderYearStatsResponse,
   TopSuppliersResponse,
+  InstitutionRealizationResponse,
+  RealizationCoverageResponse,
+  RealizationDetailResponse,
+  RealizationListResponse,
 } from '../types/api';
 
 const PROXY_BASE = '/api/prism';
@@ -440,4 +444,69 @@ export async function getRandomInstitutionCode(): Promise<string> {
     // fallback ke kode default bila request gagal
   }
   return FIXTURE_SAMPLE_LINKS.institutionCode;
+}
+
+// ---------------------------------------------------------------------------
+// Realisasi per paket/pesanan (Data INAPROC)
+// ---------------------------------------------------------------------------
+
+export interface RealizationQuery {
+  institution?: string;
+  year?: number | string;
+  sumber_transaksi?: string;
+  q?: string;
+  supplier?: string;
+  status?: string;
+  kode_paket?: string;
+  kode_rup?: string;
+  order?: 'nilai_desc' | 'nilai_asc';
+  limit?: number;
+  offset?: number;
+}
+
+export async function getRealizationList(
+  params: RealizationQuery = {}
+): Promise<RealizationListResponse> {
+  // The API needs at least 2 characters for q/supplier; shorter input means "no filter".
+  const text = (v?: string) => (v && v.trim().length >= 2 ? v.trim() : undefined);
+  return fetchJson<RealizationListResponse>(
+    '/realization',
+    {
+      institution: params.institution || undefined,
+      year: params.year || undefined,
+      sumber_transaksi: params.sumber_transaksi || undefined,
+      q: text(params.q),
+      supplier: text(params.supplier),
+      status: params.status || undefined,
+      kode_paket: params.kode_paket || undefined,
+      kode_rup: params.kode_rup || undefined,
+      order: params.order ?? 'nilai_desc',
+      limit: params.limit ?? 20,
+      offset: params.offset ?? 0,
+    },
+    120_000
+  );
+}
+
+export async function getRealizationCoverage(): Promise<RealizationCoverageResponse> {
+  return fetchJson<RealizationCoverageResponse>('/realization/coverage', undefined, 120_000);
+}
+
+export async function getInstitutionRealization(
+  code: string,
+  params: { year?: number | string } = {}
+): Promise<InstitutionRealizationResponse> {
+  return fetchJson<InstitutionRealizationResponse>(
+    `/institutions/${encodeURIComponent(code.trim())}/realization`,
+    { year: params.year || undefined },
+    120_000
+  );
+}
+
+export async function getRealizationDetail(kodePaket: string): Promise<RealizationDetailResponse> {
+  return fetchJson<RealizationDetailResponse>(
+    `/realization/${encodeURIComponent(kodePaket.trim())}/detail`,
+    undefined,
+    300_000
+  );
 }

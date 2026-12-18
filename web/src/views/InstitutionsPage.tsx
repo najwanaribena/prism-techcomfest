@@ -44,6 +44,7 @@ import {
   SkeletonRows,
   Tag,
 } from '../components/ui';
+import { InstitutionRealizationSection } from '../components/InstitutionRealizationSection';
 
 export function InstitutionsPage({
   code,
@@ -423,6 +424,9 @@ function InstitutionDetailView({ code }: { code: string }) {
           </dl>
         )}
       </section>
+
+      {/* Realisasi per paket (Data INAPROC) */}
+      <InstitutionRealizationSection code={inst.code} />
 
       {/* Indikator pola pengadaan (OCDS 2017-2023) */}
       {indData && indData.indicators.length > 0 && (

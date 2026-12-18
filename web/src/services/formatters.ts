@@ -148,3 +148,15 @@ export function formatSourceName(sourceId: string | null | undefined): string {
       return sourceId ?? '-';
   }
 }
+
+/** Tag colour for an INAPROC "sumber transaksi" value (e-Katalog, Tender, Non Tender, Pencatatan, ...). */
+export function sumberTransaksiTone(
+  sumber: string | null | undefined
+): 'blue' | 'sky' | 'emerald' | 'amber' | 'slate' {
+  const s = (sumber ?? '').toLowerCase();
+  if (s.startsWith('e-katalog')) return 'blue';
+  if (s === 'tender' || s.startsWith('tender ')) return 'emerald';
+  if (s.startsWith('non tender')) return 'sky';
+  if (s.startsWith('pencatatan')) return 'amber';
+  return 'slate';
+}

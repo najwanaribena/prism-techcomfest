@@ -8,6 +8,7 @@ const ALLOWED_PREFIXES = new Set([
   'stats',
   'meta',
   'health',
+  'realization',
   'regions',
   'indicators',
   'overview',
