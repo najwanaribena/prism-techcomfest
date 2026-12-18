@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   BarChart2,
+  BookA,
   BookOpen,
   Building2,
   CalendarClock,
@@ -69,6 +70,7 @@ const NAV_GROUPS: Array<{ label: string | null; items: NavItem[] }> = [
       { id: 'peringkat', label: 'Peringkat', icon: BarChart2 },
       { id: 'forum', label: 'Forum', icon: MessageSquare },
       { id: 'sumber', label: 'Sumber data', icon: BookOpen },
+      { id: 'kamus', label: 'Kamus', icon: BookA },
     ],
   },
 ];

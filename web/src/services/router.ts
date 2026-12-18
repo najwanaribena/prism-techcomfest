@@ -10,6 +10,7 @@ export type SectionName =
   | 'realisasi'
   | 'forum'
   | 'sumber'
+  | 'kamus'
   | 'masuk'
   | 'daftar';
 
@@ -31,6 +32,7 @@ const VALID_SECTIONS = new Set<SectionName>([
   'realisasi',
   'forum',
   'sumber',
+  'kamus',
   'masuk',
   'daftar',
 ]);
