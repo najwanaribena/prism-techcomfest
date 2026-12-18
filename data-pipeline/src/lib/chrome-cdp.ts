@@ -259,6 +259,9 @@ export async function launchChrome(options: ChromeLaunchOptions = {}): Promise<L
     '--mute-audio',
     `--window-size=${options.windowSize ?? '1500,1000'}`,
     ...(options.extraArgs ?? []),
+    // Extra flags from the environment, e.g. CHROME_EXTRA_ARGS=--no-sandbox for the harvester
+    // container (Chromium's sandbox needs privileges a non-root container user does not have).
+    ...(process.env.CHROME_EXTRA_ARGS ?? '').split(/\s+/).filter(Boolean),
     'about:blank',
   ];
 

@@ -376,7 +376,11 @@ export function realizationRoutes(sql: Sql) {
         top_suppliers: [],
         lkpp_comparison: null,
       };
-      if (year === null || !years.includes(year)) return c.json({ data: empty, coverage, notes: REALIZATION_NOTES }, 200);
+      if (year === null || !years.includes(year)) {
+        // Not loaded yet: it may be harvested on request, so this answer must not be cached.
+        c.header('Cache-Control', 'no-store');
+        return c.json({ data: empty, coverage, notes: REALIZATION_NOTES }, 200);
+      }
 
       const scope = sql`from inaproc_realisasi_lines where institution_code = ${code} and year = ${year}`;
       const group = (col: string) => sql`
@@ -524,6 +528,8 @@ export function realizationRoutes(sql: Sql) {
         }
       }
 
+      // Missing details may be captured on request (harvest-requests): do not cache the gap.
+      if (!ekatalog && !tender) c.header('Cache-Control', 'no-store');
       return c.json(
         {
           data: { kode_paket, ekatalog, tender },

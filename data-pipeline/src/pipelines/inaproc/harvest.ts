@@ -77,6 +77,12 @@ async function harvestOneScope(
   const rows: Record<string, unknown>[] = [...table.rows];
   let pages = 1;
   let cursor = table.nextCursor;
+  await recordScopeProgress(sql, target, { totalRows, captured: rows.length, pages, previewRows: table.rows });
+  const neededPages = Math.ceil(totalRows / HARVEST_PAGE_LIMIT);
+  if (neededPages > maxPages) {
+    // Stop after one page instead of paging through a table that cannot finish within the cap.
+    throw new Error(`table too large: ${totalRows} rows need ${neededPages} pages (max-pages=${maxPages})`);
+  }
 
   while (table.hasMore) {
     if (!cursor) throw new Error('pagination says hasMore but nextCursor is empty');
@@ -96,6 +102,7 @@ async function harvestOneScope(
       throw new Error(`dashboard total changed during harvest (${totalRows} → ${table.totalRows}); retry later`);
     }
     rows.push(...table.rows);
+    await recordScopeProgress(sql, target, { totalRows, captured: rows.length, pages });
     if (table.hasMore) {
       if (!table.nextCursor) throw new Error('pagination says hasMore but nextCursor is empty');
       if (table.nextCursor === cursor) throw new Error('pagination cursor did not advance');
@@ -176,6 +183,26 @@ async function harvestOneScope(
   return { rows: parsed.rows, pages, institutionName, sha256, rowsUpserted, notes };
 }
 
+/** Fields of a dashboard row kept in the provisional preview shown while a harvest runs. */
+const PREVIEW_FIELDS = ['kode_paket', 'nama_paket', 'nama_satuan_kerja', 'nama_penyedia', 'sumber_transaksi', 'status_paket', 'total_nilai'] as const;
+const PREVIEW_MAX_ROWS = 100;
+
+/** Per-page progress (and, on the first page, a provisional preview) for on-demand requests. */
+async function recordScopeProgress(
+  sql: Sql,
+  target: HarvestTarget,
+  p: { totalRows: number; captured: number; pages: number; previewRows?: Record<string, unknown>[] },
+): Promise<void> {
+  const preview = p.previewRows
+    ? p.previewRows.slice(0, PREVIEW_MAX_ROWS).map((r) => Object.fromEntries(PREVIEW_FIELDS.map((f) => [f, r[f] ?? null])))
+    : null;
+  await sql`
+    update inaproc_harvest_scopes set
+      table_total_rows = ${p.totalRows}, rows_captured = ${p.captured}, pages = ${p.pages},
+      preview = coalesce(${preview ? sql.json(preview as never) : null}, preview), updated_at = now()
+    where institution_code = ${target.code} and year = ${target.year}`;
+}
+
 async function markScopeRunning(sql: Sql, target: HarvestTarget, sourceUrl: string, runId: number): Promise<void> {
   await sql`
     insert into inaproc_harvest_scopes
@@ -184,6 +211,7 @@ async function markScopeRunning(sql: Sql, target: HarvestTarget, sourceUrl: stri
     on conflict (institution_code, year) do update set
       institution_name = coalesce(excluded.institution_name, inaproc_harvest_scopes.institution_name),
       status = 'running', source_url = excluded.source_url, last_run_id = excluded.last_run_id,
+      rows_captured = 0, pages = 0, preview = null,
       started_at = now(), finished_at = null, last_error = null, updated_at = now()`;
 }
 
@@ -192,7 +220,7 @@ async function markScopeDone(sql: Sql, target: HarvestTarget, result: HarvestOne
     update inaproc_harvest_scopes set
       institution_name = coalesce(${result.institutionName || null}, institution_name),
       status = 'done', table_total_rows = ${result.rows}, rows_captured = ${result.rows}, pages = ${result.pages},
-      file_sha256 = ${result.sha256}, finished_at = now(), updated_at = now(), last_error = null
+      file_sha256 = ${result.sha256}, preview = null, finished_at = now(), updated_at = now(), last_error = null
     where institution_code = ${target.code} and year = ${target.year}`;
 }
 
@@ -412,6 +440,7 @@ async function findDetailCandidates(sql: Sql, opts: ReturnType<typeof parseDetai
   const ekatalogLabels = opts.kinds.includes('ekatalog') ? EKATALOG_DETAIL_SOURCES : [];
   const yearFilter = opts.year === null ? sql`` : sql`and l.year = ${opts.year}`;
   const instFilter = opts.institutions.length === 0 ? sql`` : sql`and l.institution_code = any(${opts.institutions}::text[])`;
+  const kodeFilter = opts.kodes.length === 0 ? sql`` : sql`and l.kode_paket = any(${opts.kodes}::text[])`;
   const missingFilter = opts.refresh
     ? sql``
     : sql`and not exists (
@@ -426,7 +455,7 @@ async function findDetailCandidates(sql: Sql, opts: ReturnType<typeof parseDetai
         l.kode_paket, l.year, l.institution_code, l.sumber_transaksi
       from inaproc_realisasi_lines l
       where l.sumber_transaksi = any(${sources}::text[])
-        ${yearFilter} ${instFilter} ${missingFilter}
+        ${yearFilter} ${instFilter} ${kodeFilter} ${missingFilter}
       order by l.kode_paket, l.year desc
     ) c
     order by c.institution_code nulls last, c.year desc, c.kode_paket
@@ -446,7 +475,7 @@ export async function harvestInaprocDetails(sql: Sql, args: string[]) {
     sql,
     'inaproc',
     'realisasi:harvest-details',
-    { year: opts.year, institutions: opts.institutions, kinds: opts.kinds, limit: opts.limit, refresh: opts.refresh },
+    { year: opts.year, institutions: opts.institutions, kodes: opts.kodes, kinds: opts.kinds, limit: opts.limit, refresh: opts.refresh },
     async (run) => {
       const counters: DetailJobCounters = { stored: 0, withDetail: 0, emptyDetail: 0, errors: 0, notes: [] };
       const remaining = new Set(candidates.map((c) => c.kode_paket));
@@ -455,7 +484,9 @@ export async function harvestInaprocDetails(sql: Sql, args: string[]) {
       for (const candidate of candidates) {
         const kind = detailKindForSource(candidate.sumber_transaksi);
         if (!kind) continue;
-        const code = candidate.institution_code;
+        // Named packages (--kode) open their detail URL directly: scanning the list for a few
+        // packages would page through the whole institution table.
+        const code = opts.kodes.length > 0 ? null : candidate.institution_code;
         const key = code ? `list:${code}:${candidate.year}` : `direct:${candidate.year}`;
         const group = groups.get(key) ?? { year: candidate.year, institutionCode: code, kodes: [] };
         if (!group.kodes.includes(candidate.kode_paket)) group.kodes.push(candidate.kode_paket);

@@ -5,10 +5,12 @@
 //   node src/cli.ts run <job> [args…] [<job> [args…]]…
 //        run jobs now; words that are not job names are arguments for the job before them,
 //        e.g. run lkpp:institutions lkpp:aggregates   or   run ocds:import 2023 2022
+//   node src/cli.ts harvest-daemon       process on-demand INAPROC harvest requests until stopped
 import { sql } from './db/client.ts';
 import { migrate } from './db/migrate.ts';
 import { bootstrap } from './bootstrap.ts';
 import { jobs } from './jobs.ts';
+import { runHarvestDaemon } from './pipelines/inaproc/harvest-requests.ts';
 
 const [command, ...args] = process.argv.slice(2);
 
@@ -40,8 +42,11 @@ async function main(): Promise<number> {
       }
       return 0;
     }
+    case 'harvest-daemon':
+      await runHarvestDaemon(sql, { pollMs: Number(process.env.HARVEST_POLL_MS ?? 5000) });
+      return 0;
     default:
-      console.log('Commands: migrate | jobs | bootstrap | run <job> [<job> ...]');
+      console.log('Commands: migrate | jobs | bootstrap | run <job> [<job> ...] | harvest-daemon');
       return command ? 1 : 0;
   }
 }

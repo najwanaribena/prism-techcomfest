@@ -328,6 +328,7 @@ describe('harvest job arguments', () => {
     expect(parseDetailHarvestArgs([])).toEqual({
       year: null,
       institutions: [],
+      kodes: [],
       kinds: ['ekatalog', 'tender'],
       limit: DEFAULT_DETAIL_LIMIT,
       refresh: false,
@@ -338,6 +339,7 @@ describe('harvest job arguments', () => {
     ).toEqual({
       year: 2025,
       institutions: ['D5'],
+      kodes: [],
       kinds: ['ekatalog'],
       limit: 0,
       refresh: true,
@@ -347,6 +349,11 @@ describe('harvest job arguments', () => {
     expect(parseDetailHarvestArgs(['--kind=all']).kinds).toEqual(['ekatalog', 'tender']);
     expect(() => parseDetailHarvestArgs(['--kind=other'])).toThrow(/invalid kind/);
     expect(() => parseDetailHarvestArgs(['--kind'])).toThrow(/option --kind needs a value/);
+    expect(parseDetailHarvestArgs(['--kode=01JYEH8M8Y1DT4XS7S3ZMGNKKM, 12058691', '--kode=12058691']).kodes).toEqual([
+      '01JYEH8M8Y1DT4XS7S3ZMGNKKM',
+      '12058691',
+    ]);
+    expect(() => parseDetailHarvestArgs(['--kode=bad kode'])).toThrow(/invalid kode_paket/);
   });
 });
 

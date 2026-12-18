@@ -53,8 +53,12 @@ export class RateLimiter {
   }
 }
 
-/** On-demand SiRUP detail: the only route that can trigger a request to an external source. */
-export const isLiveRoute = (path: string) => /^\/v1\/rup\/\d+$/.test(path);
+/**
+ * Routes that can trigger work against an external source get the stricter per-client limit:
+ * the on-demand SiRUP detail, and harvest requests (which queue INAPROC harvests).
+ */
+export const isLiveRoute = (path: string) =>
+  /^\/v1\/rup\/\d+$/.test(path) || path === '/v1/realization/harvest-requests';
 
 /**
  * Cache-Control for a successful response, by how often the data behind it changes. Routes may set

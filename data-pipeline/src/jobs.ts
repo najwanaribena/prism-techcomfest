@@ -1,6 +1,7 @@
 // Registry of pipeline jobs, shared by the CLI (manual runs) and the worker (scheduled runs).
 import type { Sql } from './db/client.ts';
 import { harvestInaprocDashboard, harvestInaprocDetails } from './pipelines/inaproc/harvest.ts';
+import { processHarvestRequests } from './pipelines/inaproc/harvest-requests.ts';
 import { importInaprocRealisasi } from './pipelines/inaproc/realisasi.ts';
 import { importLkppAggregates } from './pipelines/lkpp/aggregates.ts';
 import { importInstitutions } from './pipelines/lkpp/institutions.ts';
@@ -59,6 +60,12 @@ export const jobs: Record<string, Job> = {
       'Headful Chrome/CDP capture of Realisasi package detail responses (E-Katalog 6.0 items, Tender detail + jadwal). Args: [--year=YYYY] [--institution=CODE] [--kind=ekatalog|tender|all] [--limit=N] [--refresh]. Needs Chrome on the host.',
     schedule: null,
     run: harvestInaprocDetails,
+  },
+  'inaproc:harvest-requests': {
+    description:
+      'Process queued on-demand harvest requests (POST /v1/realization/harvest-requests) until the queue is empty. Args: [--max=N]. Needs Chrome; the harvester service runs this continuously (node src/cli.ts harvest-daemon).',
+    schedule: null,
+    run: processHarvestRequests,
   },
   'ocds:refresh-summaries': {
     description: 'Rebuild OCDS materialized views (runs automatically after ocds:import)',

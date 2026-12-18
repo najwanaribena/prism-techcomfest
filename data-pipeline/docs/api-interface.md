@@ -728,6 +728,37 @@ interface RealizationDetail {
 - Selalu tampilkan sumber ("Data INAPROC, diunduh {downloaded_at}") dan cakupannya.
 - Jangan menjumlahkan angka ini dengan nilai award OCDS atau pagu SiRUP.
 
+### 8.6 Ambil data INAPROC yang belum ada (on demand)
+
+Kalau halaman membuka instansi yang realisasinya belum dimuat (`loaded: false`) atau paket E-Katalog 6.0/Tender yang detailnya belum ditangkap (`ekatalog`/`tender` = `null`), UI meminta data itu diambil:
+
+| Method | Path | Isi |
+|---|---|---|
+| `POST` | `/realization/harvest-requests` | body `{ "institution": "D265", "year"?: 2025 }` (tabel realisasi satu instansi; default tahun = tahun terbaru yang sudah dimuat) **atau** `{ "kode_paket": "..." }` (detail satu paket). `202` = masuk antrean, `200` = sudah ada / sudah antre / baru gagal. `404` instansi/paket tidak dikenal, `422` tahun di luar rentang atau sumber transaksi tidak punya detail, `503` antrean penuh. |
+| `GET` | `/realization/harvest-requests/{id}` | status permintaan (`no-store`). |
+
+```ts
+interface HarvestRequest {
+  id: number | null;                 // null = tidak ada yang diantrekan (data sudah ada)
+  kind: 'scope' | 'detail';
+  institution_code: string | null; year: number | null;
+  kode_paket: string | null; detail_kind: 'ekatalog' | 'tender' | null;
+  status: 'queued' | 'running' | 'done' | 'failed';
+  queue_position: number | null;     // 1 = sedang/berikutnya diproses
+  progress: { rows_captured: number; rows_total: number | null; pages: number } | null; // scope yang sedang berjalan
+  preview: Record<string, unknown>[] | null; // halaman pertama (≤100 baris) sebelum validasi; SEMENTARA
+  requested_at: string | null; started_at: string | null; finished_at: string | null;
+  message: string | null;            // ringkasan job atau error terakhir
+}
+// Respons: { data: HarvestRequest, notes: string[] }
+```
+
+- API hanya **mencatat** permintaan. Proses terpisah (`harvester`, satu Chromium headful di Xvfb) memprosesnya satu per satu, terlama dulu, dengan jeda sopan yang sama seperti `inaproc:harvest`. Halaman tidak pernah menunggu sumber: tampilkan status, poll tiap ±3 detik, lalu muat ulang data saat `status = done`.
+- Pengukuran lokal 18 Des 2026: detail satu paket ±5–6 detik; tabel instansi 2.329 baris (24 halaman) ±35 detik.
+- `preview` hanya untuk ditampilkan dengan label **sementara, belum lengkap dan belum divalidasi**. Data resmi baru masuk ke `/realization` setelah seluruh tabel terambil dan jumlah barisnya cocok dengan total dashboard.
+- Target yang gagal dijawab `failed` selama 15 menit sebelum bisa diantrekan lagi. Tabel lebih dari 400 halaman (40.000 baris) ditolak untuk permintaan on demand (`message` diawali `table too large`); muat lewat job manual.
+- Respons `/institutions/{code}/realization` dengan `loaded: false` dan `/realization/{kode_paket}/detail` tanpa detail dikirim `Cache-Control: no-store`, supaya hasil harvest langsung terlihat.
+
 ## 9. Performa & tips implementasi
 
 | Panggilan | Waktu (lokal) |

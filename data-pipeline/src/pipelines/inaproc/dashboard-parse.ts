@@ -168,7 +168,7 @@ export function parseTableResponse(body: string): TableResponse {
 const USAGE_HARVEST =
   'Usage: run inaproc:harvest [--year=YYYY] [--all | --institution=CODE[,CODE…]] [--limit=N] [--refresh] [--delay-ms=N] [--max-pages=N]';
 const USAGE_DETAILS =
-  'Usage: run inaproc:harvest-details [--year=YYYY] [--institution=CODE[,CODE…]] [--kind=ekatalog|tender|all] [--limit=N] [--refresh] [--delay-ms=N]';
+  'Usage: run inaproc:harvest-details [--year=YYYY] [--institution=CODE[,CODE…]] [--kode=KODE_PAKET[,…]] [--kind=ekatalog|tender|all] [--limit=N] [--refresh] [--delay-ms=N]';
 export const DEFAULT_DETAIL_LIMIT = 500;
 export const DEFAULT_MAX_PAGES = 5000;
 
@@ -254,6 +254,8 @@ export function parseHarvestArgs(args: string[]): HarvestArgs {
 export interface DetailHarvestArgs {
   year: number | null;
   institutions: string[];
+  /** Only these packages; they are opened directly by detail URL instead of via the list page. */
+  kodes: string[];
   kinds: DetailKind[];
   limit: number;
   refresh: boolean;
@@ -261,7 +263,7 @@ export interface DetailHarvestArgs {
 }
 
 export function parseDetailHarvestArgs(args: string[]): DetailHarvestArgs {
-  const flags = parseFlags(args, new Set(['year', 'institution', 'kind', 'limit', 'delay-ms']), new Set(['refresh']), USAGE_DETAILS);
+  const flags = parseFlags(args, new Set(['year', 'institution', 'kode', 'kind', 'limit', 'delay-ms']), new Set(['refresh']), USAGE_DETAILS);
   const year = flags.values.has('year') ? parseYear(flags.values.get('year')!.at(-1)!) : null;
   const institutions = [...new Set((flags.values.get('institution') ?? []).flatMap(parseInstitutionList))];
   let kinds: DetailKind[] = [...DETAIL_KINDS];
@@ -277,7 +279,20 @@ export function parseDetailHarvestArgs(args: string[]): DetailHarvestArgs {
   const delayMs = flags.values.has('delay-ms')
     ? parsePositiveInt(flags.values.get('delay-ms')!.at(-1)!, 'delay-ms', { allowZero: true })
     : null;
-  return { year, institutions, kinds, limit, refresh: flags.booleans.has('refresh'), delayMs };
+  const kodes = [
+    ...new Set(
+      (flags.values.get('kode') ?? []).flatMap((v) =>
+        v
+          .split(',')
+          .map((k) => k.trim())
+          .filter(Boolean),
+      ),
+    ),
+  ];
+  for (const kode of kodes) {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(kode)) throw new Error(`invalid kode_paket "${kode}"\n${USAGE_DETAILS}`);
+  }
+  return { year, institutions, kodes, kinds, limit, refresh: flags.booleans.has('refresh'), delayMs };
 }
 
 // --- Detail normalisation ----------------------------------------------------------------
