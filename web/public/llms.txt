@@ -1,0 +1,17 @@
+# PRISM — Public Resource Intelligence & Spending Monitor
+
+> Platform data terbuka untuk memantau rencana (RUP), tender historis (OCDS), dan realisasi belanja (INAPROC) pengadaan barang dan jasa pemerintah Indonesia.
+
+## Halaman Utama
+- [Beranda](/): Pencarian cepat instansi, kode RUP, dan ID tender.
+- [Ringkasan](/ringkasan): Gambaran umum tender 2014–2023, paket RUP, dan realisasi.
+- [Peta](/peta): Peta interaktif 38 provinsi dan 514 kabupaten/kota Indonesia.
+- [Instansi](/instansi): Profil kementerian, lembaga, dan pemerintah daerah.
+- [Penyedia](/penyedia): Riwayat pemenang tender dan instansi pembelinya.
+- [Rencana (RUP)](/rup): Paket RUP dari SiRUP LKPP.
+- [Tender](/tender): Data tender terbuka OCDS Indonesia (ICW).
+- [Realisasi](/realisasi): Transaksi realisasi live dari dashboard data.inaproc.id.
+- [Peringkat](/peringkat): Peringkat instansi berdasarkan belanja, anggaran, PDN, dan serapan.
+- [Forum](/forum): Diskusi publik terbuka terkait temuan data pengadaan.
+- [Sumber Data](/sumber): Daftar sumber data resmi dan metodologi.
+- [Kamus](/kamus): Penjelasan istilah pengadaan pemerintah.

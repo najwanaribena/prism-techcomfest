@@ -2,15 +2,11 @@
 
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { NAVIGATE_EVENT, buildPath, parseHashRoute, parseRoute, type ParsedRoute } from './services/router';
-import { DashboardLayout } from './components/DashboardLayout';
 import { PageSkeleton } from './components/ui';
+import { LandingPage } from './views/LandingPage';
+import { OverviewPage } from './views/OverviewPage';
+import { DashboardLayout } from './components/DashboardLayout';
 
-const LandingPage = lazy(() =>
-  import('./views/LandingPage').then((m) => ({ default: m.LandingPage }))
-);
-const OverviewPage = lazy(() =>
-  import('./views/OverviewPage').then((m) => ({ default: m.OverviewPage }))
-);
 const MapPage = lazy(() =>
   import('./views/MapPage').then((m) => ({ default: m.MapPage }))
 );
@@ -55,17 +51,24 @@ function LandingLoadingFallback() {
   return <div className="min-h-screen bg-background" aria-busy="true" />;
 }
 
-export default function App() {
-  const [route, setRoute] = useState<ParsedRoute>(() => {
+export default function App({
+  initialPathname = '/',
+  initialSearch = '',
+}: {
+  initialPathname?: string;
+  initialSearch?: string;
+}) {
+  const [route, setRoute] = useState<ParsedRoute>(() =>
+    parseRoute(initialPathname, initialSearch)
+  );
+
+  useEffect(() => {
     // Old links (/#/realisasi/123) move to the path form (/realisasi/123) without a reload.
     if (window.location.hash.startsWith('#/')) {
       const legacy = parseHashRoute(window.location.hash);
       window.history.replaceState(null, '', buildPath(legacy.section, legacy.id, Object.fromEntries(legacy.params)));
+      setRoute(legacy);
     }
-    return parseRoute(window.location.pathname, window.location.search);
-  });
-
-  useEffect(() => {
     const onLocationChange = () => setRoute(parseRoute(window.location.pathname, window.location.search));
     window.addEventListener('popstate', onLocationChange);
     window.addEventListener(NAVIGATE_EVENT, onLocationChange);
@@ -84,11 +87,7 @@ export default function App() {
   }
 
   if (route.section === 'landing') {
-    return (
-      <Suspense fallback={<LandingLoadingFallback />}>
-        <LandingPage />
-      </Suspense>
-    );
+    return <LandingPage />;
   }
 
   return (

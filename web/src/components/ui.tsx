@@ -152,11 +152,11 @@ export function Stat({
         {info && <InfoTip>{info}</InfoTip>}
       </div>
       {loading ? (
-        <Skeleton className="mt-2 h-7 w-24" />
+        <Skeleton className="mt-1 h-8 w-24" />
       ) : (
         <div
           className={cn(
-            'mt-1 text-2xl font-semibold tracking-tight tabular-nums',
+            'mt-1 text-2xl leading-8 font-semibold tracking-tight tabular-nums',
             tone === 'primary' && 'text-primary',
             tone === 'good' && 'text-emerald-700'
           )}
@@ -164,7 +164,7 @@ export function Stat({
           {value}
         </div>
       )}
-      {hint && !loading && <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">{hint}</div>}
+      <div className="mt-0.5 min-h-4 text-xs text-muted-foreground tabular-nums">{!loading ? hint : null}</div>
     </div>
   );
 }

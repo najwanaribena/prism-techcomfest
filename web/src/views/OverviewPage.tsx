@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { ArrowRight } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { getRealizationCoverage, getRupList, getYearlyTenderStats } from '../services/apiClient';
+import { getRealizationCoverage, getRupList, getYearlyTenderStats, peekApiCache } from '../services/apiClient';
+import type { RealizationCoverageResponse, RupListResponse, TenderYearStatsResponse } from '../types/api';
 import { useApiQuery } from '../hooks/useApi';
 import { formatCompactRupiah, formatNumber } from '../services/formatters';
 import { navigateTo } from '../services/router';
@@ -19,7 +20,12 @@ import {
   StatGrid,
 } from '../components/ui';
 import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group';
-import { ChartLegend, ChartTooltip, GRID_STROKE, SERIES, axisProps } from '../components/charts';
+import { ChartLegend, SERIES } from '../components/charts';
+
+const OverviewTenderChart = dynamic(
+  () => import('../components/OverviewTenderChart').then((m) => m.OverviewTenderChart),
+  { ssr: false, loading: () => <ChartSkeleton height={288} /> }
+);
 
 const CATEGORIES = [
   { key: 'works', label: 'Konstruksi', color: SERIES[0] },
@@ -29,9 +35,36 @@ const CATEGORIES = [
 
 export function OverviewPage() {
   const [metric, setMetric] = useState<'award' | 'tenders'>('award');
-  const statsQuery = useApiQuery(() => getYearlyTenderStats(), []);
-  const rupQuery = useApiQuery(() => getRupList({ sort: 'newest', limit: 5 }), []);
-  const realQuery = useApiQuery(() => getRealizationCoverage(), []);
+  const [chartReady, setChartReady] = useState(false);
+
+  useEffect(() => {
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    const cic = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+    if (ric) {
+      const id = ric(() => setChartReady(true), { timeout: 600 });
+      return () => cic?.(id);
+    }
+    const t = window.setTimeout(() => setChartReady(true), 50);
+    return () => window.clearTimeout(t);
+  }, []);
+  const statsQuery = useApiQuery(
+    () => getYearlyTenderStats(),
+    [],
+    true,
+    peekApiCache<TenderYearStatsResponse>('/stats/tenders-yearly')
+  );
+  const rupQuery = useApiQuery(
+    () => getRupList({ sort: 'newest', limit: 5 }),
+    [],
+    true,
+    peekApiCache<RupListResponse>('/rup', { sort: 'newest', limit: 5, offset: 0 })
+  );
+  const realQuery = useApiQuery(
+    () => getRealizationCoverage(),
+    [],
+    true,
+    peekApiCache<RealizationCoverageResponse>('/realization/coverage')
+  );
 
   const { chartData, totalTenders, totalAward } = useMemo(() => {
     const rows = statsQuery.data?.data ?? [];
@@ -118,42 +151,18 @@ export function OverviewPage() {
         {statsQuery.error ? (
           <ErrorPanel error={statsQuery.error} onRetry={statsQuery.reload} />
         ) : statsQuery.loading ? (
-          <ChartSkeleton height={280} />
+          <div className="space-y-4">
+            <ChartLegend items={CATEGORIES.map((c) => ({ label: c.label, color: c.color }))} />
+            <ChartSkeleton height={288} />
+          </div>
         ) : (
           <>
             <ChartLegend items={CATEGORIES.map((c) => ({ label: c.label, color: c.color }))} />
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }} barCategoryGap="28%">
-                  <CartesianGrid vertical={false} stroke={GRID_STROKE} />
-                  <XAxis dataKey="year" {...axisProps} />
-                  <YAxis
-                    {...axisProps}
-                    width={48}
-                    tickFormatter={(v: number) =>
-                      metric === 'award' ? `${Math.round(v / 1e12)} T` : `${Math.round(v / 1000)} rb`
-                    }
-                  />
-                  <Tooltip
-                    cursor={{ fill: 'rgba(0,0,0,0.04)' }}
-                    content={<ChartTooltip format={fmt} title={(l) => `Tahun ${l}`} total />}
-                  />
-                  {CATEGORIES.map((c, i) => (
-                    <Bar
-                      key={c.key}
-                      dataKey={c.key}
-                      name={c.label}
-                      stackId="a"
-                      fill={c.color}
-                      stroke="#fff"
-                      strokeWidth={1}
-                      radius={i === CATEGORIES.length - 1 ? [4, 4, 0, 0] : 0}
-                      isAnimationActive={false}
-                    />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            {chartReady ? (
+              <OverviewTenderChart data={chartData} metric={metric} format={fmt} />
+            ) : (
+              <ChartSkeleton height={288} />
+            )}
             <AboutData notes={statsQuery.data?.notes}>
               <p>
                 Kategori 2020 tidak andal di sumber (sebagian besar berlabel placeholder). Tahun ≤2013, 2024, dan

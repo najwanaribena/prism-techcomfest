@@ -11,12 +11,13 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://prism.bohonpiner.site'),
   title: 'Prism - Pemantau Pengadaan Publik Indonesia',
   description:
     'Data terbuka pengadaan barang dan jasa pemerintah Indonesia.',
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('prism-theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('prism-theme');if(t==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

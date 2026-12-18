@@ -74,6 +74,22 @@ function setCached(key: string, value: unknown, ttlMs: number): void {
   responseCache.set(key, { value, expiresAt: Date.now() + ttlMs });
 }
 
+export function seedApiCache(entries: Record<string, unknown> | undefined, ttlMs = 120_000): void {
+  if (!entries) return;
+  for (const [key, value] of Object.entries(entries)) {
+    if (value !== undefined && value !== null) {
+      setCached(key, value, ttlMs);
+    }
+  }
+}
+
+export function peekApiCache<T>(
+  path: string,
+  params?: Record<string, string | number | undefined | null>
+): T | null {
+  return getCached<T>(buildUrl(path, params));
+}
+
 function buildUrl(
   path: string,
   params?: Record<string, string | number | undefined | null>

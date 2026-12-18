@@ -21,16 +21,19 @@ export interface AsyncState<T> {
 export function useApiQuery<T>(
   fetcher: () => Promise<T>,
   deps: readonly unknown[],
-  enabled = true
+  enabled = true,
+  initialData: T | null = null
 ): AsyncState<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState<boolean>(enabled);
+  const [data, setData] = useState<T | null>(() => initialData);
+  const [loading, setLoading] = useState<boolean>(() => enabled && initialData === null);
   const [error, setError] = useState<ApiClientError | null>(null);
   const [nonce, setNonce] = useState(0);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
+  const skipFirstRef = useRef(initialData !== null);
 
   const reload = useCallback(() => {
+    skipFirstRef.current = false;
     setLoading(true);
     setNonce((n) => n + 1);
   }, []);
@@ -38,6 +41,10 @@ export function useApiQuery<T>(
   useEffect(() => {
     if (!enabled) {
       setLoading(false);
+      return;
+    }
+    if (skipFirstRef.current) {
+      skipFirstRef.current = false;
       return;
     }
     let cancelled = false;

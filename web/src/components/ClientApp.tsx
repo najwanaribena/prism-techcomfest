@@ -1,38 +1,31 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import App from '../App';
 import { AuthProvider } from '../hooks/useAuth';
+import { seedApiCache } from '../services/apiClient';
 import { TooltipProvider } from './ui/tooltip';
-import { Toaster } from './ui/sonner';
 
-const App = dynamic(() => import('../App'), {
+const Toaster = dynamic(() => import('./ui/sonner').then((m) => m.Toaster), {
   ssr: false,
-  loading: () => <AppBootSkeleton />,
 });
 
-/** First paint while the client bundle loads: the app frame in grey blocks. */
-function AppBootSkeleton() {
-  return (
-    <div className="min-h-screen bg-page" aria-busy="true" aria-label="Memuat PRISM">
-      <div className="h-14 border-b bg-background" />
-      <div className="mx-auto max-w-5xl space-y-4 px-6 py-10">
-        <div className="h-8 w-64 animate-pulse rounded-md bg-zinc-200/70" />
-        <div className="h-4 w-96 max-w-full animate-pulse rounded-md bg-zinc-200/70" />
-        <div className="grid grid-cols-2 gap-3 pt-4 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl bg-zinc-200/70" />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+export function ClientApp({
+  initialPathname = '/',
+  initialSearch = '',
+  initialCache,
+}: {
+  initialPathname?: string;
+  initialSearch?: string;
+  initialCache?: Record<string, unknown>;
+}) {
+  // Seed synchronously so both SSR and first client render share identical data (zero flash, zero hydration mismatch).
+  seedApiCache(initialCache);
 
-export function ClientApp() {
   return (
     <AuthProvider>
       <TooltipProvider delayDuration={150}>
-        <App />
+        <App initialPathname={initialPathname} initialSearch={initialSearch} />
         <Toaster position="bottom-right" />
       </TooltipProvider>
     </AuthProvider>
