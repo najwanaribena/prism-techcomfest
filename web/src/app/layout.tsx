@@ -11,9 +11,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'PRISM — Public Resource Intelligence & Spending Monitor',
+  title: 'PRISM | Pemantau Pengadaan Publik Indonesia',
   description:
-    'Aplikasi web untuk menjelajahi dan menganalisis data pengadaan barang/jasa pemerintah Indonesia yang terbuka untuk publik.',
+    'Data terbuka pengadaan barang dan jasa pemerintah Indonesia.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

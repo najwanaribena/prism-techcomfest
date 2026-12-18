@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  Map as MapIcon,
   Menu,
   MessageSquare,
   Search,
@@ -31,17 +32,17 @@ interface DashboardLayoutProps {
 const NAV_ITEMS: Array<{
   id: Exclude<SectionName, 'landing'>;
   label: string;
-  sub?: string;
   icon: typeof LayoutDashboard;
 }> = [
-  { id: 'dashboard', label: 'Ringkasan Nasional', icon: LayoutDashboard },
-  { id: 'instansi', label: 'Instansi', sub: 'K/L/PD', icon: Building2 },
-  { id: 'peringkat', label: 'Peringkat', sub: '2025', icon: BarChart2 },
-  { id: 'tender', label: 'Tender', sub: '2014–2023', icon: FileText },
-  { id: 'rup', label: 'Rencana RUP', sub: '2026–2027', icon: CalendarClock },
+  { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
+  { id: 'peta', label: 'Peta Indonesia', icon: MapIcon },
+  { id: 'instansi', label: 'Instansi', icon: Building2 },
+  { id: 'peringkat', label: 'Peringkat', icon: BarChart2 },
+  { id: 'tender', label: 'Tender', icon: FileText },
+  { id: 'rup', label: 'Rencana RUP', icon: CalendarClock },
   { id: 'penyedia', label: 'Penyedia', icon: Users },
   { id: 'forum', label: 'Forum', icon: MessageSquare },
-  { id: 'sumber', label: 'Sumber & Metodologi', icon: BookOpen },
+  { id: 'sumber', label: 'Sumber Data', icon: BookOpen },
 ];
 
 export function DashboardLayout({ section, children }: DashboardLayoutProps) {
@@ -171,11 +172,6 @@ export function DashboardLayout({ section, children }: DashboardLayoutProps) {
                 />
                 <span className="truncate">{item.label}</span>
               </span>
-              {item.sub && (
-                <span className="ml-2 shrink-0 text-[11px] font-normal text-slate-400">
-                  {item.sub}
-                </span>
-              )}
             </button>
           );
         })}
@@ -224,10 +220,10 @@ export function DashboardLayout({ section, children }: DashboardLayoutProps) {
           <Home className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
           Kembali ke beranda
         </button>
-        <div className="rounded-md bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 leading-relaxed">
-          <div className="font-medium text-slate-800 tabular-nums">{updateLabel}</div>
+        <div className="rounded-md bg-muted/60 border border-border p-3 text-xs text-muted-foreground leading-relaxed">
+          <div className="font-medium text-foreground tabular-nums">{updateLabel}</div>
           <p className="mt-1">
-            Lapisan analisis data publik. Indikator bersifat informasi awal, bukan tuduhan.
+            Data publik pengadaan. Indikator hanya informasi awal, bukan tuduhan.
           </p>
         </div>
       </div>
@@ -280,8 +276,8 @@ export function DashboardLayout({ section, children }: DashboardLayoutProps) {
                       setQuickQuery(e.target.value);
                       setDropdownOpen(true);
                     }}
-                    placeholder="Cari instansi (D142), kode RUP, atau OCID..."
-                    aria-label="Pencarian cepat instansi, kode RUP, atau OCID"
+                    placeholder="Cari instansi, tender, atau RUP..."
+                    aria-label="Pencarian cepat instansi, tender, atau RUP"
                     className="control-input w-full pl-9 pr-3"
                   />
                 </form>
@@ -343,9 +339,6 @@ export function DashboardLayout({ section, children }: DashboardLayoutProps) {
                                   {formatInstitutionKind(inst.kind)}
                                 </div>
                               </div>
-                              <span className="shrink-0 font-mono text-xs font-semibold text-blue-700">
-                                {inst.code}
-                              </span>
                             </button>
                           </li>
                         ))}

@@ -23,6 +23,7 @@ import {
 } from '../services/formatters';
 import { navigateTo } from '../services/router';
 import {
+  Button,
   DataNotes,
   EmptyState,
   ErrorPanel,
@@ -41,25 +42,18 @@ export function SuppliersPage({ id }: { id: string | null }) {
 function SupplierListView() {
   const [q, setQ] = useState('');
   const [offset, setOffset] = useState(0);
-  const limit = 20;
+  const [limit, setLimit] = useState(20);
   const debouncedQ = useDebouncedValue(q, 300);
   const qTooShort = debouncedQ.trim().length === 1;
 
   const listQuery = useApiQuery(
     () => getSuppliers({ q: qTooShort ? undefined : debouncedQ, limit, offset }),
-    [debouncedQ, qTooShort, offset]
+    [debouncedQ, qTooShort, limit, offset]
   );
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Penyedia</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Daftar penyedia pemenang tender dari OCDS ICW (2014–2023), diurutkan menurut nilai
-          penetapan pemenang terbesar. Nama ditampilkan apa adanya dari sumber; ID penyedia adalah
-          ID sumber, bukan NPWP.
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Penyedia</h1>
 
       <div className="relative max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -116,10 +110,11 @@ function SupplierListView() {
                         <div className="font-medium text-slate-900">
                           {s.name ?? 'Nama tidak tercatat'}
                         </div>
-                        <div className="font-mono text-[11px] text-slate-500">
-                          ID: {s.supplier_id}
-                          {s.name_variants > 1 ? ` · ${s.name_variants} variasi nama` : ''}
-                        </div>
+                        {s.name_variants > 1 && (
+                          <div className="text-[11px] text-slate-500">
+                            {s.name_variants} variasi nama
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3.5 text-right tabular-nums text-slate-900">
                         {formatNumber(s.awards)}
@@ -128,7 +123,7 @@ function SupplierListView() {
                         {formatNumber(s.buyers)}
                       </td>
                       <td className="px-4 py-3.5 text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                        {s.first_year && s.last_year ? `${s.first_year}–${s.last_year}` : '—'}
+                        {s.first_year && s.last_year ? `${s.first_year}-${s.last_year}` : '-'}
                       </td>
                       <td className="px-4 py-3.5 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                         {formatCompactRupiah(s.award_value)}
@@ -143,6 +138,10 @@ function SupplierListView() {
               limit={limit}
               offset={offset}
               onChangeOffset={setOffset}
+              onChangeLimit={(next) => {
+                setLimit(next);
+                setOffset(0);
+              }}
             />
           </>
         )}
@@ -211,14 +210,12 @@ function SupplierDetailView({ id }: { id: string }) {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-              ID: {s.supplier_id}
-            </span>
-            <Tag>ID sumber (bukan NPWP)</Tag>
-            {s.name_variants > 1 && <Tag tone="amber">{s.name_variants} variasi nama</Tag>}
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          {s.name_variants > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Tag tone="amber">{s.name_variants} variasi nama</Tag>
+            </div>
+          )}
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
             {s.name ?? 'Nama tidak tercatat'}
           </h1>
           <p className="text-xs text-slate-500">
@@ -226,8 +223,9 @@ function SupplierDetailView({ id }: { id: string }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() =>
               navigateTo('forum', null, {
                 new: '1',
@@ -236,17 +234,15 @@ function SupplierDetailView({ id }: { id: string }) {
                 entity_label: s.name ?? s.supplier_id,
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <MessageSquare className="h-3.5 w-3.5" /> Diskusikan
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            size="sm"
             onClick={() => navigateTo('tender', null, { supplier: s.supplier_id })}
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700"
           >
-            <FileText className="h-3.5 w-3.5" /> Lihat semua tender penyedia ini
-          </button>
+            <FileText className="h-3.5 w-3.5" /> Lihat semua tender
+          </Button>
         </div>
       </div>
 
@@ -276,7 +272,7 @@ function SupplierDetailView({ id }: { id: string }) {
         <div className="p-5 border-t lg:border-t-0 border-slate-200">
           <dt className="text-xs text-slate-500">Periode tercatat</dt>
           <dd className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-            {s.first_year && s.last_year ? `${s.first_year}–${s.last_year}` : '—'}
+            {s.first_year && s.last_year ? `${s.first_year}-${s.last_year}` : '-'}
           </dd>
         </div>
       </dl>
@@ -366,7 +362,7 @@ function SupplierDetailView({ id }: { id: string }) {
                         </span>
                       )}
                       <div className="text-slate-500 tabular-nums">
-                        {formatNumber(b.awards)} award{b.buyer_id ? ` · ${b.buyer_id}` : ''}
+                        {formatNumber(b.awards)} award
                       </div>
                     </div>
                     <div className="shrink-0 text-right tabular-nums">
@@ -393,7 +389,7 @@ function SupplierDetailView({ id }: { id: string }) {
           <ul className="mt-2 divide-y divide-slate-100">
             {s.names.map((n, i) => (
               <li key={i} className="flex justify-between py-1.5">
-                <span className="text-slate-900">{n.name ?? '—'}</span>
+                <span className="text-slate-900">{n.name ?? '-'}</span>
                 <span className="tabular-nums text-slate-500">{formatNumber(n.awards)} award</span>
               </li>
             ))}

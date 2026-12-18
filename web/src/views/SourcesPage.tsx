@@ -9,12 +9,7 @@ export function SourcesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Sumber & Metodologi</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Daftar sumber data publik, lisensi, pembaruan terakhir, serta perbedaan jenis nilai uang.
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Sumber Data</h1>
 
       {/* Sources table */}
       <section className="panel overflow-hidden">
@@ -85,42 +80,6 @@ export function SourcesPage() {
             ))}
           </div>
         )}
-      </section>
-
-      {/* Money types glossary */}
-      <section className="panel overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-50 px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Perbedaan jenis nilai uang (tidak boleh dicampur)
-          </h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[540px] border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
-                <th className="px-4 py-2.5">Istilah</th>
-                <th className="px-4 py-2.5">Arti</th>
-                <th className="px-4 py-2.5">Sumber</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {[
-                ['Pagu (rencana)', 'Batas anggaran yang direncanakan', 'SiRUP, OCDS plan'],
-                ['Perkiraan HPS*', 'Dugaan HPS (belum dikonfirmasi penerbit)', 'OCDS ICW'],
-                ['Nilai penetapan pemenang', 'Hasil pemilihan; bukan nilai kontrak atau pembayaran', 'OCDS ICW'],
-                ['Nilai RUP 2025', 'Total rencana belanja tingkat instansi', 'Portal Satu Data LKPP'],
-                ['Realisasi 2025', 'Total realisasi tingkat instansi', 'Portal Satu Data LKPP'],
-                ['Realisasi PDN 2025', 'Bagian realisasi untuk Produk Dalam Negeri', 'Portal Satu Data LKPP'],
-              ].map(([label, meaning, source]) => (
-                <tr key={label}>
-                  <td className="px-4 py-2.5 font-semibold text-slate-900">{label}</td>
-                  <td className="px-4 py-2.5 text-slate-700">{meaning}</td>
-                  <td className="px-4 py-2.5 text-slate-600">{source}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </section>
 
       <div className="space-y-1.5 text-xs text-slate-500">

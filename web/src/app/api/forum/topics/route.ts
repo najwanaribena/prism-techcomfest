@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     const entityType = sp.get('entity_type')?.trim() as ForumEntityType | undefined;
     const entityId = sp.get('entity_id')?.trim() || undefined;
     const q = sp.get('q')?.trim() || undefined;
-    const limit = Math.min(Math.max(Number(sp.get('limit') ?? 20) || 20, 1), 50);
+    const limit = Math.min(Math.max(Number(sp.get('limit') ?? 20) || 20, 1), 100);
     const offset = Math.max(Number(sp.get('offset') ?? 0) || 0, 0);
 
     const validCategory =

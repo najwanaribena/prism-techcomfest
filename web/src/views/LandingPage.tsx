@@ -25,7 +25,7 @@ import {
   parseSumberDana,
 } from '../services/formatters';
 import { navigateTo } from '../services/router';
-import { ApiModeBadge, BrandMark, OcdsAttribution, Tag } from '../components/ui';
+import { ApiModeBadge, BrandMark, Button, OcdsAttribution } from '../components/ui';
 
 export function LandingPage() {
   const [pickingInst, setPickingInst] = useState(false);
@@ -78,6 +78,9 @@ export function LandingPage() {
             </span>
           </div>
           <nav className="hidden md:flex items-center gap-6 text-sm text-slate-600">
+            <button type="button" onClick={() => navigateTo('peta')} className="hover:text-slate-900">
+              Peta
+            </button>
             <button type="button" onClick={() => navigateTo('instansi')} className="hover:text-slate-900">
               Instansi
             </button>
@@ -98,13 +101,7 @@ export function LandingPage() {
             <div className="hidden sm:block">
               <ApiModeBadge />
             </div>
-            <button
-              type="button"
-              onClick={() => navigateTo('dashboard')}
-              className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
-            >
-              Buka Dashboard
-            </button>
+            <Button onClick={() => navigateTo('dashboard')}>Buka Dashboard</Button>
           </div>
         </div>
       </header>
@@ -114,30 +111,25 @@ export function LandingPage() {
         <section className="border-b border-slate-200 bg-white">
           <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8">
             <div className="lg:col-span-6 space-y-6">
-              <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px] lg:leading-[1.14]">
+              <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-[42px] lg:leading-[1.14]">
                 PRISM: Public Resource Intelligence &amp; Spending Monitor
               </h1>
-              <p className="max-w-xl text-base leading-relaxed text-slate-600">
-                PRISM adalah aplikasi web untuk menjelajahi dan menganalisis data pengadaan
-                barang/jasa pemerintah Indonesia yang sudah terbuka untuk publik — meliputi rencana
-                (RUP), tender dan pemenangnya, serta agregat realisasi per instansi.
+              <p className="max-w-xl text-base leading-relaxed text-muted-foreground">
+                Pantau data terbuka pengadaan barang dan jasa pemerintah Indonesia, mulai dari
+                rencana (RUP), tender dan pemenang, sampai realisasi per instansi.
               </p>
               <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => navigateTo('dashboard')}
-                  className="rounded-md bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
-                >
-                  Buka Dashboard Nasional
-                </button>
-                <button
-                  type="button"
+                <Button size="lg" onClick={() => navigateTo('dashboard')}>
+                  Buka Dashboard
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
                   disabled={pickingInst}
                   onClick={handleRandomInstitution}
-                  className="rounded-md border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-60"
                 >
-                  {pickingInst ? 'Memilih instansi…' : 'Profil Instansi'}
-                </button>
+                  {pickingInst ? 'Memilih instansi...' : 'Profil Instansi'}
+                </Button>
               </div>
               <OcdsAttribution />
             </div>
@@ -147,22 +139,22 @@ export function LandingPage() {
               <div className="panel overflow-hidden">
                 <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3">
                   <span className="text-xs font-semibold text-slate-700">
-                    Tender & penetapan pemenang (2014–2023)
+                    Tender &amp; pemenang (2014-2023)
                   </span>
                   <span className="text-xs text-slate-500">OCDS ICW</span>
                 </div>
 
                 <dl className="grid grid-cols-2 divide-x divide-slate-200 border-b border-slate-200">
                   <div className="px-4 py-3.5 sm:px-5">
-                    <dt className="text-xs text-slate-500">Jumlah tender (2014–2023)</dt>
+                    <dt className="text-xs text-slate-500">Jumlah tender (2014-2023)</dt>
                     <dd className="mt-0.5 text-lg font-bold text-slate-900 tabular-nums sm:text-xl">
-                      {statsQuery.loading ? '…' : formatNumber(totalTenders)}
+                      {statsQuery.loading ? '...' : formatNumber(totalTenders)}
                     </dd>
                   </div>
                   <div className="px-4 py-3.5 sm:px-5">
                     <dt className="text-xs text-slate-500">Total nilai penetapan pemenang</dt>
                     <dd className="mt-0.5 text-lg font-bold text-blue-700 tabular-nums sm:text-xl">
-                      {statsQuery.loading ? '…' : formatCompactRupiah(totalAward)}
+                      {statsQuery.loading ? '...' : formatCompactRupiah(totalAward)}
                     </dd>
                   </div>
                 </dl>
@@ -271,12 +263,12 @@ export function LandingPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
                 <tr>
-                  <td className="px-5 py-3.5 font-semibold text-slate-900 whitespace-nowrap">2014–2023</td>
+                  <td className="px-5 py-3.5 font-semibold text-slate-900 whitespace-nowrap">2014-2023</td>
                   <td className="px-5 py-3.5">
-                    Tender & pemenang <span className="text-slate-500">(OCDS ICW, ODbL 1.0)</span>
+                    Tender &amp; pemenang <span className="text-slate-500">(OCDS ICW, ODbL 1.0)</span>
                   </td>
                   <td className="px-5 py-3.5 text-slate-600">
-                    2014–2016 banyak tanpa kode pembeli; kategori 2020 tidak andal; 2024 tidak lengkap.
+                    2014-2016 banyak tanpa kode pembeli; kategori 2020 tidak andal; 2024 tidak lengkap.
                   </td>
                   <td className="px-5 py-3.5 text-right whitespace-nowrap">
                     <button
@@ -308,7 +300,7 @@ export function LandingPage() {
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-5 py-3.5 font-semibold text-slate-900 whitespace-nowrap">2026–2027</td>
+                  <td className="px-5 py-3.5 font-semibold text-slate-900 whitespace-nowrap">2026-2027</td>
                   <td className="px-5 py-3.5">
                     Rencana paket penyedia / RUP{' '}
                     <span className="text-slate-500">(SiRUP LKPP, tiap jam)</span>
@@ -341,41 +333,37 @@ export function LandingPage() {
         {/* Four main entry routes */}
         <section className="border-t border-slate-200 bg-white">
           <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">
-              Mulai eksplorasi
+            <h2 className="text-xl font-bold tracking-tight text-foreground">
+              Fitur utama
             </h2>
-            <div className="mt-6 panel divide-y divide-slate-200 overflow-hidden">
+            <div className="mt-6 panel divide-y divide-border overflow-hidden">
               {[
                 {
                   icon: Building2,
-                  title: 'Profil Instansi (K/L/PD)',
-                  desc: 'Cari kementerian, lembaga, atau pemda. Lihat perbandingan RUP vs realisasi & PDN 2025, tren tender sejak 2017, serta penyedia teratas dengan indikator konsentrasi (top-1, top-5, HHI).',
+                  title: 'Profil Instansi',
+                  desc: 'Cari kementerian, lembaga, atau pemda. Lihat RUP, realisasi, PDN 2025, tren tender, dan daftar penyedia utama.',
                   cta: 'Cari Instansi',
-                  tag: 'Siap',
                   onClick: () => navigateTo('instansi'),
                 },
                 {
                   icon: FileText,
-                  title: 'Explorer Tender & Pemenang',
-                  desc: 'Saring 1,09 juta+ tender 2014–2023 menurut instansi, tahun, kategori, penyedia, dan nilai. Buka detail untuk melihat jejak RUP → tender → pemenang (termasuk selisih pagu vs award bila tersedia).',
-                  cta: 'Jelajahi Tender',
-                  tag: 'Siap',
+                  title: 'Daftar Tender & Pemenang',
+                  desc: 'Saring tender 2014-2023 menurut instansi, tahun, kategori, penyedia, dan nilai, beserta detail RUP dan pemenangnya.',
+                  cta: 'Lihat Tender',
                   onClick: () => navigateTo('tender'),
                 },
                 {
                   icon: CalendarClock,
-                  title: 'Rencana Pengadaan (RUP SiRUP)',
-                  desc: 'Pantau paket penyedia terbaru TA 2026–2027 atau cari langsung kode RUP mana pun untuk mengambil rincian spesifikasi, lokasi, jadwal, dan tautan ke data OCDS.',
+                  title: 'Rencana Pengadaan (RUP)',
+                  desc: 'Pantau paket RUP terbaru TA 2026-2027 atau cari langsung kode RUP untuk melihat spesifikasi, lokasi, dan jadwal.',
                   cta: 'Buka RUP',
-                  tag: 'Diperbarui tiap jam',
                   onClick: () => navigateTo('rup'),
                 },
                 {
                   icon: Users,
-                  title: 'Direktori & Profil Penyedia',
-                  desc: 'Cari penyedia berdasarkan nama atau ID sumber, lihat tren nilai penetapan pemenang per tahun, variasi penulisan nama, dan daftar instansi pembeli utama.',
+                  title: 'Profil Penyedia',
+                  desc: 'Cari penyedia berdasarkan nama atau ID, lihat nilai tender per tahun, variasi nama, dan instansi pembelinya.',
                   cta: 'Cari Penyedia',
-                  tag: 'Siap',
                   onClick: () => navigateTo('penyedia'),
                 },
               ].map((item) => {
@@ -390,22 +378,20 @@ export function LandingPage() {
                         <Icon className="h-4.5 w-4.5" aria-hidden="true" />
                       </div>
                       <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm font-semibold text-slate-900 sm:text-base">
-                            {item.title}
-                          </h3>
-                          <Tag tone="blue">{item.tag}</Tag>
-                        </div>
-                        <p className="mt-1 text-sm text-slate-600 leading-relaxed">{item.desc}</p>
+                        <h3 className="text-sm font-semibold text-foreground sm:text-base">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
                       </div>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={item.onClick}
-                      className="shrink-0 self-start sm:self-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="shrink-0 self-start sm:self-center"
                     >
                       {item.cta}
-                    </button>
+                    </Button>
                   </div>
                 );
               })}
@@ -417,7 +403,7 @@ export function LandingPage() {
       <footer className="border-t border-slate-200 bg-slate-50">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <OcdsAttribution />
-          <span>PRISM — Public Resource Intelligence &amp; Spending Monitor · Bukan alat menuduh.</span>
+          <span>PRISM | Data terbuka pengadaan publik Indonesia.</span>
         </div>
       </footer>
     </div>

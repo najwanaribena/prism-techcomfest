@@ -27,6 +27,7 @@ import {
   type RankingMetric,
 } from '../types/api';
 import {
+  Button,
   DataNotes,
   EmptyState,
   ErrorPanel,
@@ -47,11 +48,11 @@ export function RankingsPage({ params }: { params: URLSearchParams }) {
     params.get('order') === 'asc' ? 'asc' : 'desc'
   );
   const [offset, setOffset] = useState(0);
-  const limit = 20;
+  const [limit, setLimit] = useState(20);
 
   const query = useApiQuery(
     () => getInstitutionRankings({ year, kind, metric, order, limit, offset }),
-    [year, kind, metric, order, offset]
+    [year, kind, metric, order, limit, offset]
   );
 
   const isEndpointMissing = query.error?.status === 404 || query.error?.code === 'not_found';
@@ -79,16 +80,7 @@ export function RankingsPage({ params }: { params: URLSearchParams }) {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Peringkat Instansi (K/L/PD)
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Perbandingan agregat rencana, realisasi, dan penggunaan produk dalam negeri (PDN) dari
-          Portal Satu Data LKPP. Saring jenis instansi agar perbandingan dilakukan antar kelompok
-          yang setara.
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Peringkat Instansi</h1>
 
       {query.data?._fixturePartial && (
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
@@ -191,13 +183,9 @@ export function RankingsPage({ params }: { params: URLSearchParams }) {
               </>
             }
             action={
-              <button
-                type="button"
-                onClick={query.reload}
-                className="rounded-md bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700"
-              >
+              <Button size="sm" onClick={query.reload}>
                 Periksa ulang
-              </button>
+              </Button>
             }
           />
         </div>
@@ -214,13 +202,9 @@ export function RankingsPage({ params }: { params: URLSearchParams }) {
             description="Coba ubah jenis instansi atau pilih Semua Jenis."
             action={
               kind ? (
-                <button
-                  type="button"
-                  onClick={() => setKind('')}
-                  className="rounded-md bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700"
-                >
+                <Button size="sm" onClick={() => setKind('')}>
                   Tampilkan semua jenis
-                </button>
+                </Button>
               ) : undefined
             }
           />
@@ -229,15 +213,9 @@ export function RankingsPage({ params }: { params: URLSearchParams }) {
         <>
           {/* Horizontal bar comparison */}
           <section className="panel p-5 space-y-3">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                {order === 'desc' ? 'Tertinggi' : 'Terendah'} — {metricLabel} ({year})
-              </h2>
-              <p className="text-xs text-slate-500">
-                Menampilkan hingga {chartData.length} instansi teratas pada halaman aktif. Klik
-                batang untuk membuka profil instansi.
-              </p>
-            </div>
+            <h2 className="text-base font-semibold text-foreground">
+              {order === 'desc' ? 'Tertinggi' : 'Terendah'}: {metricLabel} ({year})
+            </h2>
             <div style={{ height: Math.max(110, chartData.length * 40 + 36) }} className="w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -298,7 +276,6 @@ export function RankingsPage({ params }: { params: URLSearchParams }) {
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 whitespace-nowrap">
                     <th className="px-4 py-3 w-12 text-right">#</th>
-                    <th className="px-3.5 py-3 w-20">Kode</th>
                     <th className="px-3.5 py-3 min-w-[240px]">Nama Instansi</th>
                     <th className="px-3.5 py-3">Jenis</th>
                     <th className="px-3.5 py-3 text-right">Nilai RUP {year}</th>
@@ -316,10 +293,7 @@ export function RankingsPage({ params }: { params: URLSearchParams }) {
                       className="cursor-pointer hover:bg-blue-50/40 transition-colors"
                     >
                       <td className="px-4 py-3.5 text-right text-xs font-semibold text-slate-500 tabular-nums">
-                        {r.rank ?? '—'}
-                      </td>
-                      <td className="px-3.5 py-3.5 font-mono text-xs font-semibold text-blue-700">
-                        {r.code}
+                        {r.rank ?? '-'}
                       </td>
                       <td className="px-3.5 py-3.5 font-medium text-slate-900">{r.name}</td>
                       <td className="px-3.5 py-3.5 whitespace-nowrap">
@@ -371,6 +345,10 @@ export function RankingsPage({ params }: { params: URLSearchParams }) {
               limit={limit}
               offset={offset}
               onChangeOffset={setOffset}
+              onChangeLimit={(next) => {
+                setLimit(next);
+                setOffset(0);
+              }}
             />
           </div>
         </>

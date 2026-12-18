@@ -360,3 +360,82 @@ export interface RupFacetsResponse {
   };
   coverage: RupCoverage[];
 }
+
+// Endpoint v0.5 (§8.2 & §8.4: indikator & peta provinsi)
+export type IndicatorId = 'award_near_hps' | 'top_supplier_share';
+export type IndicatorStatus = 'review' | 'typical' | 'insufficient_data';
+
+export interface IndicatorValue {
+  id: IndicatorId;
+  label: string;
+  value: number | null;
+  numerator: number | null;
+  denominator: number;
+  peer_median: number | null;
+  peer_p90: number | null;
+  percentile: number | null;
+  status: IndicatorStatus;
+}
+
+export interface IndicatorDefinition {
+  id: string;
+  label: string;
+  description: string;
+  method: string;
+  inputs: string[];
+  limitations: string[];
+}
+
+export interface IndicatorRankingRow {
+  institution: { code: string; name: string; kind: string | null };
+  peer_group: string;
+  tenders: number;
+  indicator: IndicatorValue;
+}
+
+export interface IndicatorRankingResponse extends Page<IndicatorRankingRow> {
+  definition: IndicatorDefinition;
+  period: { from: number; to: number };
+  notes: string[];
+}
+
+export interface InstitutionIndicatorsResponse {
+  data: {
+    institution: { code: string; name: string; kind: string | null };
+    peer_group: string;
+    peer_count: number;
+    tenders: number;
+    award_value: number | null;
+    suppliers: number;
+    hhi: number | null;
+    indicators: IndicatorValue[];
+    review_count: number;
+  };
+  period: { from: number; to: number };
+  notes: string[];
+}
+
+export interface ProvinceRow {
+  province: string;
+  province_key: string;
+  institution: { code: string; name: string } | null;
+  provincial_government: {
+    year: number;
+    rup_value: number | null;
+    realization_value: number | null;
+    realization_ratio: number | null;
+    pdn_realization_value: number | null;
+    pdn_share: number | null;
+  } | null;
+  rup_by_location: {
+    packages: number;
+    pagu: number | null;
+  };
+}
+
+export interface ProvincesResponse {
+  data: ProvinceRow[];
+  lkpp: { year: number | null; fetched_at: string | null };
+  coverage: RupCoverage[];
+  notes: string[];
+}

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { useAuth, type AuthModalMode } from '../hooks/useAuth';
 import { ApiClientError } from '../services/apiClient';
-import { BrandMark } from './ui';
+import { BrandMark, Button, Input } from './ui';
 
 export function AuthModal() {
   const { modalOpen, modalMode, modalMessage, dbConfigured, closeAuthModal, login, signup } =
@@ -147,7 +147,7 @@ export function AuthModal() {
                 <label htmlFor="auth-name" className="block text-xs font-medium text-slate-700">
                   Nama tampilan
                 </label>
-                <input
+                <Input
                   id="auth-name"
                   type="text"
                   required
@@ -156,7 +156,6 @@ export function AuthModal() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Nama Anda"
-                  className="control-input w-full px-3"
                 />
               </div>
             )}
@@ -165,7 +164,7 @@ export function AuthModal() {
               <label htmlFor="auth-email" className="block text-xs font-medium text-slate-700">
                 Email
               </label>
-              <input
+              <Input
                 id="auth-email"
                 type="email"
                 required
@@ -173,7 +172,6 @@ export function AuthModal() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@contoh.id"
-                className="control-input w-full px-3"
               />
             </div>
 
@@ -181,7 +179,7 @@ export function AuthModal() {
               <label htmlFor="auth-password" className="block text-xs font-medium text-slate-700">
                 Kata sandi
               </label>
-              <input
+              <Input
                 id="auth-password"
                 type="password"
                 required
@@ -190,28 +188,27 @@ export function AuthModal() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === 'signup' ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
-                className="control-input w-full px-3"
               />
             </div>
 
-            <button
+            <Button
               type="submit"
               disabled={submitting || !dbConfigured}
-              className="w-full rounded-md bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-55 transition-colors"
+              className="w-full"
             >
               {submitting
                 ? mode === 'login'
-                  ? 'Memproses masuk…'
-                  : 'Mendaftarkan akun…'
+                  ? 'Memproses...'
+                  : 'Mendaftar...'
                 : mode === 'login'
                   ? 'Masuk'
                   : 'Buat Akun'}
-            </button>
+            </Button>
           </form>
 
-          <p className="text-[11px] leading-relaxed text-slate-500">
-            Akun digunakan untuk membuat topik dan berkomentar di forum diskusi publik PRISM. Seluruh
-            data pengadaan tetap terbuka dibaca tanpa login.
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Akun dipakai untuk menulis topik dan komentar di forum. Semua data pengadaan tetap bisa
+            dibaca tanpa login.
           </p>
         </div>
       </div>

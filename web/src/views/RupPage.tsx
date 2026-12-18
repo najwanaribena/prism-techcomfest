@@ -24,7 +24,9 @@ import {
 } from '../services/formatters';
 import { navigateTo } from '../services/router';
 import { RUP_JENIS_OPTIONS, RUP_METODE_OPTIONS } from '../types/api';
+import { InstitutionFilterInput } from '../components/InstitutionFilterInput';
 import {
+  Button,
   DataNotes,
   EmptyState,
   ErrorPanel,
@@ -53,19 +55,19 @@ function RupListView({ params }: { params: URLSearchParams }) {
   const [year, setYear] = useState(params.get('year') ?? '');
   const [jenis, setJenis] = useState(params.get('jenis_pengadaan') ?? '');
   const [metode, setMetode] = useState(params.get('metode') ?? '');
+  const [provinsi, setProvinsi] = useState(params.get('provinsi') ?? '');
   const [sumberDana, setSumberDana] = useState(params.get('sumber_dana') ?? '');
   const [sort, setSort] = useState<'newest' | 'pagu_desc'>('newest');
   const [directKode, setDirectKode] = useState('');
   const [offset, setOffset] = useState(0);
-  const limit = 20;
+  const [limit, setLimit] = useState(20);
 
   const debouncedQ = useDebouncedValue(q, 300);
-  const debouncedInst = useDebouncedValue(institution, 300);
   const qTooShort = debouncedQ.trim().length === 1;
 
   const facetsQuery = useApiQuery(
-    () => getRupFacets({ year, institution: debouncedInst }),
-    [year, debouncedInst]
+    () => getRupFacets({ year, institution, provinsi }),
+    [year, institution, provinsi]
   );
   const facets = facetsQuery.data?.data;
 
@@ -73,16 +75,17 @@ function RupListView({ params }: { params: URLSearchParams }) {
     () =>
       getRupList({
         q: qTooShort ? undefined : debouncedQ,
-        institution: debouncedInst,
+        institution,
         year,
         jenis_pengadaan: jenis,
         metode,
+        provinsi,
         sumber_dana: sumberDana,
         sort,
         limit,
         offset,
       }),
-    [debouncedQ, qTooShort, debouncedInst, year, jenis, metode, sumberDana, sort, offset]
+    [debouncedQ, qTooShort, institution, year, jenis, metode, provinsi, sumberDana, sort, limit, offset]
   );
 
   const handleDirectLookup = (e: React.FormEvent) => {
@@ -99,6 +102,7 @@ function RupListView({ params }: { params: URLSearchParams }) {
     setYear('');
     setJenis('');
     setMetode('');
+    setProvinsi('');
     setSumberDana('');
     setSort('newest');
     setOffset(0);
@@ -107,16 +111,10 @@ function RupListView({ params }: { params: URLSearchParams }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Rencana Pengadaan / RUP (SiRUP)
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Paket penyedia TA 2026–2027 yang diperbarui tiap jam. Pagu adalah batas anggaran
-            rencana, bukan realisasi belanja.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          Rencana Pengadaan (RUP)
+        </h1>
 
         <form onSubmit={handleDirectLookup} className="flex items-center gap-2">
           <input
@@ -128,12 +126,9 @@ function RupListView({ params }: { params: URLSearchParams }) {
             aria-label="Buka langsung kode RUP"
             className="control-input w-56 px-3 text-xs"
           />
-          <button
-            type="submit"
-            className="h-9 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700"
-          >
+          <Button type="submit" size="default" className="text-xs">
             Cek Detail
-          </button>
+          </Button>
         </form>
       </div>
 
@@ -155,16 +150,13 @@ function RupListView({ params }: { params: URLSearchParams }) {
             className="control-input w-full pl-9 pr-3"
           />
         </div>
-        <input
-          type="text"
+        <InstitutionFilterInput
           value={institution}
-          onChange={(e) => {
-            setInstitution(e.target.value);
+          onChange={(code) => {
+            setInstitution(code);
             setOffset(0);
           }}
-          placeholder="Kode instansi (K73)"
-          aria-label="Filter kode instansi"
-          className="control-input w-36 px-3"
+          placeholder="Cari instansi..."
         />
         <select
           value={year}
@@ -253,7 +245,7 @@ function RupListView({ params }: { params: URLSearchParams }) {
           <option value="newest">Terbaru (kode RUP)</option>
           <option value="pagu_desc">Pagu terbesar</option>
         </select>
-        {(q || institution || year || jenis || metode || sumberDana) && (
+        {(q || institution || year || jenis || metode || provinsi || sumberDana) && (
           <button
             type="button"
             onClick={reset}
@@ -266,6 +258,23 @@ function RupListView({ params }: { params: URLSearchParams }) {
 
       {qTooShort && (
         <p className="text-xs text-amber-700">Ketik minimal 2 karakter untuk mencari nama paket.</p>
+      )}
+      {provinsi && (
+        <div className="flex items-center gap-2 text-xs text-slate-600">
+          <span>
+            Menyaring lokasi provinsi: <strong className="text-slate-900">{provinsi}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setProvinsi('');
+              setOffset(0);
+            }}
+            className="text-blue-600 underline"
+          >
+            Hapus filter provinsi
+          </button>
+        </div>
       )}
 
       <div className="panel overflow-hidden">
@@ -306,8 +315,7 @@ function RupListView({ params }: { params: URLSearchParams }) {
                           {pkg.nama_paket ?? `Paket ${pkg.kode_rup}`}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                          <span className="font-mono">{pkg.kode_rup}</span>
-                          <span>· TA {pkg.tahun_anggaran}</span>
+                          <span>TA {pkg.tahun_anggaran}</span>
                           {pkg.pemilihan_month && (
                             <span>· Pemilihan {formatMonthYear(pkg.pemilihan_month)}</span>
                           )}
@@ -322,14 +330,14 @@ function RupListView({ params }: { params: URLSearchParams }) {
                         )}
                       </td>
                       <td className="px-3.5 py-3.5 text-xs whitespace-nowrap">
-                        <div className="text-slate-800 font-medium">{pkg.jenis_pengadaan ?? '—'}</div>
-                        <div className="text-slate-500">{pkg.metode ?? '—'}</div>
+                        <div className="text-slate-800 font-medium">{pkg.jenis_pengadaan ?? '-'}</div>
+                        <div className="text-slate-500">{pkg.metode ?? '-'}</div>
                       </td>
                       <td className="px-3.5 py-3.5 text-xs text-slate-600 max-w-[180px]">
                         <div className="line-clamp-2">
                           {pkg.lokasi_provinsi
                             ? `${pkg.lokasi_provinsi}${pkg.lokasi_kabkota ? `, ${pkg.lokasi_kabkota}` : ''}`
-                            : (pkg.lokasi ?? '—')}
+                            : (pkg.lokasi ?? '-')}
                         </div>
                       </td>
                       <td className="px-3.5 py-3.5">
@@ -356,6 +364,10 @@ function RupListView({ params }: { params: URLSearchParams }) {
               limit={limit}
               offset={offset}
               onChangeOffset={setOffset}
+              onChangeLimit={(next) => {
+                setLimit(next);
+                setOffset(0);
+              }}
             />
           </>
         )}
@@ -510,20 +522,18 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2 max-w-3xl">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-              RUP {res.kode_rup}
-            </span>
             {ta && <Tag tone="blue">TA {ta}</Tag>}
             {(d?.is_pdn ?? pkg?.is_pdn) && <Tag tone="emerald">PDN</Tag>}
             {(d?.is_umk ?? pkg?.is_umk) && <Tag tone="blue">UMK</Tag>}
             {d?.pra_dipa && <Tag tone="amber">Pra-DIPA</Tag>}
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
           <ProvenanceLine provenance={pkg?.provenance} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() =>
               navigateTo('forum', null, {
                 new: '1',
@@ -532,15 +542,14 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
                 entity_label: title,
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <MessageSquare className="h-3.5 w-3.5" /> Diskusikan
-          </button>
+          </Button>
           <a
             href={res.links.sirup}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-xs hover:bg-primary/90"
           >
             Lihat di SiRUP <ExternalLink className="h-3.5 w-3.5" />
           </a>
@@ -562,14 +571,14 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
         <div className="p-5">
           <dt className="text-xs text-slate-500">Metode Pemilihan</dt>
           <dd className="mt-1 text-base font-semibold text-slate-900">
-            {d?.metode_pemilihan ?? pkg?.metode ?? '—'}
+            {d?.metode_pemilihan ?? pkg?.metode ?? '-'}
           </dd>
-          <dd className="mt-0.5 text-xs text-slate-500">Volume: {d?.volume ?? '—'}</dd>
+          <dd className="mt-0.5 text-xs text-slate-500">Volume: {d?.volume ?? '-'}</dd>
         </div>
         <div className="p-5">
           <dt className="text-xs text-slate-500">Tanggal Diumumkan</dt>
           <dd className="mt-1 text-base font-semibold text-slate-900">
-            {d?.tanggal_umumkan ?? '—'}
+            {d?.tanggal_umumkan ?? '-'}
           </dd>
           <dd className="mt-0.5 text-xs text-slate-500">
             {d?.fetched_at ? `Diambil ${formatDateWib(d.fetched_at, true)}` : ''}
@@ -598,9 +607,8 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
               >
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-blue-700 hover:underline">
-                    {t.title ?? t.ocid}
+                    {t.title ?? 'Detail Tender'}
                   </div>
-                  <div className="font-mono text-xs text-slate-500">{t.ocid}</div>
                 </div>
                 <div className="shrink-0 text-right">
                   <div className="text-sm font-semibold text-slate-900 tabular-nums">
@@ -646,10 +654,10 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
                       {d.sumber_dana.map((sd, i) => (
                         <tr key={i}>
                           <td className="px-3 py-2">
-                            <div className="font-medium text-slate-900">{sd.sumber_dana ?? '—'}</div>
+                            <div className="font-medium text-slate-900">{sd.sumber_dana ?? '-'}</div>
                             {sd.mak && <div className="font-mono text-[11px] text-slate-500">{sd.mak}</div>}
                           </td>
-                          <td className="px-3 py-2">{sd.tahun_anggaran ?? '—'}</td>
+                          <td className="px-3 py-2">{sd.tahun_anggaran ?? '-'}</td>
                           <td className="px-3 py-2 text-right font-semibold tabular-nums">
                             {formatRupiah(sd.pagu)}
                           </td>
@@ -675,16 +683,16 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
                         onClick={() => navigateTo('instansi', pkg.institution.code)}
                         className="text-blue-700 hover:underline text-left"
                       >
-                        {d.kldi_name ?? pkg.institution.name} ({pkg.institution.code})
+                        {d.kldi_name ?? pkg.institution.name}
                       </button>
                     ) : (
-                      (d.kldi_name ?? '—')
+                      (d.kldi_name ?? '-')
                     )}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-slate-500">Satuan Kerja</dt>
-                  <dd className="text-slate-800">{d.satker_name ?? pkg?.satker.name ?? '—'}</dd>
+                  <dd className="text-slate-800">{d.satker_name ?? pkg?.satker.name ?? '-'}</dd>
                 </div>
               </dl>
             </div>
@@ -692,13 +700,13 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Lokasi</h2>
               {d.lokasi.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-500">—</p>
+                <p className="mt-1 text-xs text-slate-500">-</p>
               ) : (
                 <ul className="mt-2 space-y-2 text-xs text-slate-700">
                   {d.lokasi.map((loc, i) => (
                     <li key={i} className="rounded-md bg-slate-50 border border-slate-200 p-2.5">
                       <div className="font-medium text-slate-900">
-                        {[loc.provinsi, loc.kabupaten_kota].filter(Boolean).join(', ') || '—'}
+                        {[loc.provinsi, loc.kabupaten_kota].filter(Boolean).join(', ') || '-'}
                       </div>
                       {loc.detail && <div className="mt-0.5 text-slate-600">{loc.detail}</div>}
                     </li>
@@ -721,8 +729,8 @@ function RupDetailView({ kodeRup }: { kodeRup: string }) {
                       <dt className="text-slate-500">{String(label)}</dt>
                       <dd className="font-medium text-slate-900 text-right">
                         {r?.mulai || r?.akhir
-                          ? `${r.mulai ?? '—'} s.d. ${r.akhir ?? '—'}`
-                          : '—'}
+                          ? `${r.mulai ?? '-'} s.d. ${r.akhir ?? '-'}`
+                          : '-'}
                       </dd>
                     </div>
                   );

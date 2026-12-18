@@ -11,6 +11,9 @@ const LandingPage = lazy(() =>
 const OverviewPage = lazy(() =>
   import('./views/OverviewPage').then((m) => ({ default: m.OverviewPage }))
 );
+const MapPage = lazy(() =>
+  import('./views/MapPage').then((m) => ({ default: m.MapPage }))
+);
 const InstitutionsPage = lazy(() =>
   import('./views/InstitutionsPage').then((m) => ({ default: m.InstitutionsPage }))
 );
@@ -70,6 +73,7 @@ export default function App() {
     <DashboardLayout section={route.section}>
       <Suspense fallback={<PageLoadingFallback />}>
         {route.section === 'dashboard' && <OverviewPage />}
+        {route.section === 'peta' && <MapPage />}
         {route.section === 'instansi' && (
           <InstitutionsPage code={route.id} initialQuery={route.params.get('q') ?? ''} />
         )}

@@ -1,13 +1,18 @@
 import type {
   ApiErrorBody,
+  IndicatorId,
+  IndicatorRankingResponse,
+  IndicatorStatus,
   IngestionRun,
   Institution,
   InstitutionDetail,
+  InstitutionIndicatorsResponse,
   InstitutionKind,
   InstitutionRankingResponse,
   MetaSource,
   One,
   Page,
+  ProvincesResponse,
   RankingMetric,
   RupDetailResponse,
   RupFacetsResponse,
@@ -252,6 +257,8 @@ export interface RupQuery {
   q?: string;
   jenis_pengadaan?: string;
   metode?: string;
+  provinsi?: string;
+  kabkota?: string;
   sumber_dana?: string;
   min_pagu?: string | number;
   max_pagu?: string | number;
@@ -273,6 +280,8 @@ export async function getRupList(params: RupQuery = {}): Promise<RupListResponse
       q,
       jenis_pengadaan: params.jenis_pengadaan || undefined,
       metode: params.metode || undefined,
+      provinsi: params.provinsi || undefined,
+      kabkota: params.kabkota || undefined,
       sumber_dana: params.sumber_dana || undefined,
       min_pagu: params.min_pagu || undefined,
       max_pagu: params.max_pagu || undefined,
@@ -349,15 +358,58 @@ export async function getInstitutionRupSummary(
 }
 
 export async function getRupFacets(
-  params: { year?: string | number; institution?: string } = {}
+  params: { year?: string | number; institution?: string; provinsi?: string } = {}
 ): Promise<RupFacetsResponse & { _fixturePartial?: boolean }> {
   return fetchJson<RupFacetsResponse>(
     '/rup/facets',
     {
       year: params.year || undefined,
       institution: params.institution || undefined,
+      provinsi: params.provinsi || undefined,
     },
     60_000
+  );
+}
+
+export async function getProvinces(
+  params: { rup_year?: string | number } = {}
+): Promise<ProvincesResponse> {
+  return fetchJson<ProvincesResponse>(
+    '/regions/provinces',
+    { rup_year: params.rup_year || undefined },
+    300_000
+  );
+}
+
+export async function getIndicatorRankings(params: {
+  indicator: IndicatorId;
+  kind?: InstitutionKind | '';
+  status?: IndicatorStatus | '';
+  order?: 'desc' | 'asc';
+  limit?: number;
+  offset?: number;
+}): Promise<IndicatorRankingResponse> {
+  return fetchJson<IndicatorRankingResponse>(
+    '/indicators',
+    {
+      indicator: params.indicator,
+      kind: params.kind || undefined,
+      status: params.status || undefined,
+      order: params.order ?? 'desc',
+      limit: params.limit ?? 50,
+      offset: params.offset ?? 0,
+    },
+    300_000
+  );
+}
+
+export async function getInstitutionIndicators(
+  code: string
+): Promise<InstitutionIndicatorsResponse> {
+  return fetchJson<InstitutionIndicatorsResponse>(
+    `/institutions/${encodeURIComponent(code.trim())}/indicators`,
+    {},
+    300_000
   );
 }
 

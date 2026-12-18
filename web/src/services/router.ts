@@ -1,6 +1,7 @@
 export type SectionName =
   | 'landing'
   | 'dashboard'
+  | 'peta'
   | 'instansi'
   | 'peringkat'
   | 'tender'
@@ -18,6 +19,7 @@ export interface ParsedRoute {
 const VALID_SECTIONS = new Set<SectionName>([
   'landing',
   'dashboard',
+  'peta',
   'instansi',
   'peringkat',
   'tender',

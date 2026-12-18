@@ -21,7 +21,9 @@ import {
 } from '../services/formatters';
 import { navigateTo } from '../services/router';
 import { TENDER_CATEGORY_LABELS, type TenderCategory } from '../types/api';
+import { InstitutionFilterInput } from '../components/InstitutionFilterInput';
 import {
+  Button,
   DataNotes,
   DateQualityBadge,
   EmptyState,
@@ -57,17 +59,16 @@ function TenderListView({ params }: { params: URLSearchParams }) {
   );
   const [sort, setSort] = useState<'date_desc' | 'date_asc' | 'award_desc'>('date_desc');
   const [offset, setOffset] = useState(0);
-  const limit = 20;
+  const [limit, setLimit] = useState(20);
 
   const debouncedQ = useDebouncedValue(q, 300);
-  const debouncedInst = useDebouncedValue(institution, 300);
   const qTooShort = debouncedQ.trim().length === 1;
 
   const listQuery = useApiQuery(
     () =>
       getTenders({
         q: qTooShort ? undefined : debouncedQ,
-        institution: debouncedInst,
+        institution,
         supplier,
         year,
         category,
@@ -75,7 +76,7 @@ function TenderListView({ params }: { params: URLSearchParams }) {
         limit,
         offset,
       }),
-    [debouncedQ, qTooShort, debouncedInst, supplier, year, category, sort, offset]
+    [debouncedQ, qTooShort, institution, supplier, year, category, sort, limit, offset]
   );
 
   const reset = () => {
@@ -91,13 +92,7 @@ function TenderListView({ params }: { params: URLSearchParams }) {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Tender & Pemenang</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Riwayat tender yang telah mencapai penetapan pemenang (2014–2023). Klik baris untuk
-          melihat detail dan jejak RUP → tender → pemenang.
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Tender &amp; Pemenang</h1>
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
@@ -115,16 +110,13 @@ function TenderListView({ params }: { params: URLSearchParams }) {
             className="control-input w-full pl-9 pr-3"
           />
         </div>
-        <input
-          type="text"
+        <InstitutionFilterInput
           value={institution}
-          onChange={(e) => {
-            setInstitution(e.target.value);
+          onChange={(code) => {
+            setInstitution(code);
             setOffset(0);
           }}
-          placeholder="Kode instansi (D142)"
-          aria-label="Filter kode instansi"
-          className="control-input w-40 px-3"
+          placeholder="Cari instansi..."
         />
         <select
           value={year}
@@ -210,7 +202,7 @@ function TenderListView({ params }: { params: URLSearchParams }) {
         ) : (listQuery.data?.data.length ?? 0) === 0 ? (
           <EmptyState
             title="Tidak ada tender ditemukan"
-            description="Ubah filter pencarian atau pilih tahun 2014–2023."
+            description="Ubah filter pencarian atau pilih tahun 2014-2023."
           />
         ) : (
           <>
@@ -238,11 +230,11 @@ function TenderListView({ params }: { params: URLSearchParams }) {
                         <div className="font-medium text-slate-900 line-clamp-2">
                           {t.title ?? 'Tanpa judul'}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                          <span className="font-mono">{t.ocid}</span>
-                          {t.kode_rup && <span>· RUP {t.kode_rup}</span>}
-                          <DateQualityBadge quality={t.date_quality} />
-                        </div>
+                        {t.date_quality !== 'ok' && (
+                          <div className="mt-1">
+                            <DateQualityBadge quality={t.date_quality} />
+                          </div>
+                        )}
                       </td>
                       <td className="px-3.5 py-3.5 text-xs">
                         {t.buyer.name ? (
@@ -269,16 +261,18 @@ function TenderListView({ params }: { params: URLSearchParams }) {
                       </td>
                       <td className="px-3.5 py-3.5 text-xs">
                         {t.suppliers.length === 0 ? (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-400">-</span>
+                        ) : t.suppliers.length > 1 ? (
+                          <Tag
+                            tone="blue"
+                            title={t.suppliers.map((s) => s.name ?? 'Nama tidak tercatat').join(', ')}
+                          >
+                            KSO
+                          </Tag>
                         ) : (
-                          <div className="flex flex-wrap items-center gap-1">
-                            <span className="text-slate-800 line-clamp-1">
-                              {t.suppliers[0].name ?? t.suppliers[0].id}
-                            </span>
-                            {t.suppliers.length > 1 && (
-                              <Tag tone="blue">KSO ({t.suppliers.length})</Tag>
-                            )}
-                          </div>
+                          <span className="text-slate-800 line-clamp-1">
+                            {t.suppliers[0].name ?? 'Nama tidak tercatat'}
+                          </span>
                         )}
                       </td>
                       <td className="px-4 py-3.5 text-right text-xs text-slate-600 tabular-nums whitespace-nowrap">
@@ -294,6 +288,10 @@ function TenderListView({ params }: { params: URLSearchParams }) {
               limit={limit}
               offset={offset}
               onChangeOffset={setOffset}
+              onChangeLimit={(next) => {
+                setLimit(next);
+                setOffset(0);
+              }}
             />
           </>
         )}
@@ -367,21 +365,19 @@ function TenderDetailView({ ocid }: { ocid: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2 max-w-3xl">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
-              {t.ocid}
-            </span>
             <Tag tone="blue">{formatCategoryLabel(t.main_category)}</Tag>
             {t.status && <Tag>{t.status}</Tag>}
             <DateQualityBadge quality={t.date_quality} />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
             {t.title ?? 'Tanpa judul'}
           </h1>
           <ProvenanceLine provenance={t.provenance} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() =>
               navigateTo('forum', null, {
                 new: '1',
@@ -390,16 +386,15 @@ function TenderDetailView({ ocid }: { ocid: string }) {
                 entity_label: t.title ?? t.ocid,
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <MessageSquare className="h-3.5 w-3.5" /> Diskusikan
-          </button>
+          </Button>
           {t.links.sirup && (
             <a
               href={t.links.sirup}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground shadow-xs hover:bg-accent"
             >
               Lihat di SiRUP <ExternalLink className="h-3.5 w-3.5" />
             </a>
@@ -425,7 +420,7 @@ function TenderDetailView({ ocid }: { ocid: string }) {
             </div>
             <div className="text-xs text-slate-600">
               {t.plan
-                ? `${t.plan.budget_source ?? 'Sumber dana —'} · TA ${t.plan.budget_year ?? '—'}`
+                ? `${t.plan.budget_source ?? 'Sumber dana -'} · TA ${t.plan.budget_year ?? '-'}`
                 : 'Record rencana OCDS tidak tersedia'}
             </div>
             {t.kode_rup && (
@@ -434,7 +429,7 @@ function TenderDetailView({ ocid }: { ocid: string }) {
                 onClick={() => navigateTo('rup', t.kode_rup)}
                 className="mt-1 inline-block text-xs font-medium text-blue-600 hover:underline"
               >
-                Buka detail RUP {t.kode_rup}
+                Buka detail RUP
               </button>
             )}
           </div>
@@ -493,7 +488,7 @@ function TenderDetailView({ ocid }: { ocid: string }) {
                       onClick={() => navigateTo('instansi', t.buyer.institution_code)}
                       className="font-semibold text-blue-700 hover:underline text-left"
                     >
-                      {t.buyer.name} ({t.buyer.institution_code})
+                      {t.buyer.name}
                     </button>
                   ) : (
                     <span className="font-medium text-slate-900">{t.buyer.name}</span>
@@ -507,20 +502,20 @@ function TenderDetailView({ ocid }: { ocid: string }) {
             </div>
             <div>
               <dt className="text-xs text-slate-500">Satuan Kerja (Satker)</dt>
-              <dd className="mt-0.5 text-slate-900">{t.buyer.unit_name ?? '—'}</dd>
+              <dd className="mt-0.5 text-slate-900">{t.buyer.unit_name ?? '-'}</dd>
             </div>
             <div>
               <dt className="text-xs text-slate-500">
                 LPSE Pelaksana (bukan instansi pembeli)
               </dt>
-              <dd className="mt-0.5 text-slate-700">{t.procuring_entity_name ?? '—'}</dd>
+              <dd className="mt-0.5 text-slate-700">{t.procuring_entity_name ?? '-'}</dd>
             </div>
             <div>
               <dt className="text-xs text-slate-500">Klasifikasi Jenis Pengadaan (sumber)</dt>
               <dd className="mt-0.5 text-slate-700">
                 {t.item_classification === 'kgr_nama'
-                  ? 'kgr_nama (placeholder sumber — tidak dapat diandalkan)'
-                  : (t.item_classification ?? '—')}
+                  ? 'kgr_nama (placeholder sumber, tidak dapat diandalkan)'
+                  : (t.item_classification ?? '-')}
               </dd>
             </div>
           </dl>
@@ -544,13 +539,8 @@ function TenderDetailView({ ocid }: { ocid: string }) {
                     onClick={() => navigateTo('penyedia', s.id)}
                     className="flex w-full items-center justify-between gap-2 text-left hover:bg-slate-50 rounded p-1.5 -m-1.5"
                   >
-                    <div>
-                      <div className="text-sm font-semibold text-blue-700 hover:underline">
-                        {s.name ?? 'Nama tidak tercatat'}
-                      </div>
-                      <div className="font-mono text-xs text-slate-500">
-                        ID sumber: {s.id} (bukan NPWP)
-                      </div>
+                    <div className="text-sm font-semibold text-blue-700 hover:underline">
+                      {s.name ?? 'Nama tidak tercatat'}
                     </div>
                     <span className="text-xs text-slate-400">Lihat profil</span>
                   </button>

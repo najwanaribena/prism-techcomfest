@@ -9,12 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import {
-  FIXTURE_SAMPLE_LINKS,
-  getRandomInstitutionCode,
-  getRupList,
-  getYearlyTenderStats,
-} from '../services/apiClient';
+import { getRupList, getYearlyTenderStats } from '../services/apiClient';
 import { useApiQuery } from '../hooks/useApi';
 import {
   formatCompactRupiah,
@@ -34,17 +29,6 @@ import {
 export function OverviewPage() {
   const [metric, setMetric] = useState<'award' | 'tenders'>('award');
   const [include2024, setInclude2024] = useState(false);
-  const [pickingInst, setPickingInst] = useState(false);
-
-  const handleRandomInstitution = async () => {
-    setPickingInst(true);
-    try {
-      const code = await getRandomInstitutionCode();
-      navigateTo('instansi', code);
-    } finally {
-      setPickingInst(false);
-    }
-  };
 
   const statsQuery = useApiQuery(() => getYearlyTenderStats(), []);
   const rupQuery = useApiQuery(() => getRupList({ sort: 'newest', limit: 6 }), []);
@@ -103,74 +87,49 @@ export function OverviewPage() {
   const cov2026 = rupQuery.data?.coverage.find((c) => c.tahun_anggaran === 2026);
   const cov2027 = rupQuery.data?.coverage.find((c) => c.tahun_anggaran === 2027);
   const buyerShare =
-    totalTenders > 0 ? ((totalWithBuyer / totalTenders) * 100).toFixed(1).replace('.', ',') : '—';
+    totalTenders > 0 ? ((totalWithBuyer / totalTenders) * 100).toFixed(1).replace('.', ',') : '-';
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Ringkasan Nasional</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Gambaran agregat tender historis (OCDS ICW 2014–2023) dan cakupan rencana paket terbaru
-            (SiRUP TA 2026–2027).
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <button
-            type="button"
-            disabled={pickingInst}
-            onClick={handleRandomInstitution}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-          >
-            {pickingInst ? 'Memilih…' : 'Profil Instansi'}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigateTo('tender', FIXTURE_SAMPLE_LINKS.tenderOcid)}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Contoh Jejak RUP→Tender
-          </button>
-        </div>
-      </div>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Ringkasan</h1>
 
       {/* 4 strictly separated KPIs (never summing pagu + award) */}
-      <dl className="panel grid grid-cols-1 divide-y divide-slate-200 overflow-hidden sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-        <div className="p-5 sm:border-b sm:border-r lg:border-b-0 border-slate-200">
-          <dt className="text-xs font-medium text-slate-500">Tender 2014–2023 (OCDS ICW)</dt>
-          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-            {statsQuery.loading ? '…' : formatNumber(totalTenders)}
+      <dl className="panel grid grid-cols-1 divide-y divide-border overflow-hidden sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+        <div className="p-5 sm:border-b sm:border-r lg:border-b-0 border-border">
+          <dt className="text-xs font-medium text-muted-foreground">Tender 2014-2023 (OCDS ICW)</dt>
+          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-foreground tabular-nums">
+            {statsQuery.loading ? '...' : formatNumber(totalTenders)}
           </dd>
-          <dd className="mt-1 text-xs text-slate-500 tabular-nums">
+          <dd className="mt-1 text-xs text-muted-foreground tabular-nums">
             {buyerShare}% tercatat instansi pembelinya
           </dd>
         </div>
-        <div className="p-5 sm:border-b lg:border-b-0 lg:border-r border-slate-200">
-          <dt className="text-xs font-medium text-slate-500">
-            Nilai penetapan pemenang (2014–2023)
+        <div className="p-5 sm:border-b lg:border-b-0 lg:border-r border-border">
+          <dt className="text-xs font-medium text-muted-foreground">
+            Nilai penetapan pemenang (2014-2023)
           </dt>
           <dd className="mt-1.5 text-2xl font-bold tracking-tight text-blue-700 tabular-nums">
-            {statsQuery.loading ? '…' : formatCompactRupiah(totalAward)}
+            {statsQuery.loading ? '...' : formatCompactRupiah(totalAward)}
           </dd>
-          <dd className="mt-1 text-xs text-slate-500">Bukan nilai kontrak atau pembayaran</dd>
+          <dd className="mt-1 text-xs text-muted-foreground">Bukan nilai kontrak atau pembayaran</dd>
         </div>
-        <div className="p-5 sm:border-r border-slate-200">
-          <dt className="text-xs font-medium text-slate-500">RUP tersimpan TA 2026 (SiRUP)</dt>
-          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-            {cov2026 ? formatNumber(cov2026.packages_stored) : '—'}
+        <div className="p-5 sm:border-r border-border">
+          <dt className="text-xs font-medium text-muted-foreground">RUP tersimpan TA 2026 (SiRUP)</dt>
+          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-foreground tabular-nums">
+            {cov2026 ? formatNumber(cov2026.packages_stored) : '-'}
           </dd>
-          <dd className="mt-1 text-xs text-slate-500 tabular-nums">
+          <dd className="mt-1 text-xs text-muted-foreground tabular-nums">
             {cov2026?.source_total
               ? `Dari ${formatNumber(cov2026.source_total)} paket di SiRUP`
               : 'Cakupan parsial'}
           </dd>
         </div>
         <div className="p-5">
-          <dt className="text-xs font-medium text-slate-500">RUP tersimpan TA 2027 (SiRUP)</dt>
-          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-            {cov2027 ? formatNumber(cov2027.packages_stored) : '—'}
+          <dt className="text-xs font-medium text-muted-foreground">RUP tersimpan TA 2027 (SiRUP)</dt>
+          <dd className="mt-1.5 text-2xl font-bold tracking-tight text-foreground tabular-nums">
+            {cov2027 ? formatNumber(cov2027.packages_stored) : '-'}
           </dd>
-          <dd className="mt-1 text-xs text-slate-500 tabular-nums">
+          <dd className="mt-1 text-xs text-muted-foreground tabular-nums">
             {cov2027?.source_total
               ? `Dari ${formatNumber(cov2027.source_total)} paket di SiRUP`
               : 'Cakupan parsial'}
@@ -182,8 +141,8 @@ export function OverviewPage() {
       <section className="panel p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Tren nasional tender per kategori (2014–{include2024 ? '2024' : '2023'})
+            <h2 className="text-base font-semibold text-foreground">
+              Tren tender per kategori (2014-{include2024 ? '2024' : '2023'})
             </h2>
             <p className="text-xs text-slate-500">
               Satuan: {metric === 'award' ? 'rupiah penuh (nilai penetapan pemenang)' : 'jumlah tender'} ·
@@ -285,18 +244,13 @@ export function OverviewPage() {
       {/* Latest RUP feed */}
       <section className="panel overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">Paket RUP terbaru (SiRUP)</h2>
-            <p className="text-xs text-slate-500">
-              Pagu adalah batas anggaran rencana (bukan realisasi belanja). Diperbarui tiap jam.
-            </p>
-          </div>
+          <h2 className="text-base font-semibold text-slate-900">Paket RUP terbaru (SiRUP)</h2>
           <button
             type="button"
             onClick={() => navigateTo('rup')}
             className="text-xs font-medium text-blue-600 hover:text-blue-700"
           >
-            Buka explorer RUP
+            Lihat semua RUP
           </button>
         </div>
 
@@ -323,7 +277,6 @@ export function OverviewPage() {
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-slate-500">{pkg.kode_rup}</span>
                     <Tag tone="blue">TA {pkg.tahun_anggaran}</Tag>
                     {pkg.metode && <Tag>{pkg.metode}</Tag>}
                     {parseSumberDana(pkg.sumber_dana).map((sd) => (

@@ -30,6 +30,7 @@ import {
   type ForumEntityType,
 } from '../types/forum';
 import {
+  Button,
   EmptyState,
   ErrorPanel,
   PaginationBar,
@@ -70,7 +71,7 @@ function ForumListView({ params }: { params: URLSearchParams }) {
   const [category, setCategory] = useState<ForumCategory | ''>('');
   const [q, setQ] = useState('');
   const [offset, setOffset] = useState(0);
-  const limit = 20;
+  const [limit, setLimit] = useState(20);
   const debouncedQ = useDebouncedValue(q, 300);
 
   const initialNew = params.get('new') === '1';
@@ -100,7 +101,7 @@ function ForumListView({ params }: { params: URLSearchParams }) {
 
   const listQuery = useApiQuery(
     () => getForumTopics({ category, q: debouncedQ, limit, offset }),
-    [category, debouncedQ, offset]
+    [category, debouncedQ, limit, offset]
   );
 
   const isDbMissing =
@@ -148,30 +149,19 @@ function ForumListView({ params }: { params: URLSearchParams }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Forum Diskusi</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Ruang diskusi publik untuk membahas data pengadaan, instansi, tender, RUP, atau penyedia
-            yang ada di PRISM.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleOpenComposer}
-          className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 transition-colors"
-        >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Forum Diskusi</h1>
+        <Button size="sm" onClick={handleOpenComposer}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Buat Topik
-        </button>
+        </Button>
       </div>
 
       {/* Neutral guidelines */}
       <div className="flex items-start gap-2.5 rounded-lg border border-sky-200 bg-sky-50/70 px-4 py-2.5 text-xs leading-relaxed text-sky-900">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
         <p>
-          Gunakan bahasa yang netral, santun, dan berbasis data publik. Forum ini bukan tempat
-          menuduh pihak mana pun; seluruh pengunjung dapat membaca diskusi tanpa login.
+          Gunakan bahasa netral dan berbasis data. Semua diskusi dapat dibaca tanpa login.
         </p>
       </div>
 
@@ -305,20 +295,12 @@ function ForumListView({ params }: { params: URLSearchParams }) {
               </div>
 
               <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setComposerOpen(false)}
-                  className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
+                <Button variant="outline" size="sm" onClick={() => setComposerOpen(false)}>
                   Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="rounded-md bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-55"
-                >
-                  {submitting ? 'Mengirim…' : 'Terbitkan Topik'}
-                </button>
+                </Button>
+                <Button type="submit" size="sm" disabled={submitting}>
+                  {submitting ? 'Mengirim...' : 'Terbitkan Topik'}
+                </Button>
               </div>
             </form>
           )}
@@ -403,13 +385,9 @@ function ForumListView({ params }: { params: URLSearchParams }) {
             title="Belum ada topik diskusi"
             description="Jadilah yang pertama memulai diskusi tentang data pengadaan publik di sini."
             action={
-              <button
-                type="button"
-                onClick={handleOpenComposer}
-                className="rounded-md bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700"
-              >
+              <Button size="sm" onClick={handleOpenComposer}>
                 Buat topik pertama
-              </button>
+              </Button>
             }
           />
         ) : (
@@ -458,6 +436,10 @@ function ForumListView({ params }: { params: URLSearchParams }) {
               limit={limit}
               offset={offset}
               onChangeOffset={setOffset}
+              onChangeLimit={(next) => {
+                setLimit(next);
+                setOffset(0);
+              }}
             />
           </>
         )}
@@ -629,13 +611,12 @@ function ForumTopicDetailView({ topicId }: { topicId: string }) {
           {!user ? (
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
               <span>Masuk dengan akun PRISM untuk ikut berkomentar.</span>
-              <button
-                type="button"
+              <Button
+                size="sm"
                 onClick={() => openAuthModal('login', 'Masuk untuk ikut berkomentar di topik ini.')}
-                className="rounded-md bg-blue-600 px-3.5 py-2 font-medium text-white hover:bg-blue-700"
               >
                 Masuk / Daftar
-              </button>
+              </Button>
             </div>
           ) : (
             <form onSubmit={handleReply} className="space-y-2.5">
@@ -654,13 +635,9 @@ function ForumTopicDetailView({ topicId }: { topicId: string }) {
                 className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-3 focus:ring-blue-600/15"
               />
               <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={posting}
-                  className="rounded-md bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-55"
-                >
-                  {posting ? 'Mengirim…' : 'Kirim Komentar'}
-                </button>
+                <Button type="submit" size="sm" disabled={posting}>
+                  {posting ? 'Mengirim...' : 'Kirim Komentar'}
+                </Button>
               </div>
             </form>
           )}

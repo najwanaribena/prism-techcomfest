@@ -8,6 +8,10 @@ const ALLOWED_PREFIXES = new Set([
   'stats',
   'meta',
   'health',
+  'regions',
+  'indicators',
+  'overview',
+  'search',
 ]);
 
 export async function GET(

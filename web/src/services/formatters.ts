@@ -1,5 +1,5 @@
 export function formatRupiah(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
@@ -15,7 +15,7 @@ function formatDecimalId(num: number, digits: number): string {
 }
 
 export function formatCompactRupiah(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
   if (abs >= 1_000_000_000_000) {
@@ -34,28 +34,28 @@ export function formatCompactRupiah(value: number | null | undefined): string {
 }
 
 export function formatNumber(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
   return new Intl.NumberFormat('id-ID').format(value);
 }
 
 export function formatPercent(value: number | null | undefined, digits = 1): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
   return `${value.toFixed(digits).replace('.', ',')}%`;
 }
 
 export function formatRatioPercent(ratio0To1: number | null | undefined, digits = 1): string {
-  if (ratio0To1 === null || ratio0To1 === undefined || Number.isNaN(ratio0To1)) return '—';
+  if (ratio0To1 === null || ratio0To1 === undefined || Number.isNaN(ratio0To1)) return '-';
   return formatPercent(ratio0To1 * 100, digits);
 }
 
 export function formatSignedPercent(value: number | null | undefined, digits = 1): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
   const sign = value > 0 ? '+' : '';
   return `${sign}${value.toFixed(digits).replace('.', ',')}%`;
 }
 
 export function formatDateWib(iso: string | null | undefined, withTime = false): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const formatted = new Intl.DateTimeFormat('id-ID', {
@@ -69,7 +69,7 @@ export function formatDateWib(iso: string | null | undefined, withTime = false):
 }
 
 export function formatMonthYear(iso: string | null | undefined): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat('id-ID', {
@@ -130,7 +130,7 @@ export function classifyHhi(hhi: number | null): {
 } {
   if (hhi === null || Number.isNaN(hhi)) return { label: 'Tidak tersedia', tone: 'slate' };
   if (hhi < 0.15) return { label: 'Rendah (HHI < 0,15)', tone: 'emerald' };
-  if (hhi <= 0.25) return { label: 'Sedang (0,15–0,25)', tone: 'amber' };
+  if (hhi <= 0.25) return { label: 'Sedang (0,15-0,25)', tone: 'amber' };
   return { label: 'Tinggi (HHI > 0,25)', tone: 'red' };
 }
 
@@ -145,6 +145,6 @@ export function formatSourceName(sourceId: string | null | undefined): string {
     case 'inaproc':
       return 'Data INAPROC';
     default:
-      return sourceId ?? '—';
+      return sourceId ?? '-';
   }
 }
