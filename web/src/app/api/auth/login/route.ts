@@ -13,7 +13,7 @@ interface UserRow {
   id: string;
   name: string;
   email: string;
-  password_hash: string;
+  password_hash: string | null;
   created_at: string;
 }
 
@@ -32,6 +32,10 @@ export async function POST(request: NextRequest) {
     const user = rows[0];
     if (!user) {
       return jsonError(401, 'invalid_credentials', 'Email atau kata sandi salah.');
+    }
+
+    if (!user.password_hash) {
+      return jsonError(401, 'google_account', 'Akun ini dibuat dengan Google. Pilih "Lanjutkan dengan Google".');
     }
 
     const ok = await verifyPassword(input.password, user.password_hash);

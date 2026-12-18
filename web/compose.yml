@@ -40,8 +40,10 @@ services:
     environment:
       API_BASE_URL: ${API_BASE_URL:-http://api:8000/v1}
       PRISM_API_KEY: ${PRISM_API_KEY:-}
-      MARKETPLACE_API_URL: ${MARKETPLACE_API_URL:-}
-      MARKETPLACE_API_KEY: ${MARKETPLACE_API_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       DATABASE_URL: postgres://prism_web:${WEB_DB_PASSWORD}@web-db:5432/prism_web
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"

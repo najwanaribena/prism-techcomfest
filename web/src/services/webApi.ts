@@ -37,9 +37,11 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 // --- Auth ---
 
-export async function fetchMe(): Promise<{ user: AuthUser | null; dbConfigured: boolean }> {
-  const res = await requestJson<{ data: AuthUser | null; db_configured?: boolean }>('/api/auth/me');
-  return { user: res.data, dbConfigured: res.db_configured !== false };
+export async function fetchMe(): Promise<{ user: AuthUser | null; dbConfigured: boolean; googleEnabled: boolean }> {
+  const res = await requestJson<{ data: AuthUser | null; db_configured?: boolean; google_enabled?: boolean }>(
+    '/api/auth/me'
+  );
+  return { user: res.data, dbConfigured: res.db_configured !== false, googleEnabled: res.google_enabled === true };
 }
 
 export async function signup(payload: {

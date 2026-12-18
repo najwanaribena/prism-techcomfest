@@ -19,6 +19,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   dbConfigured: boolean;
+  /** "Lanjutkan dengan Google" is configured on the server. */
+  googleEnabled: boolean;
   /** Navigate to the login/signup page (kept under its old name for existing callers). */
   openAuthModal: (mode?: AuthModalMode, message?: string | null) => void;
   login: (email: string, password: string) => Promise<void>;
@@ -32,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [dbConfigured, setDbConfigured] = useState(true);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setUser(res.user);
         setDbConfigured(res.dbConfigured);
+        setGoogleEnabled(res.googleEnabled);
         setLoading(false);
       })
       .catch(() => {
@@ -80,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         dbConfigured,
+        googleEnabled,
         openAuthModal,
         login,
         signup,
