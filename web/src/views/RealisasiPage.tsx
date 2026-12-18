@@ -1,5 +1,5 @@
-import { Fragment, useMemo, useState } from 'react';
-import { Building2, ChevronDown, ExternalLink, MessageSquare, Search, ShoppingBag, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Building2, ChevronDown, ExternalLink, MessageSquare, Search, X } from 'lucide-react';
 import {
   getRealizationCoverage,
   getRealizationDetail,
@@ -369,6 +369,8 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
   const title = multiLine ? `Pesanan ${first.sumber_transaksi} · ${first.line.of} barang` : first.nama;
   const detail = detailQuery.data?.data ?? null;
   const harvesting = !['idle', 'done', 'unavailable'].includes(detailHarvest.state.kind);
+  const expectsDetail =
+    EKATALOG_DETAIL_SOURCES.includes(first.sumber_transaksi) || TENDER_DETAIL_SOURCES.includes(first.sumber_transaksi);
 
   return (
     <div className="space-y-6">
@@ -429,6 +431,12 @@ function PackageDetailView({ kodePaket }: { kodePaket: string }) {
         <Stat label="Penyedia" value={<span className="line-clamp-1 text-base">{first.supplier_name ?? 'Tidak tercatat'}</span>} hint={first.metode_pengadaan ?? undefined} />
       </StatGrid>
 
+      {/* The API fetches a missing detail live (usually < 1 s); the queue is only a fallback. */}
+      {detailQuery.loading && expectsDetail && (
+        <Section title={EKATALOG_DETAIL_SOURCES.includes(first.sumber_transaksi) ? 'Rincian barang' : 'Detail tender'}>
+          <SkeletonRows rows={3} />
+        </Section>
+      )}
       {harvesting && (
         <HarvestStatusPanel state={detailHarvest.state} onRetry={detailHarvest.retry} kind="detail" />
       )}
@@ -521,7 +529,6 @@ function InfoItem({ label, value }: { label: string; value: string | null | unde
 }
 
 function EkatalogItemsSection({ detail }: { detail: RealizationDetailResponse['data'] | null }) {
-  const [compareKey, setCompareKey] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const ek = detail?.ekatalog;
   if (!ek || !ek.has_detail || ek.items.length === 0) return null;
@@ -529,8 +536,8 @@ function EkatalogItemsSection({ detail }: { detail: RealizationDetailResponse['d
   return (
     <Section
       title={`Barang yang dipesan (${formatNumber(ek.items.length)})`}
-      description="Tekan Bandingkan untuk melihat harga barang serupa di Shopee."
-      info="Dari halaman detail pesanan e-Katalog 6.0. Harga adalah harga transaksi pesanan ini, bukan harga tayang katalog. Harga Shopee hanya indikatif."
+      description="Tekan Cari harga untuk membuka pencarian barang serupa di Google dan marketplace."
+      info="Dari halaman detail pesanan e-Katalog 6.0. Harga adalah harga transaksi pesanan ini, bukan harga tayang katalog. Harga di toko daring hanya pembanding kasar."
     >
       <Table>
         <TableHeader>
@@ -540,7 +547,7 @@ function EkatalogItemsSection({ detail }: { detail: RealizationDetailResponse['d
             <TableHead className="text-right">Harga satuan</TableHead>
             <TableHead className="text-right">Subtotal</TableHead>
             <TableHead className="pr-5">
-              <span className="sr-only">Bandingkan</span>
+              <span className="sr-only">Cari harga</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -548,10 +555,8 @@ function EkatalogItemsSection({ detail }: { detail: RealizationDetailResponse['d
           {(showAll ? ek.items : ek.items.slice(0, 10)).map((it) => {
             const rowKey = `${it.line_no}-${it.kode_produk ?? ''}`;
             const comparable = isMarketplaceComparable(it.nama_kategori, it.harga_satuan) && !!it.nama_produk;
-            const open = compareKey === rowKey;
             return (
-              <Fragment key={rowKey}>
-                <TableRow data-state={open ? 'selected' : undefined}>
+                <TableRow key={rowKey}>
                   <TableCell className="max-w-0 pl-5 whitespace-normal">
                     <div className="line-clamp-2">{it.nama_produk ?? '-'}</div>
                     <div className="line-clamp-1 text-xs text-muted-foreground">{it.nama_kategori ?? ''}</div>
@@ -566,17 +571,9 @@ function EkatalogItemsSection({ detail }: { detail: RealizationDetailResponse['d
                     )}
                   </TableCell>
                   <TableCell className="w-36 text-right font-medium tabular-nums">{formatRupiah(it.subtotal)}</TableCell>
-                  <TableCell className="w-32 pr-5 text-right">
+                  <TableCell className="w-36 pr-5 text-right">
                     {comparable ? (
-                      <Button
-                        size="sm"
-                        variant={open ? 'secondary' : 'outline'}
-                        aria-expanded={open}
-                        onClick={() => setCompareKey(open ? null : rowKey)}
-                      >
-                        <ShoppingBag />
-                        Bandingkan
-                      </Button>
+                      <MarketplaceCompare productName={it.nama_produk!} />
                     ) : (
                       <span className="text-xs text-muted-foreground" title="Jasa atau barang tanpa harga satuan tidak dibandingkan.">
                         —
@@ -584,14 +581,6 @@ function EkatalogItemsSection({ detail }: { detail: RealizationDetailResponse['d
                     )}
                   </TableCell>
                 </TableRow>
-                {open && comparable && (
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={5} className="bg-muted/40 px-5 py-4 whitespace-normal">
-                      <MarketplaceCompare productName={it.nama_produk!} unitPrice={it.harga_satuan!} />
-                    </TableCell>
-                  </TableRow>
-                )}
-              </Fragment>
             );
           })}
         </TableBody>
