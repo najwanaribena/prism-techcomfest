@@ -1,5 +1,15 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeft, Building2, ExternalLink, Info, MessageSquare, Search } from 'lucide-react';
+import { Fragment, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Info,
+  MessageSquare,
+  Search,
+  ShoppingBag,
+} from 'lucide-react';
 import {
   getRealizationCoverage,
   getRealizationDetail,
@@ -29,6 +39,7 @@ import {
   SkeletonRows,
   Tag,
 } from '../components/ui';
+import { MarketplaceCompare, isMarketplaceComparable } from '../components/MarketplaceCompare';
 
 /** Short, neutral source line used on every realisation view. */
 export function InaprocAttribution({ downloadedAt }: { downloadedAt?: string | null }) {
@@ -715,6 +726,7 @@ function EkatalogItemsSection({
   detail: RealizationDetailResponse['data'] | null;
   detailLoading: boolean;
 }) {
+  const [compareKey, setCompareKey] = useState<string | null>(null);
   if (detailLoading) return null;
   const ek = detail?.ekatalog;
   if (!ek || !ek.has_detail || ek.items.length === 0) return null;
@@ -727,11 +739,12 @@ function EkatalogItemsSection({
         </h2>
         <p className="text-xs text-muted-foreground">
           Dari halaman detail pesanan e-Katalog 6.0. Harga di bawah adalah harga transaksi pesanan
-          ini, bukan harga tayang katalog.
+          ini, bukan harga tayang katalog. Tekan “Bandingkan” untuk melihat harga eceran barang
+          serupa di Shopee (indikatif).
         </p>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[820px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
               <th className="px-4 py-2.5">Produk</th>
@@ -739,39 +752,82 @@ function EkatalogItemsSection({
               <th className="px-4 py-2.5 text-right">Jumlah</th>
               <th className="px-4 py-2.5 text-right">Harga satuan</th>
               <th className="px-4 py-2.5 text-right">Subtotal</th>
+              <th className="px-4 py-2.5 text-right">
+                <span className="sr-only">Pembanding marketplace</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {ek.items.map((it) => (
-              <tr key={`${it.line_no}-${it.kode_produk ?? ''}`}>
-                <td className="px-4 py-2.5 text-slate-900">
-                  {it.nama_produk ?? '-'}
-                  {it.is_inovasi && (
-                    <span className="ml-2">
-                      <Tag tone="emerald">Produk inovasi</Tag>
-                    </span>
+            {ek.items.map((it) => {
+              const rowKey = `${it.line_no}-${it.kode_produk ?? ''}`;
+              const comparable =
+                isMarketplaceComparable(it.nama_kategori, it.harga_satuan) && !!it.nama_produk;
+              const open = compareKey === rowKey;
+              return (
+                <Fragment key={rowKey}>
+                  <tr>
+                    <td className="px-4 py-2.5 text-slate-900">
+                      {it.nama_produk ?? '-'}
+                      {it.is_inovasi && (
+                        <span className="ml-2">
+                          <Tag tone="emerald">Produk inovasi</Tag>
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-slate-600">{it.nama_kategori ?? '-'}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{formatNumber(it.kuantitas)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      {formatRupiah(it.harga_satuan)}
+                      {it.harga_asli !== null &&
+                        it.harga_satuan !== null &&
+                        it.harga_asli !== it.harga_satuan && (
+                          <div
+                            className="text-[11px] text-slate-500"
+                            title="Harga sebelum negosiasi/penyesuaian pada pesanan"
+                          >
+                            semula {formatRupiah(it.harga_asli)}
+                          </div>
+                        )}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                      {formatRupiah(it.subtotal)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {comparable ? (
+                        <Button
+                          size="sm"
+                          variant={open ? 'secondary' : 'outline'}
+                          aria-expanded={open}
+                          onClick={() => setCompareKey(open ? null : rowKey)}
+                        >
+                          <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                          Bandingkan
+                          {open ? (
+                            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                        </Button>
+                      ) : (
+                        <span
+                          className="text-[11px] text-slate-400"
+                          title="Jasa atau barang tanpa harga satuan tidak dibandingkan dengan harga eceran."
+                        >
+                          Tidak dibandingkan
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                  {open && comparable && (
+                    <tr>
+                      <td colSpan={6} className="bg-slate-50/60 px-4 py-4">
+                        <MarketplaceCompare productName={it.nama_produk!} unitPrice={it.harga_satuan!} />
+                      </td>
+                    </tr>
                   )}
-                </td>
-                <td className="px-4 py-2.5 text-xs text-slate-600">{it.nama_kategori ?? '-'}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{formatNumber(it.kuantitas)}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">
-                  {formatRupiah(it.harga_satuan)}
-                  {it.harga_asli !== null &&
-                    it.harga_satuan !== null &&
-                    it.harga_asli !== it.harga_satuan && (
-                      <div
-                        className="text-[11px] text-slate-500"
-                        title="Harga sebelum negosiasi/penyesuaian pada pesanan"
-                      >
-                        semula {formatRupiah(it.harga_asli)}
-                      </div>
-                    )}
-                </td>
-                <td className="px-4 py-2.5 text-right font-medium tabular-nums">
-                  {formatRupiah(it.subtotal)}
-                </td>
-              </tr>
-            ))}
+                </Fragment>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="border-t border-slate-200 bg-slate-50 text-sm">
@@ -779,6 +835,7 @@ function EkatalogItemsSection({
                 Jumlah subtotal
               </td>
               <td className="px-4 py-2.5 text-right font-bold tabular-nums">{formatRupiah(total)}</td>
+              <td />
             </tr>
           </tfoot>
         </table>
